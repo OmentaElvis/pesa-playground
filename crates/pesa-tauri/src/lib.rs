@@ -1,9 +1,7 @@
-use pesa_core::{AppContext, AppEventManager, app::PesaApp, db, events::AppEvent, settings};
+use pesa_core::AppContext;
+use pesa_runtime::{Runtime, RuntimeConfig, SharedRuntime};
 use std::sync::Arc;
-use tauri::{AppHandle, Emitter, Manager, Runtime, State, WindowEvent};
-use tokio::sync::{Mutex, broadcast};
-
-const WEBSOCKET_CHANNEL_CAPACITY: usize = 100;
+use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 
 #[tauri::command]
 async fn close_splashscreen(window: tauri::Window) {
@@ -15,24 +13,9 @@ async fn close_splashscreen(window: tauri::Window) {
     window.get_webview_window("main").unwrap().show().unwrap();
 }
 
-pub struct TauriEventManager<R: Runtime> {
-    pub app_handle: tauri::AppHandle<R>,
-    pub sender: broadcast::Sender<serde_json::Value>,
-}
-
-impl<R: Runtime> AppEventManager for TauriEventManager<R> {
-    fn emit(&self, event: &AppEvent) -> anyhow::Result<()> {
-        // Emit to Tauri frontend
-        self.app_handle.emit(event.name(), event.payload()?)?;
-        // Broadcast the full envelope internally
-        let _ = self.sender.send(event.envelope()?);
-        Ok(())
-    }
-}
-
 // Define the Tauri application state
 pub struct TauriAppState {
-    pub app: Arc<Mutex<PesaApp>>,
+    pub runtime: SharedRuntime,
     pub context: Arc<AppContext>,
 }
 
@@ -62,44 +45,42 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle().clone();
             let app_dir = handle.path().app_data_dir().expect("failed to get app dir");
-            let db_path = app_dir.join("database.sqlite");
-            let settings_path = app_dir.join("settings.json");
 
             tauri::async_runtime::block_on(async move {
-                let mut db = db::Database::new(&db_path)
+                let runtime = Runtime::start(RuntimeConfig::file(app_dir))
                     .await
-                    .expect("Failed to initialize database");
+                    .expect("Failed to start Pesa runtime");
 
-                match db.init().await {
-                    Ok(Some(backup_path)) => {
-                        eprintln!("WARNING: Database was incompatible and has been reset. Old data backed up to: {:?}", backup_path);
+                let context_clone = runtime.context().clone();
+                let events = runtime.events().clone();
+                let runtime_arc: SharedRuntime = Arc::new(tokio::sync::Mutex::new(runtime));
+
+                let event_handle = handle.clone();
+                tauri::async_runtime::spawn(async move {
+                    let mut receiver = events.subscribe_live();
+                    loop {
+                        match receiver.recv().await {
+                            Ok(event) => {
+                                if let Err(err) =
+                                    event_handle.emit(&event.event, event.payload.clone())
+                                {
+                                    eprintln!(
+                                        "Failed to forward runtime event '{}': {:?}",
+                                        event.event, err
+                                    );
+                                }
+                            }
+                            Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
+                                eprintln!("Runtime event listener lagged by {skipped} events");
+                            }
+                            Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                        }
                     }
-                    Ok(None) => {}
-                    Err(err) => {
-                        eprintln!("Database error: {:?}", err);
-                    }
-                }
-
-                let settings_manager = settings::SettingsManager::new(settings_path).await.unwrap();
-
-                let (event_sender, _event_receiver) =
-                    broadcast::channel(WEBSOCKET_CHANNEL_CAPACITY);
-                let event_manager = Arc::new(TauriEventManager {
-                    app_handle: handle.clone(),
-                    sender: event_sender.clone(),
                 });
-
-                let pesa_app =
-                    PesaApp::new(db.conn.clone(), settings_manager, event_manager, &app_dir)
-                        .await
-                        .expect("Failed to create PesaApp");
-
-                let context_clone = pesa_app.context.clone();
-                let app_arc = Arc::new(Mutex::new(pesa_app));
 
                 // Manage the combined state
                 app.manage(TauriAppState {
-                    app: app_arc,
+                    runtime: runtime_arc,
                     context: context_clone,
                 });
             });
@@ -113,18 +94,18 @@ pub fn run() {
                 }
                 let app_handle = window.app_handle().clone();
                 let state = app_handle.state::<TauriAppState>();
-                let app = state.app.clone();
+                let runtime = state.runtime.clone();
 
                 // Prevent the window from closing immediately
                 api.prevent_close();
 
                 tauri::async_runtime::spawn(async move {
-                    println!("Shutting down PesaApp...");
-                    let mut app_guard = app.lock().await;
-                    if let Err(e) = app_guard.shutdown().await {
-                        eprintln!("Error during PesaApp shutdown: {:?}", e);
+                    println!("Shutting down Pesa runtime...");
+                    let mut runtime_guard = runtime.lock().await;
+                    if let Err(e) = runtime_guard.shutdown().await {
+                        eprintln!("Error during Pesa runtime shutdown: {:?}", e);
                     }
-                    println!("PesaApp shutdown complete.");
+                    println!("Pesa runtime shutdown complete.");
                     app_handle.exit(0);
                 });
             }

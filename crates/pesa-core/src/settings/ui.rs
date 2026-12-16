@@ -14,7 +14,7 @@ pub async fn get_settings(context: &AppContext) -> anyhow::Result<AppSettings> {
 pub async fn set_settings(context: &AppContext, settings: AppSettings) -> anyhow::Result<()> {
     context.settings.set(settings.clone()).await?;
     context
-        .event_manager
+        .events
         .emit(&crate::events::AppEvent::SettingsUpdated(settings))?;
     Ok(())
 }

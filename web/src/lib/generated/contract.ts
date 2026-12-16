@@ -72,6 +72,7 @@ export const ACTION_NAMES = [
 	'delete_transaction_cost',
 	'calculate_transaction_fee',
 	'resolve_stk_prompt',
+	'list_pending_stk_prompts',
 	'get_app_info',
 	'get_settings',
 	'set_settings',
@@ -95,6 +96,7 @@ export const EVENT_NAMES = [
 	'settings_updated',
 	'new_api_log',
 	'stk_push',
+	'stk_push_resolved',
 	'sandbox_status',
 	'self_test_start',
 	'self_test_plan',
@@ -649,6 +651,15 @@ export interface PaybillAccountDetails {
 	validation_url?: string | null;
 }
 
+export interface PendingStkPrompt {
+	amount: number;
+	business_name: string;
+	checkout_id: string;
+	project_id: number;
+	requested_at: string;
+	user_phone: string;
+}
+
 export interface Project {
 	callback_url?: string | null;
 	created_at: string;
@@ -729,6 +740,12 @@ export interface Status {
 	port: number;
 	project_id: number;
 	status: string;
+}
+
+export interface StkPromptResolvedPayload {
+	checkout_id: string;
+	resolved_at: string;
+	result: UserResponse;
 }
 
 export interface StkpushEvent {
@@ -1043,6 +1060,7 @@ export interface ActionArgsMap {
 	delete_transaction_cost: ActionDeleteTransactionCostArgs;
 	calculate_transaction_fee: ActionCalculateTransactionFeeArgs;
 	resolve_stk_prompt: ActionResolveStkPromptArgs;
+	list_pending_stk_prompts: Record<string, never>;
 	get_app_info: Record<string, never>;
 	get_settings: Record<string, never>;
 	set_settings: ActionSetSettingsArgs;
@@ -1127,7 +1145,8 @@ export interface ActionResultMap {
 	update_transaction_cost: TransactionCost;
 	delete_transaction_cost: void;
 	calculate_transaction_fee: number;
-	resolve_stk_prompt: void;
+	resolve_stk_prompt: boolean;
+	list_pending_stk_prompts: Array<PendingStkPrompt>;
 	get_app_info: AppInfo;
 	get_settings: AppSettings;
 	set_settings: void;
@@ -1150,6 +1169,7 @@ export interface EventPayloadMap {
 	settings_updated: AppSettings;
 	new_api_log: ApiLog;
 	stk_push: StkpushEvent;
+	stk_push_resolved: StkPromptResolvedPayload;
 	sandbox_status: SandboxStatusPayload;
 	self_test_start: TestStartPayload;
 	self_test_plan: TestPlanPayload;
@@ -1712,6 +1732,14 @@ export const ACTION_METADATA: Record<ActionName, ActionMetadata> = {
 		contextRequired: true,
 		exposures: { rpc: true, ui: true, cli: true, mcp: true },
 	},
+	list_pending_stk_prompts: {
+		description: "List STK push prompts that are still waiting for a response.",
+		readOnly: true,
+		destructive: false,
+		uiOnly: false,
+		contextRequired: true,
+		exposures: { rpc: true, ui: true, cli: true, mcp: true },
+	},
 	get_app_info: {
 		description: "Get static application metadata.",
 		readOnly: true,
@@ -2178,8 +2206,13 @@ export async function calculateTransactionFee(txnType: TransactionType, amount: 
 }
 
 /** Resolve a pending STK push prompt. */
-export async function resolveStkPrompt(checkoutId: string, result: UserResponse): Promise<void> {
-	return invoke<void>('resolve_stk_prompt', { checkoutId, result });
+export async function resolveStkPrompt(checkoutId: string, result: UserResponse): Promise<boolean> {
+	return invoke<boolean>('resolve_stk_prompt', { checkoutId, result });
+}
+
+/** List STK push prompts that are still waiting for a response. */
+export async function listPendingStkPrompts(): Promise<Array<PendingStkPrompt>> {
+	return invoke<Array<PendingStkPrompt>>('list_pending_stk_prompts');
 }
 
 /** Get static application metadata. */

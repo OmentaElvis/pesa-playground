@@ -9066,8 +9066,73 @@
       "read_only": false,
       "result_schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "title": "null",
-        "type": "null"
+        "title": "boolean",
+        "type": "boolean"
+      },
+      "ui_only": false
+    },
+    {
+      "arg_names": [],
+      "args_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "ActionListPendingStkPromptsArgs",
+        "type": "object"
+      },
+      "context_required": true,
+      "description": "List STK push prompts that are still waiting for a response.",
+      "destructive": false,
+      "exposures": {
+        "cli": true,
+        "mcp": true,
+        "rpc": true,
+        "ui": true
+      },
+      "name": "list_pending_stk_prompts",
+      "read_only": true,
+      "result_schema": {
+        "$defs": {
+          "PendingStkPrompt": {
+            "properties": {
+              "amount": {
+                "format": "double",
+                "type": "number"
+              },
+              "business_name": {
+                "type": "string"
+              },
+              "checkout_id": {
+                "type": "string"
+              },
+              "project_id": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "requested_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "user_phone": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "checkout_id",
+              "project_id",
+              "user_phone",
+              "business_name",
+              "amount",
+              "requested_at"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "items": {
+          "$ref": "#/$defs/PendingStkPrompt"
+        },
+        "title": "Array_of_PendingStkPrompt",
+        "type": "array"
       },
       "ui_only": false
     },

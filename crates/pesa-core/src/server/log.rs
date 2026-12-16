@@ -90,7 +90,7 @@ pub async fn logging_middleware(
 
     let _ = state
         .context
-        .event_manager
+        .events
         .emit(&crate::events::AppEvent::ApiLogCreated(log));
 
     Ok(response)

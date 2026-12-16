@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/pesa-core",
     "crates/pesa-actions",
+    "crates/pesa-runtime",
     "crates/pesa-tauri",
     "crates/pesa-macros",
     "crates/pesa-axum",

@@ -18,7 +18,7 @@ mod test {
         SELF_TEST_FINISH, SELF_TEST_PLAN, SELF_TEST_START, SELF_TEST_STEP_UPDATE,
     };
     use crate::{
-        AppEventManager, events::AppEvent,
+        EventEmitter, events::AppEvent,
         self_test::{context::SELF_TEST_PROGRESS_LOG, runner::TestRunner},
     };
 
@@ -33,7 +33,7 @@ mod test {
 
     struct MyTestEmitter {}
 
-    impl AppEventManager for MyTestEmitter {
+    impl EventEmitter for MyTestEmitter {
         fn emit(&self, event: &AppEvent) -> anyhow::Result<()> {
             let payload = event.payload()?;
             match event.name() {

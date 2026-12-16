@@ -43,6 +43,7 @@ thiserror = "2.0.12"
 tower = "0.5.2"
 pesa-core = { path = "../pesa-core" }
 pesa-actions = { path = "../pesa-actions" }
+pesa-runtime = { path = "../pesa-runtime" }
 
 [dev-dependencies]
 mockito = "1.4.0"

@@ -1,6 +1,12 @@
 use schemars::JsonSchema;
-use crate::{AppContext, app::PesaApp, db::Database};
+use crate::{
+    AppContext,
+    app::PesaApp,
+    db::Database,
+    server::api::stkpush::ui::{PendingStkPrompt, StkPromptBroker, UserResponse},
+};
 use anyhow::{Context, anyhow};
+use dashmap::DashMap;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use std::{
@@ -10,6 +16,7 @@ use std::{
     time::Duration,
 };
 use tempfile::{TempDir, tempdir};
+use tokio::sync::oneshot;
 
 use super::{
     api_client::TestApiClient,
@@ -18,6 +25,48 @@ use super::{
 };
 
 pub const SELF_TEST_PROGRESS_LOG: &str = "self_test_progress_log";
+
+#[derive(Default)]
+struct TestStkPromptBroker {
+    pending: DashMap<String, (PendingStkPrompt, oneshot::Sender<UserResponse>)>,
+}
+
+impl StkPromptBroker for TestStkPromptBroker {
+    fn try_register(
+        &self,
+        prompt: PendingStkPrompt,
+    ) -> anyhow::Result<oneshot::Receiver<UserResponse>> {
+        let checkout_id = prompt.checkout_id.clone();
+        if self.pending.contains_key(&checkout_id) {
+            return Err(anyhow!("STK prompt already pending: {checkout_id}"));
+        }
+        let (tx, rx) = oneshot::channel();
+        if self.pending.insert(checkout_id, (prompt, tx)).is_some() {
+            return Err(anyhow!("STK prompt already pending"));
+        }
+        Ok(rx)
+    }
+
+    fn resolve(&self, checkout_id: &str, result: UserResponse) -> anyhow::Result<bool> {
+        if let Some((_, (_, sender))) = self.pending.remove(checkout_id) {
+            let _ = sender.send(result);
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
+    fn remove(&self, checkout_id: &str) {
+        self.pending.remove(checkout_id);
+    }
+
+    fn list_pending(&self) -> Vec<PendingStkPrompt> {
+        self.pending.iter().map(|entry| entry.value().0.clone()).collect()
+    }
+
+    fn timeout(&self) -> Duration {
+        Duration::from_secs(30)
+    }
+}
 
 /// Specifies how the test database should be initialized.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
@@ -93,11 +142,13 @@ impl TestContext {
             .context("Failed to initialize settings manager")?;
 
         let test_event_manager = Arc::new(TestEventManager::default());
+        let test_stk_prompts = Arc::new(TestStkPromptBroker::default());
 
         let pesa_app = PesaApp::new(
             app_db.conn,
             settings_manager,
             test_event_manager.clone(),
+            test_stk_prompts,
             &temp_path,
         )
         .await

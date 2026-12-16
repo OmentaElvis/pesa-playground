@@ -13,53 +13,42 @@ use clap::Parser;
 use futures_util::SinkExt;
 use futures_util::stream::StreamExt;
 use log::{error, info};
-use pesa_core::{AppContext, AppEventManager, app::PesaApp, events::AppEvent};
+use pesa_core::AppContext;
+use pesa_runtime::{RuntimeConfig, RuntimeEventBus, SharedRuntime};
 use serde::Deserialize;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
-use tokio::sync::{Mutex, broadcast};
+use tokio::sync::Mutex;
 use tower_http::cors::CorsLayer;
 use tower_http::services::{ServeDir, ServeFile};
 
 const TAURI_APP_ID: &str = "net.omenta.pesaplayground";
-const WEBSOCKET_CHANNEL_CAPACITY: usize = 100;
 
-pub struct AxumEventManager {
-    sender: broadcast::Sender<serde_json::Value>,
-}
-
-impl AppEventManager for AxumEventManager {
-    fn emit(&self, event: &AppEvent) -> anyhow::Result<()> {
-        let _ = self.sender.send(event.envelope()?);
-        Ok(())
-    }
-}
-
-// AxumAppState will hold the core context and the Axum-specific event manager
+// AxumAppState holds the runtime lifecycle handle, action context, and event bus.
 #[derive(Clone)]
 pub struct AxumAppState {
     #[allow(dead_code)]
-    app: Arc<tokio::sync::Mutex<PesaApp>>,
+    runtime: SharedRuntime,
     pub core_context: Arc<AppContext>,
-    pub event_manager: Arc<AxumEventManager>,
+    pub events: Arc<RuntimeEventBus>,
 }
 
 async fn ws_handler(ws: WebSocketUpgrade, State(state): State<AxumAppState>) -> Response {
-    ws.on_upgrade(|socket| handle_socket(socket, state.event_manager))
+    ws.on_upgrade(|socket| handle_socket(socket, state.events))
 }
 
-async fn handle_socket(socket: WebSocket, event_manager: Arc<AxumEventManager>) {
-    let mut receiver = event_manager.sender.subscribe();
+async fn handle_socket(socket: WebSocket, events: Arc<RuntimeEventBus>) {
+    let mut receiver = events.subscribe_live();
 
     // Split the WebSocket into sender and receiver halves
     let (mut ws_sender, mut ws_receiver) = socket.split();
 
-    // Task to send events from the broadcast channel to the WebSocket client
+    // Task to send events from the runtime bus to the WebSocket client
     let mut send_task = tokio::spawn(async move {
-        while let Ok(msg) = receiver.recv().await {
+        while let Ok(event) = receiver.recv().await {
             if ws_sender
-                .send(Message::Text(msg.to_string()))
+                .send(Message::Text(event.envelope().to_string()))
                 .await
                 .is_err()
             {
@@ -99,12 +88,12 @@ async fn rpc_handler(
     let params_val = payload.params.clone().unwrap_or(serde_json::Value::Null);
 
     let response = if payload.method == "reboot" {
-        let app = state.app.clone();
+        let runtime = state.runtime.clone();
         tokio::spawn(async move {
             // We lock and shutdown in a separate task
             // to allow the RPC response to be sent before the server exits.
-            let mut app_guard = app.lock().await;
-            if let Err(e) = app_guard.shutdown().await {
+            let mut runtime_guard = runtime.lock().await;
+            if let Err(e) = runtime_guard.shutdown().await {
                 error!("Error during graceful shutdown via reboot: {:?}", e);
             }
         });
@@ -196,7 +185,7 @@ async fn log_requests(mut req: Request<axum::body::Body>, next: Next) -> Respons
     response
 }
 
-async fn shutdown_signal(app: Arc<Mutex<PesaApp>>) {
+async fn shutdown_signal(runtime: SharedRuntime) {
     let ctrl_c = async {
         tokio::signal::ctrl_c()
             .await
@@ -220,7 +209,7 @@ async fn shutdown_signal(app: Arc<Mutex<PesaApp>>) {
     }
 
     info!("Signal received, starting graceful shutdown");
-    app.lock().await.shutdown().await.unwrap();
+    runtime.lock().await.shutdown().await.unwrap();
 }
 
 #[tokio::main]
@@ -247,51 +236,22 @@ async fn main() {
         panic!("Failed to create data directory: {}", e);
     }
 
-    let db_path = data_dir.join("database.sqlite");
-
-    let mut db = pesa_core::db::Database::new(&db_path)
+    let runtime = pesa_runtime::Runtime::start(RuntimeConfig::file(data_dir))
         .await
-        .expect("Failed to initialize database");
-
-    match db.init().await {
-        Ok(Some(backup_path)) => {
-            info!(
-                "Database was incompatible and has been reset. Old data backed up to: {:?}",
-                backup_path
-            );
-        }
-        Ok(None) => {}
-        Err(err) => {
-            error!("Database error: {:?}", err);
-        }
-    }
-
-    let (event_sender, _event_receiver) = broadcast::channel(WEBSOCKET_CHANNEL_CAPACITY);
-    let axum_event_manager = Arc::new(AxumEventManager {
-        sender: event_sender.clone(),
-    });
-
-    let settings_path = data_dir.join("settings.json");
-    let settings_manager = pesa_core::settings::SettingsManager::new(settings_path)
-        .await
-        .expect("failed to init settings");
-
-    let pesa_app = PesaApp::new(
-        db.conn.clone(),
-        settings_manager,
-        axum_event_manager.clone(),
-        &data_dir,
-    )
-    .await
-    .expect("Failed to create PesaApp");
-
-    let app_arc = Arc::new(Mutex::new(pesa_app));
-    let context_clone = app_arc.lock().await.context.clone();
+        .expect("Failed to start Pesa runtime");
+    let runtime_arc = Arc::new(Mutex::new(runtime));
+    let (context_clone, events) = {
+        let runtime_guard = runtime_arc.lock().await;
+        (
+            runtime_guard.context().clone(),
+            runtime_guard.events().clone(),
+        )
+    };
 
     let app_state = AxumAppState {
-        app: app_arc.clone(),
+        runtime: runtime_arc.clone(),
         core_context: context_clone,
-        event_manager: axum_event_manager,
+        events,
     };
 
     let app = Router::new()
@@ -312,7 +272,7 @@ async fn main() {
         tokio::net::TcpListener::bind(addr).await.unwrap(),
         app.into_make_service(),
     )
-    .with_graceful_shutdown(shutdown_signal(app_arc))
+    .with_graceful_shutdown(shutdown_signal(runtime_arc))
     .await
     .unwrap();
 }

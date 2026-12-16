@@ -4,14 +4,17 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use pesa_actions::{ActionError, describe_actions, events::describe_events};
-use pesa_core::AppEventManager;
 use pesa_core::app::PesaApp;
 use pesa_core::events::{APP_EVENT_NAMES, APP_EVENT_VERSION, AppEvent};
+use pesa_core::server::api::stkpush::ui::{
+    PendingStkPrompt, StkPromptBroker, UserResponse,
+};
 use pesa_core::settings::SettingsManager;
 use pesa_core::tests::TestDb;
+use pesa_core::EventEmitter;
 use serde_json::{Value, json};
 
-const EXPECTED_ACTION_COUNT: usize = 82;
+const EXPECTED_ACTION_COUNT: usize = 83;
 
 fn workspace_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -199,9 +202,34 @@ fn adapters_use_shared_dispatch_and_removed_scope_is_absent() {
 
 struct NoopEventManager;
 
-impl AppEventManager for NoopEventManager {
+impl EventEmitter for NoopEventManager {
     fn emit(&self, _event: &AppEvent) -> anyhow::Result<()> {
         Ok(())
+    }
+}
+
+struct NoopStkPromptBroker;
+
+impl StkPromptBroker for NoopStkPromptBroker {
+    fn try_register(
+        &self,
+        _prompt: PendingStkPrompt,
+    ) -> anyhow::Result<tokio::sync::oneshot::Receiver<UserResponse>> {
+        anyhow::bail!("NoopStkPromptBroker does not accept prompts")
+    }
+
+    fn resolve(&self, _checkout_id: &str, _result: UserResponse) -> anyhow::Result<bool> {
+        Ok(false)
+    }
+
+    fn remove(&self, _checkout_id: &str) {}
+
+    fn list_pending(&self) -> Vec<PendingStkPrompt> {
+        Vec::new()
+    }
+
+    fn timeout(&self) -> std::time::Duration {
+        std::time::Duration::from_secs(30)
     }
 }
 
@@ -213,9 +241,15 @@ async fn dispatch_round_trips_actions_and_reports_errors() {
         .await
         .expect("settings manager");
     let event_manager = Arc::new(NoopEventManager);
-    let mut app = PesaApp::new(db.conn.clone(), settings, event_manager, dir.path())
-        .await
-        .expect("test app");
+    let mut app = PesaApp::new(
+        db.conn.clone(),
+        settings,
+        event_manager,
+        Arc::new(NoopStkPromptBroker),
+        dir.path(),
+    )
+    .await
+    .expect("test app");
 
     let expected = serde_json::to_value(
         pesa_core::info::get_app_info().await.expect("app info"),

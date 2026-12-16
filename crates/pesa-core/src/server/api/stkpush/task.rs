@@ -6,13 +6,12 @@ use base64::{Engine, engine::general_purpose};
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use tokio::sync::oneshot;
 
 use crate::accounts::{
     paybill_accounts::PaybillAccount, till_accounts::TillAccount, user_profiles::User,
     utility_accounts::UtilityAccount,
 };
-use crate::server::api::stkpush::ui::{STK_RESPONSE_REGISTRY, UserResponse};
+use crate::server::api::stkpush::ui::{PendingStkPrompt, UserResponse};
 use crate::server::{
     ApiError, ApiState, MpesaError,
     api::{
@@ -297,13 +296,25 @@ impl PpgAsyncRequest for Stkpush {
             return Ok(self.create_body(StkPushResultCode::DSTimeout, None));
         }
 
-        if STK_RESPONSE_REGISTRY.contains_key(&self.checkout_id) {
-            // another task is handling the user, stop moving too fast
-            return Ok(self.create_body(StkPushResultCode::UnableToObtainSubscriberLock, None));
-        }
+        let prompt = PendingStkPrompt {
+            checkout_id: self.checkout_id.clone(),
+            project_id: project.id,
+            user_phone: user.phone.clone(),
+            business_name: self.business.name.clone(),
+            amount: self.amount as f64 / 100.0,
+            requested_at: Utc::now(),
+        };
 
-        let (tx, rx) = oneshot::channel();
-        STK_RESPONSE_REGISTRY.insert(checkout_id.clone(), tx);
+        let rx = match state.context.stk_prompts.try_register(prompt) {
+            Ok(rx) => rx,
+            Err(_) => {
+                // another task is handling the user, stop moving too fast
+                return Ok(self.create_body(
+                    StkPushResultCode::UnableToObtainSubscriberLock,
+                    None,
+                ));
+            }
+        };
 
         let event = StkpushEvent {
             checkout_id: checkout_id.to_string(),
@@ -315,14 +326,16 @@ impl PpgAsyncRequest for Stkpush {
 
         if state
             .context
-            .event_manager
+            .events
             .emit(&crate::events::AppEvent::StkPushRequested(event))
             .is_err()
         {
+            state.context.stk_prompts.remove(checkout_id);
             return Ok(self.create_body(StkPushResultCode::ErrorSendingPushRequest, None));
         }
 
-        let status = match tokio::time::timeout(Duration::from_secs(30), rx).await {
+        let broker_timeout = state.context.stk_prompts.timeout();
+        let status = match tokio::time::timeout(broker_timeout, rx).await {
             Ok(Ok(value)) => match value {
                 UserResponse::Accepted { pin } => {
                     if pin.eq(&user.pin) {
@@ -375,9 +388,15 @@ impl PpgAsyncRequest for Stkpush {
                 UserResponse::Failed(_) => StkPushResultCode::ErrorSendingPushRequest1037,
             },
             Ok(Err(_)) => StkPushResultCode::SystemError,
-            Err(_) => StkPushResultCode::NoResponseFromUser,
+            Err(_) => {
+                let _ = state
+                    .context
+                    .stk_prompts
+                    .resolve(checkout_id, UserResponse::Timeout);
+                StkPushResultCode::NoResponseFromUser
+            }
         };
-        STK_RESPONSE_REGISTRY.remove(checkout_id.as_str());
+        state.context.stk_prompts.remove(checkout_id);
 
         Ok(self.create_body(status, None))
     }

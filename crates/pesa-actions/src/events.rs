@@ -5,7 +5,8 @@ use pesa_core::events::{
     APP_EVENT_VERSION, EVENT_API_LOG_CREATED, EVENT_SANDBOX_STATUS_CHANGED,
     EVENT_SELF_TEST_FINISHED, EVENT_SELF_TEST_PLAN, EVENT_SELF_TEST_PROGRESS_LOG,
     EVENT_SELF_TEST_STARTED, EVENT_SELF_TEST_STEP_UPDATED, EVENT_SETTINGS_UPDATED,
-    EVENT_STK_PUSH_REQUESTED, EVENT_TRANSACTION_CREATED, EVENT_USER_CREATED,
+    EVENT_STK_PUSH_REQUESTED, EVENT_STK_PUSH_RESOLVED, EVENT_TRANSACTION_CREATED,
+    EVENT_USER_CREATED,
 };
 
 use crate::EventDescriptor;
@@ -47,6 +48,11 @@ pub fn describe_events() -> Vec<EventDescriptor> {
             name: EVENT_STK_PUSH_REQUESTED.to_string(),
             description: "An STK push prompt is waiting for a user response.".to_string(),
             payload_schema: schema_for::<pesa_core::server::api::stkpush::task::StkpushEvent>(),
+        },
+        EventDescriptor {
+            name: EVENT_STK_PUSH_RESOLVED.to_string(),
+            description: "A pending STK push prompt was resolved.".to_string(),
+            payload_schema: schema_for::<pesa_core::server::api::stkpush::ui::StkPromptResolvedPayload>(),
         },
         EventDescriptor {
             name: EVENT_SANDBOX_STATUS_CHANGED.to_string(),

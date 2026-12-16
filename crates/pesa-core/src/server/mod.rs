@@ -435,7 +435,7 @@ pub async fn start_project_server(
     port: u16,
 ) -> anyhow::Result<()> {
     context
-        .event_manager
+        .events
         .emit(&crate::events::AppEvent::SandboxStatusChanged(
             crate::sandboxes::SandboxStatusPayload {
                 project_id,

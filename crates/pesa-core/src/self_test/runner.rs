@@ -12,11 +12,11 @@ use tracing::error;
 use super::{
     context::{TestContext, TestMode},
     emitter::{
-        MainUiEmitter, TestFinishPayload, TestPlanPayload, TestStartPayload, TestStatus,
-        TestStepInfo, TestStepUpdatePayload,
+        MainUiEmitter, SelfTestEventSink, TestFinishPayload, TestPlanPayload, TestStartPayload,
+        TestStatus, TestStepInfo, TestStepUpdatePayload,
     },
 };
-use crate::{AppEventManager, self_test::callback::CallbackManager};
+use crate::self_test::callback::CallbackManager;
 
 #[derive(Debug, Clone)]
 pub struct PanicReport {
@@ -138,7 +138,7 @@ impl TestRunner {
     pub async fn run_suite(
         &self,
         mode: TestMode,
-        main_ui_emitter: Arc<dyn AppEventManager + Send + Sync>,
+        main_ui_emitter: Arc<dyn SelfTestEventSink>,
         app_root: PathBuf,
     ) -> anyhow::Result<()> {
         let emitter = MainUiEmitter::new(main_ui_emitter.clone());

@@ -29,7 +29,7 @@ pub async fn create_user(
         .context("Failed to complete transaction")?;
 
     let _ = ctx
-        .event_manager
+        .events
         .emit(&crate::events::AppEvent::UserCreated(user.clone()));
 
     Ok(user)

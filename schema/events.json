@@ -620,6 +620,78 @@
       }
     },
     {
+      "description": "A pending STK push prompt was resolved.",
+      "name": "stk_push_resolved",
+      "payload_schema": {
+        "$defs": {
+          "UserResponse": {
+            "oneOf": [
+              {
+                "enum": [
+                  "cancelled",
+                  "offline",
+                  "timeout"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accepted": {
+                    "properties": {
+                      "pin": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "pin"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accepted"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "failed": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "failed"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "checkout_id": {
+            "type": "string"
+          },
+          "resolved_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/$defs/UserResponse"
+          }
+        },
+        "required": [
+          "checkout_id",
+          "result",
+          "resolved_at"
+        ],
+        "title": "StkPromptResolvedPayload",
+        "type": "object"
+      }
+    },
+    {
       "description": "A project sandbox changed lifecycle state.",
       "name": "sandbox_status",
       "payload_schema": {

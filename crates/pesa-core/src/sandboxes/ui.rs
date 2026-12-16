@@ -58,7 +58,7 @@ pub async fn start_sandbox(
 
     let addr = format!("{}:{}", host, port);
 
-    ctx.event_manager.emit(&AppEvent::SandboxStatusChanged(
+    ctx.events.emit(&AppEvent::SandboxStatusChanged(
         SandboxStatusPayload {
             project_id,
             port,
@@ -84,7 +84,7 @@ pub async fn start_sandbox(
 
         if let Err(e) = &server_result {
             let _ = ctx_clone
-                .event_manager
+                .events
                 .emit(&AppEvent::SandboxStatusChanged(SandboxStatusPayload {
                     project_id,
                     port,
@@ -122,7 +122,7 @@ pub async fn stop_sandbox(ctx: &AppContext, project_id: u32) -> Result<()> {
             .map_err(|_| anyhow!("Failed to send shutdown signal"))?;
     }
 
-    ctx.event_manager.emit(&AppEvent::SandboxStatusChanged(
+    ctx.events.emit(&AppEvent::SandboxStatusChanged(
         SandboxStatusPayload {
             project_id,
             port: rs.port,

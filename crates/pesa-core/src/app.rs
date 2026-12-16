@@ -1,6 +1,7 @@
 use schemars::JsonSchema;
+use crate::server::api::stkpush::ui::StkPromptBroker;
 use crate::{
-    AppContext, AppEventManager, TransactionChannel, settings::SettingsManager,
+    AppContext, EventEmitter, TransactionChannel, settings::SettingsManager,
     transaction_jobs::task::TransactionManager,
 };
 use anyhow::Context;
@@ -40,7 +41,8 @@ impl PesaApp {
     pub async fn new(
         db_conn: DatabaseConnection,
         settings: SettingsManager,
-        event_manager: Arc<dyn AppEventManager + Send + Sync>,
+        events: Arc<dyn EventEmitter + Send + Sync>,
+        stk_prompts: Arc<dyn StkPromptBroker>,
         app_root: &Path,
     ) -> anyhow::Result<Self> {
         let (shutdown_tx, shutdown_rx) = mpsc::channel(1);
@@ -61,7 +63,8 @@ impl PesaApp {
         let context = Arc::new(AppContext {
             db: db_conn.clone(),
             settings,
-            event_manager,
+            events,
+            stk_prompts,
             running: Arc::new(crate::dashmap::DashMap::new()),
             app_root: app_root.to_path_buf(),
             stats: Arc::clone(&stats),

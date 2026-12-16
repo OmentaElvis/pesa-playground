@@ -11,7 +11,7 @@ pub mod ui;
 
 #[derive(Debug, Clone)]
 pub struct SettingsManager {
-    path: PathBuf,
+    path: Option<PathBuf>,
     settings: Arc<RwLock<models::AppSettings>>,
 }
 
@@ -38,7 +38,21 @@ impl SettingsManager {
         };
 
         Ok(Self {
-            path,
+            path: Some(path),
+            settings: Arc::new(RwLock::new(settings)),
+        })
+    }
+
+    /// Creates settings that live only in memory and never touch disk.
+    pub async fn in_memory() -> anyhow::Result<Self> {
+        let keys = EncryptionKeys::init()?;
+        let settings = AppSettings {
+            encryption_keys: Some(keys),
+            ..Default::default()
+        };
+
+        Ok(Self {
+            path: None,
             settings: Arc::new(RwLock::new(settings)),
         })
     }
@@ -57,17 +71,21 @@ impl SettingsManager {
 
     /// Atomically saves the current in-memory settings to the disk asynchronously.
     async fn save(&self) -> anyhow::Result<()> {
+        let Some(path) = &self.path else {
+            return Ok(());
+        };
+
         let content = serde_json::to_string_pretty(&*self.settings.read().await)?;
 
-        let dir = self.path.parent().unwrap_or_else(|| Path::new("."));
+        let dir = path.parent().unwrap_or_else(|| Path::new("."));
         let temp_path = dir.join(format!(
             "{}.tmp.{}",
-            self.path.file_name().unwrap().to_str().unwrap(),
+            path.file_name().unwrap().to_str().unwrap(),
             nanoid::nanoid!(6)
         ));
 
         tokio::fs::write(&temp_path, content).await?;
-        tokio::fs::rename(&temp_path, &self.path).await?;
+        tokio::fs::rename(&temp_path, path).await?;
 
         Ok(())
     }
@@ -154,6 +172,18 @@ mod tests {
         let settings = manager.get().await;
         assert_eq!(settings.theme, Theme::Dark);
         assert_eq!(settings.server_log_level, LogLevel::Info);
+    }
+
+    #[tokio::test]
+    async fn test_settings_manager_in_memory() {
+        let manager = SettingsManager::in_memory().await.unwrap();
+        assert!(manager.get().await.encryption_keys.is_some());
+
+        let mut settings = manager.get().await;
+        settings.theme = Theme::Light;
+        manager.set(settings).await.unwrap();
+
+        assert_eq!(manager.get().await.theme, Theme::Light);
     }
 
     #[tokio::test]

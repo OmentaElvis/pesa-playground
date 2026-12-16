@@ -34,7 +34,7 @@ pub mod utils;
 
 pub use dashmap;
 
-pub trait AppEventManager {
+pub trait EventEmitter: Send + Sync {
     fn emit(&self, event: &events::AppEvent) -> anyhow::Result<()>;
 }
 
@@ -47,7 +47,8 @@ pub struct TransactionChannel {
 pub struct AppContext {
     pub db: DatabaseConnection,
     pub settings: settings::SettingsManager,
-    pub event_manager: Arc<dyn AppEventManager + Send + Sync>,
+    pub events: Arc<dyn EventEmitter + Send + Sync>,
+    pub stk_prompts: Arc<dyn server::api::stkpush::ui::StkPromptBroker>,
     pub running: Arc<DashMap<u32, RunningSandbox>>,
     pub app_root: PathBuf,
     pub stats: Arc<RwLock<TransactionManagerStats>>,

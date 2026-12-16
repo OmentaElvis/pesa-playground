@@ -276,7 +276,10 @@ pesa_macros::declare_actions! {
     calculate_transaction_fee(txn_type: pesa_core::transactions::TransactionType, amount: i64) -> i64 => pesa_core::transaction_costs::ui::calculate_transaction_fee,
 
     /// Resolve a pending STK push prompt.
-    resolve_stk_prompt(checkout_id: String, result: pesa_core::server::api::stkpush::ui::UserResponse) -> () => pesa_core::server::api::stkpush::ui::resolve_stk_prompt,
+    resolve_stk_prompt(checkout_id: String, result: pesa_core::server::api::stkpush::ui::UserResponse) -> bool => pesa_core::server::api::stkpush::ui::resolve_stk_prompt,
+    /// List STK push prompts that are still waiting for a response.
+    #[read_only]
+    list_pending_stk_prompts() -> Vec<pesa_core::server::api::stkpush::ui::PendingStkPrompt> => pesa_core::server::api::stkpush::ui::list_pending_stk_prompts,
     /// Get static application metadata.
     #[no_context]
     #[read_only]

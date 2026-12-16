@@ -44,6 +44,26 @@ impl Database {
         })
     }
 
+    /// Creates an isolated in-memory SQLite database backed by a single connection.
+    ///
+    /// A single connection is required because each SQLite in-memory connection
+    /// gets its own separate database.
+    pub async fn in_memory() -> anyhow::Result<Self> {
+        let mut opt = ConnectOptions::new("sqlite::memory:");
+        opt.sqlx_logging(false);
+        opt.min_connections(1);
+        opt.max_connections(1);
+
+        let db: DatabaseConnection = sea_orm::Database::connect(opt)
+            .await
+            .context("Failed to connect to in-memory database")?;
+
+        Ok(Self {
+            conn: db,
+            db_path: PathBuf::from(":memory:"),
+        })
+    }
+
     pub async fn init(&mut self) -> anyhow::Result<Option<PathBuf>> {
         self.run_migrations().await?;
 
