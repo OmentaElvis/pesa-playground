@@ -1,4 +1,4 @@
-use std::{env, fs, path::Path, path::PathBuf};
+use std::{fs, path::Path, path::PathBuf};
 
 use anyhow::Context;
 use sea_orm::{ConnectOptions, DatabaseConnection, TransactionTrait};
@@ -31,7 +31,6 @@ impl Database {
                 .expect("Failed to create database");
         }
         let connection_url = format!("sqlite://{}?mode=rwc", db_path.display());
-        unsafe { env::set_var("DATABASE_URL", &connection_url) };
 
         let mut opt = ConnectOptions::new(connection_url);
         opt.sqlx_logging(false);
@@ -128,7 +127,6 @@ impl Database {
             .context("Failed to create fresh database")?;
 
         let connection_url = format!("sqlite://{}?mode=rwc", self.db_path.display());
-        unsafe { env::set_var("DATABASE_URL", &connection_url) };
 
         let mut opt = ConnectOptions::new(connection_url);
         opt.sqlx_logging(false);
