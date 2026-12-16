@@ -11,7 +11,7 @@
 	import { Input } from '$lib/components/ui/input';
 	import { Label } from '$lib/components/ui/label';
 	import {
-		C2BResponseType,
+		ResponseType,
 		createPaybillAccount,
 		updatePaybillAccount,
 		type CreatePaybillAccountData,
@@ -52,17 +52,22 @@
 			formData = {
 				business_id: businessId,
 				paybill_number: 0,
-				account_validation_regex: '',
 				validation_url: '',
 				confirmation_url: '',
-				response_type: C2BResponseType.Completed
+				response_type: ResponseType.Completed
 			};
 		} else if (editingId) {
 			const account = paybillAccounts.find(
 				(acc: PaybillAccountDetails) => acc.id === parseInt(editingId!)
 			);
 			if (account) {
-				formData = { ...account };
+				formData = {
+					business_id: account.business_id,
+					paybill_number: account.paybill_number,
+					validation_url: account.validation_url ?? '',
+					confirmation_url: account.confirmation_url ?? '',
+					response_type: (account.response_type as ResponseType | null) ?? undefined
+				};
 			}
 		} else {
 			formData = null;
@@ -77,7 +82,6 @@
 			if (editingId) {
 				const data: UpdatePaybillAccountData = {
 					paybill_number: formData.paybill_number,
-					account_validation_regex: formData.account_validation_regex || undefined,
 					validation_url: formData.validation_url || undefined,
 					confirmation_url: formData.confirmation_url || undefined,
 					response_type: formData.response_type
@@ -88,7 +92,6 @@
 				await createPaybillAccount({
 					...formData,
 					business_id: businessId,
-					account_validation_regex: formData.account_validation_regex || undefined,
 					validation_url: formData.validation_url || undefined,
 					confirmation_url: formData.confirmation_url || undefined
 				});
@@ -155,15 +158,6 @@
 						type="number"
 						class="col-span-3"
 						bind:value={formData.paybill_number}
-					/>
-				</div>
-				<div class="grid grid-cols-4 items-center gap-4">
-					<Label for="accountValidationRegex" class="text-right">Account Validation Regex</Label>
-					<Input
-						id="accountValidationRegex"
-						type="text"
-						class="col-span-3"
-						bind:value={formData.account_validation_regex}
 					/>
 				</div>
 				<C2BParametersForm

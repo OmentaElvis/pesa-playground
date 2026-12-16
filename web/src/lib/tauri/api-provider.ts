@@ -1,5 +1,14 @@
-import { provideInvoke, isApiReady } from '../api';
+import { provideInvoke, isApiReady, type Invoke } from '../api';
 import { invoke } from '@tauri-apps/api/core';
 
-provideInvoke(invoke);
+const platformCommands = new Set(['close_splashscreen', 'reboot']);
+
+const actionInvoke: Invoke = <T = unknown>(cmd: string, args?: unknown) => {
+	if (platformCommands.has(cmd)) {
+		return invoke<T>(cmd, args as Record<string, unknown> | undefined);
+	}
+	return invoke<T>('action', { action: cmd, params: args ?? {} });
+};
+
+provideInvoke(actionInvoke);
 isApiReady.set(true);

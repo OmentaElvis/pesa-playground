@@ -1,3 +1,4 @@
+use schemars::JsonSchema;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, ConnectionTrait, EntityTrait, FromQueryResult,
     QueryFilter,
@@ -7,7 +8,7 @@ use serde::{Deserialize, Serialize};
 pub mod db;
 pub mod ui;
 
-#[derive(FromQueryResult, Debug, Serialize, Deserialize, Clone)]
+#[derive(FromQueryResult, Debug, Serialize, Deserialize, Clone, JsonSchema)]
 pub struct BusinessOperator {
     pub id: u32,
     pub username: String,

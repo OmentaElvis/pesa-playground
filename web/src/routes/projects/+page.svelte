@@ -16,7 +16,7 @@
 		getProjects,
 		type ProjectSummary,
 		getBusinesses,
-		type BusinessSummary,
+		type Business,
 		SimulationMode
 	} from '$lib/api';
 	import { onMount } from 'svelte';
@@ -34,7 +34,7 @@
 	);
 
 	let projects: ProjectSummary[] = $state([]);
-	let businesses: BusinessSummary[] = $state([]);
+	let businesses: Business[] = $state([]);
 	let searchText = $state('');
 	let selectedBusiness: string = $state('');
 	let selectedSimMode: string = $state('');
@@ -208,7 +208,10 @@
 							</CardHeader>
 							<CardContent class="space-y-4">
 								<div class="flex items-center gap-2">
-									<Badge class={getSimulationModeColor(project.simulation_mode)} variant="outline">
+									<Badge
+										class={getSimulationModeColor(project.simulation_mode as SimulationMode)}
+										variant="outline"
+									>
 										{project.simulation_mode.replace('-', ' ')}
 									</Badge>
 								</div>
@@ -272,7 +275,7 @@
 											<CardContent class="space-y-4">
 												<div class="flex items-center gap-2">
 													<Badge
-														class={getSimulationModeColor(project.simulation_mode)}
+														class={getSimulationModeColor(project.simulation_mode as SimulationMode)}
 														variant="outline"
 													>
 														{project.simulation_mode.replace('-', ' ')}

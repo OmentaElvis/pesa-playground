@@ -434,15 +434,17 @@ pub async fn start_project_server(
     host: String,
     port: u16,
 ) -> anyhow::Result<()> {
-    context.event_manager.emit_all(
-        "sandbox_status",
-        json!({
-            "project_id": project_id,
-            "port": port,
-            "host": host,
-            "status": "on",
-        }),
-    )?;
+    context
+        .event_manager
+        .emit(&crate::events::AppEvent::SandboxStatusChanged(
+            crate::sandboxes::SandboxStatusPayload {
+                project_id,
+                port,
+                host,
+                status: "on".to_string(),
+                error: None,
+            },
+        ))?;
 
     let router = create_router(context.clone(), project_id, true);
 

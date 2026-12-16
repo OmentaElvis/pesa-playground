@@ -1,11 +1,36 @@
 pub mod db;
 pub mod ui;
 
+#[derive(Serialize, Deserialize, Debug, Clone, JsonSchema)]
+pub struct TransactionCost {
+    pub id: i32,
+    pub transaction_type: TransactionType,
+    pub min_amount: i64,
+    pub max_amount: i64,
+    pub fee_fixed: Option<i64>,
+    pub fee_percentage: Option<f64>,
+}
+
+impl From<db::Model> for TransactionCost {
+    fn from(value: db::Model) -> Self {
+        Self {
+            id: value.id,
+            transaction_type: value.transaction_type,
+            min_amount: value.min_amount,
+            max_amount: value.max_amount,
+            fee_fixed: value.fee_fixed,
+            fee_percentage: value.fee_percentage,
+        }
+    }
+}
+
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, DbErr, EntityTrait, PaginatorTrait, QueryFilter,
 };
 
 use crate::transactions::TransactionType;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 
 use self::db::{ActiveModel as TransactionCostActiveModel, Entity};
 

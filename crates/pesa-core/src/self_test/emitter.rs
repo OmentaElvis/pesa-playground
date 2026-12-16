@@ -1,7 +1,8 @@
-use serde::Serialize;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
-use crate::AppEventManager;
+use crate::{AppEventManager, events::AppEvent};
 
 use super::context::TestMode;
 
@@ -9,7 +10,7 @@ use super::context::TestMode;
 pub use super::context::SELF_TEST_PROGRESS_LOG;
 pub use super::runner::{SELF_TEST_FINISH, SELF_TEST_PLAN, SELF_TEST_START, SELF_TEST_STEP_UPDATE};
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, JsonSchema, Clone, Debug)]
 #[serde(rename_all = "snake_case")]
 pub enum TestStatus {
     Pending,
@@ -20,41 +21,41 @@ pub enum TestStatus {
     TimedOut,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize, JsonSchema, Clone, Debug)]
 pub struct TestStartPayload {
     pub mode: TestMode,
     pub working_dir: String,
 }
 
-#[derive(Serialize)]
-pub struct TestStepInfo<'a> {
-    pub name: &'a str,
-    pub description: &'a str,
+#[derive(Serialize, Deserialize, JsonSchema, Clone, Debug)]
+pub struct TestStepInfo {
+    pub name: String,
+    pub description: String,
 }
 
-#[derive(Serialize)]
-pub struct TestPlanPayload<'a> {
-    pub steps: Vec<TestStepInfo<'a>>,
+#[derive(Serialize, Deserialize, JsonSchema, Clone, Debug)]
+pub struct TestPlanPayload {
+    pub steps: Vec<TestStepInfo>,
 }
 
-#[derive(Serialize)]
-pub struct TestStepUpdatePayload<'a> {
+#[derive(Serialize, Deserialize, JsonSchema, Clone, Debug)]
+pub struct TestStepUpdatePayload {
     pub index: usize,
-    pub name: &'a str,
+    pub name: String,
     pub status: TestStatus,
     pub message: String,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize, JsonSchema, Clone, Debug)]
 pub struct TestFinishPayload {
     pub status: TestStatus,
 }
 
-#[derive(Serialize)]
-pub struct TestProgressLogPayload<'a> {
-    pub name: &'a str,
+#[derive(Serialize, Deserialize, JsonSchema, Clone, Debug)]
+pub struct TestProgressLogPayload {
+    pub name: String,
     pub index: usize,
-    pub message: &'a str,
+    pub message: String,
     pub runner: bool,
 }
 
@@ -68,47 +69,41 @@ impl MainUiEmitter {
         Self { emitter }
     }
 
-    fn emit(&self, event: &str, payload: impl Serialize) -> anyhow::Result<()> {
-        self.emitter.emit_all(event, serde_json::to_value(payload)?)
+    fn emit(&self, event: AppEvent) -> anyhow::Result<()> {
+        self.emitter.emit(&event)
     }
 
     pub fn emit_start(&self, payload: &TestStartPayload) -> anyhow::Result<()> {
-        self.emit(SELF_TEST_START, payload)
+        self.emit(AppEvent::SelfTestStarted(payload.clone()))
     }
 
     pub fn emit_plan(&self, payload: &TestPlanPayload) -> anyhow::Result<()> {
-        self.emit(SELF_TEST_PLAN, payload)
+        self.emit(AppEvent::SelfTestPlan(payload.clone()))
     }
 
     pub fn emit_step_update(&self, payload: &TestStepUpdatePayload) -> anyhow::Result<()> {
-        self.emit(SELF_TEST_STEP_UPDATE, payload)
+        self.emit(AppEvent::SelfTestStepUpdated(payload.clone()))
     }
 
     pub fn emit_finish(&self, payload: &TestFinishPayload) -> anyhow::Result<()> {
-        self.emit(SELF_TEST_FINISH, payload)
+        self.emit(AppEvent::SelfTestFinished(payload.clone()))
     }
 
     pub fn log_runner(&self, message: &str) {
-        let _ = self.emit(
-            SELF_TEST_PROGRESS_LOG,
-            &TestProgressLogPayload {
-                name: "main",
-                index: 0,
-                message,
-                runner: true,
-            },
-        );
+        let _ = self.emit(AppEvent::SelfTestProgressLog(TestProgressLogPayload {
+            name: "main".to_string(),
+            index: 0,
+            message: message.to_string(),
+            runner: true,
+        }));
     }
 
     pub fn log_step(&self, index: usize, name: &str, message: &str) {
-        let _ = self.emit(
-            SELF_TEST_PROGRESS_LOG,
-            &TestProgressLogPayload {
-                name,
-                index,
-                message,
-                runner: false,
-            },
-        );
+        let _ = self.emit(AppEvent::SelfTestProgressLog(TestProgressLogPayload {
+            name: name.to_string(),
+            index,
+            message: message.to_string(),
+            runner: false,
+        }));
     }
 }

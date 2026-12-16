@@ -1,3 +1,4 @@
+use schemars::JsonSchema;
 use anyhow::{Context, Result, anyhow};
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, ConnectionTrait, DbErr, EntityTrait,
@@ -12,7 +13,7 @@ use crate::transactions::Ledger;
 pub mod db;
 pub mod ui;
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone, JsonSchema)]
 pub struct Business {
     pub id: u32,
     pub name: String,
@@ -295,7 +296,7 @@ impl Business {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone, JsonSchema)]
 pub struct CreateBusiness {
     pub name: String,
     pub short_code: String,
@@ -303,13 +304,13 @@ pub struct CreateBusiness {
     pub initial_utility_balance: f64,
 }
 
-#[derive(Serialize, Deserialize, Debug, Default, Clone)]
+#[derive(Serialize, Deserialize, Debug, Default, Clone, JsonSchema)]
 pub struct UpdateBusiness {
     pub name: Option<String>,
     pub short_code: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, JsonSchema)]
 pub struct BusinessDetails {
     pub id: u32,
     pub name: String,
@@ -319,7 +320,7 @@ pub struct BusinessDetails {
     pub charges_amount: i64,
 }
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, JsonSchema)]
 pub struct BusinessSummary {
     pub id: u32,
     pub name: String,

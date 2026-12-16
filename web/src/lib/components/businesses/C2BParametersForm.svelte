@@ -2,16 +2,16 @@
 	import * as Select from '$lib/components/ui/select';
 	import { Input } from '$lib/components/ui/input';
 	import { Label } from '$lib/components/ui/label';
-	import { C2BResponseType } from '$lib/api';
+	import { ResponseType } from '$lib/api';
 
 	let {
 		response_type = $bindable(),
 		validation_url = $bindable(),
 		confirmation_url = $bindable()
 	} = $props<{
-		response_type: C2BResponseType | undefined;
-		validation_url: string | undefined;
-		confirmation_url: string | undefined;
+		response_type: ResponseType | null | undefined;
+		validation_url: string | null | undefined;
+		confirmation_url: string | null | undefined;
 	}>();
 </script>
 
@@ -26,8 +26,8 @@
 			{response_type || 'Select a response type'}
 		</Select.Trigger>
 		<Select.Content>
-			<Select.Item value={C2BResponseType.Completed}>Completed</Select.Item>
-			<Select.Item value={C2BResponseType.Canceled}>Canceled</Select.Item>
+			<Select.Item value={ResponseType.Completed}>Completed</Select.Item>
+			<Select.Item value={ResponseType.Cancelled}>Cancelled</Select.Item>
 		</Select.Content>
 	</Select.Root>
 </div>

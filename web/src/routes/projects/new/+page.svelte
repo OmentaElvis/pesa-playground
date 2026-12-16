@@ -4,7 +4,7 @@
 		createProject,
 		getBusinesses,
 		SimulationMode,
-		type BusinessSummary
+		type Business
 	} from '$lib/api';
 	import { Button } from '$lib/components/ui/button';
 	import {
@@ -55,7 +55,7 @@
 	});
 
 	let submitError: string | null = $state(null);
-	let businesses: BusinessSummary[] = $state([]);
+	let businesses: Business[] = $state([]);
 
 	async function handleSubmit(values: NewProjectSchema) {
 		try {

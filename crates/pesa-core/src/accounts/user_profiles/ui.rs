@@ -28,10 +28,9 @@ pub async fn create_user(
         .await
         .context("Failed to complete transaction")?;
 
-    let _ = ctx.event_manager.emit_all(
-        "user_created",
-        serde_json::to_value(&user).context("Failed to convert UserDetails to serde_json value")?,
-    );
+    let _ = ctx
+        .event_manager
+        .emit(&crate::events::AppEvent::UserCreated(user.clone()));
 
     Ok(user)
 }

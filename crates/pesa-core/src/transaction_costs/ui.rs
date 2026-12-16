@@ -1,14 +1,15 @@
 use super::{
-    db::{self, Entity, Model},
+    db::{self, Entity},
     get_fee,
 };
 use anyhow::{Context, Result, bail};
+use schemars::JsonSchema;
 use sea_orm::entity::*;
 use serde::{Deserialize, Serialize};
 
-use crate::{AppContext, transactions::TransactionType};
+use crate::{AppContext, transaction_costs::TransactionCost, transactions::TransactionType};
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, JsonSchema)]
 pub struct TransactionCostData {
     pub transaction_type: TransactionType,
     pub min_amount: i64,
@@ -17,7 +18,7 @@ pub struct TransactionCostData {
     pub fee_percentage: Option<f64>,
 }
 
-pub async fn create_transaction_cost(ctx: &AppContext, data: TransactionCostData) -> Result<Model> {
+pub async fn create_transaction_cost(ctx: &AppContext, data: TransactionCostData) -> Result<TransactionCost> {
     let db = &ctx.db;
     let new_cost = db::ActiveModel {
         transaction_type: Set(data.transaction_type),
@@ -27,19 +28,19 @@ pub async fn create_transaction_cost(ctx: &AppContext, data: TransactionCostData
         fee_percentage: Set(data.fee_percentage),
         ..Default::default()
     };
-    Ok(new_cost.insert(db).await?)
+    Ok(new_cost.insert(db).await?.into())
 }
 
-pub async fn list_transaction_costs(ctx: &AppContext) -> Result<Vec<Model>> {
+pub async fn list_transaction_costs(ctx: &AppContext) -> Result<Vec<TransactionCost>> {
     let db = &ctx.db;
-    Ok(Entity::find().all(db).await?)
+    Ok(Entity::find().all(db).await?.into_iter().map(TransactionCost::from).collect())
 }
 
 pub async fn update_transaction_cost(
     ctx: &AppContext,
     id: i32,
     data: TransactionCostData,
-) -> Result<Model> {
+) -> Result<TransactionCost> {
     let db = &ctx.db;
     let cost = Entity::find_by_id(id).one(db).await?;
     if let Some(cost) = cost {
@@ -49,7 +50,7 @@ pub async fn update_transaction_cost(
         cost.max_amount = Set(data.max_amount);
         cost.fee_fixed = Set(data.fee_fixed);
         cost.fee_percentage = Set(data.fee_percentage);
-        Ok(cost.update(db).await?)
+        Ok(cost.update(db).await?.into())
     } else {
         bail!("Transaction cost not found")
     }

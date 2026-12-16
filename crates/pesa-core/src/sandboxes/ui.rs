@@ -1,10 +1,10 @@
 use crate::{
     AppContext,
-    sandboxes::{RunningSandbox, Status},
+    events::AppEvent,
+    sandboxes::{RunningSandbox, SandboxStatusPayload, SandboxStatusResult, Status},
     server::start_project_server,
 };
 use anyhow::{Context, Result, anyhow};
-use serde_json::{Value, json};
 use tokio::{net::TcpListener, sync::oneshot};
 
 async fn try_bind_preferred(host: &str, port: u16) -> Option<TcpListener> {
@@ -58,15 +58,15 @@ pub async fn start_sandbox(
 
     let addr = format!("{}:{}", host, port);
 
-    ctx.event_manager.emit_all(
-        "sandbox_status",
-        json!({
-            "project_id": project_id,
-            "port": port,
-            "host": host,
-            "status": "starting",
-        }),
-    )?;
+    ctx.event_manager.emit(&AppEvent::SandboxStatusChanged(
+        SandboxStatusPayload {
+            project_id,
+            port,
+            host: host.clone(),
+            status: "starting".to_string(),
+            error: None,
+        },
+    ))?;
 
     let (shutdown_tx, shutdown_rx) = oneshot::channel();
     let ctx_clone = ctx.clone();
@@ -83,16 +83,15 @@ pub async fn start_sandbox(
         .await;
 
         if let Err(e) = &server_result {
-            let _ = ctx_clone.event_manager.emit_all(
-                "sandbox_status",
-                json!({
-                    "project_id": project_id,
-                    "port": port,
-                    "host": host_clone,
-                    "status": "error",
-                    "error": e.to_string(),
-                }),
-            );
+            let _ = ctx_clone
+                .event_manager
+                .emit(&AppEvent::SandboxStatusChanged(SandboxStatusPayload {
+                    project_id,
+                    port,
+                    host: host_clone,
+                    status: "error".to_string(),
+                    error: Some(e.to_string()),
+                }));
         }
         server_result
     });
@@ -123,52 +122,55 @@ pub async fn stop_sandbox(ctx: &AppContext, project_id: u32) -> Result<()> {
             .map_err(|_| anyhow!("Failed to send shutdown signal"))?;
     }
 
-    ctx.event_manager.emit_all(
-        "sandbox_status",
-        json!({
-            "project_id": project_id,
-            "port": rs.port,
-            "host": rs.host,
-            "status": "off",
-        }),
-    )?;
+    ctx.event_manager.emit(&AppEvent::SandboxStatusChanged(
+        SandboxStatusPayload {
+            project_id,
+            port: rs.port,
+            host: rs.host,
+            status: "off".to_string(),
+            error: None,
+        },
+    ))?;
 
     Ok(())
 }
 
-pub async fn sandbox_status(ctx: &AppContext, project_id: u32) -> Result<Value> {
+pub async fn sandbox_status(ctx: &AppContext, project_id: u32) -> Result<SandboxStatusResult> {
     if let Some(rs) = ctx.running.get(&project_id) {
         if !rs.handle.is_finished() {
-            return Ok(json! ({
-                "status": "on",
-                "port": rs.port
-            }));
+            return Ok(SandboxStatusResult {
+                status: "on".to_string(),
+                port: rs.port,
+                error: None,
+            });
         }
     } else {
-        return Ok(json!({
-            "status": "off",
-            "port": 0
-        }));
+        return Ok(SandboxStatusResult {
+            status: "off".to_string(),
+            port: 0,
+            error: None,
+        });
     }
 
     let (_, rs) = ctx.running.remove(&project_id).unwrap();
 
     match rs.handle.await {
-        Err(err) => Ok(json! ({
-            "status": "error",
-            "port": rs.port,
-            "error": err.to_string()
-        })),
+        Err(err) => Ok(SandboxStatusResult {
+            status: "error".to_string(),
+            port: rs.port,
+            error: Some(err.to_string()),
+        }),
         Ok(res) => match res {
-            Ok(()) => Ok(json!({
-                "status": "off",
-                "port": 0
-            })),
-            Err(err) => Ok(json! ({
-                "status": "error",
-                "port": rs.port,
-                "error": err.to_string()
-            })),
+            Ok(()) => Ok(SandboxStatusResult {
+                status: "off".to_string(),
+                port: 0,
+                error: None,
+            }),
+            Err(err) => Ok(SandboxStatusResult {
+                status: "error".to_string(),
+                port: rs.port,
+                error: Some(err.to_string()),
+            }),
         },
     }
 }

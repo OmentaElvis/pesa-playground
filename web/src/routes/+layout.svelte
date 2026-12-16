@@ -47,7 +47,7 @@
 	}
 
 	settings.subscribe((settings) => {
-		if (settings.theme != mode.current) {
+		if (settings.theme && settings.theme != mode.current) {
 			setMode(settings.theme);
 		}
 	});

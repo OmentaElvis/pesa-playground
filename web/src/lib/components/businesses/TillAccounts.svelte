@@ -11,7 +11,7 @@
 	import { Input } from '$lib/components/ui/input';
 	import { Label } from '$lib/components/ui/label';
 	import {
-		C2BResponseType,
+		ResponseType,
 		createTillAccount,
 		updateTillAccount,
 		type CreateTillAccountData,
@@ -51,10 +51,9 @@
 		if (isCreating) {
 			formData = {
 				business_id: businessId,
-				store_number: 0,
 				till_number: 0,
 				location_description: '',
-				response_type: C2BResponseType.Completed,
+				response_type: ResponseType.Completed,
 				validation_url: '',
 				confirmation_url: ''
 			};
@@ -63,7 +62,14 @@
 				(acc: TillAccountDetails) => acc.id === parseInt(editingId!)
 			);
 			if (account) {
-				formData = { ...account };
+				formData = {
+					business_id: account.business_id,
+					till_number: account.till_number,
+					location_description: account.location_description ?? '',
+					response_type: account.response_type ?? undefined,
+					validation_url: account.validation_url ?? '',
+					confirmation_url: account.confirmation_url ?? ''
+				};
 			}
 		} else {
 			formData = null;
@@ -78,7 +84,6 @@
 			if (editingId) {
 				const data: UpdateTillAccountData = {
 					till_number: formData.till_number,
-					store_number: formData.store_number,
 					location_description: formData.location_description || undefined,
 					response_type: formData.response_type,
 					confirmation_url: formData.confirmation_url || undefined,
@@ -154,15 +159,6 @@
 						type="number"
 						class="col-span-3"
 						bind:value={formData.till_number}
-					/>
-				</div>
-				<div class="grid grid-cols-4 items-center gap-4">
-					<Label for="storeNumber" class="text-right">Store Number</Label>
-					<Input
-						id="storeNumber"
-						type="number"
-						class="col-span-3"
-						bind:value={formData.store_number}
 					/>
 				</div>
 				<div class="grid grid-cols-4 items-center gap-4">

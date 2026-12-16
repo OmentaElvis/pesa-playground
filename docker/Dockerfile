@@ -17,8 +17,8 @@ WORKDIR /app
 COPY Cargo.toml Cargo.lock ./
 COPY crates/pesa-axum/Cargo.toml ./crates/pesa-axum/
 COPY crates/pesa-core/Cargo.toml ./crates/pesa-core/
+COPY crates/pesa-actions/Cargo.toml ./crates/pesa-actions/
 COPY crates/pesa-macros/Cargo.toml ./crates/pesa-macros/
-COPY crates/pesa-lua/Cargo.toml ./crates/pesa-lua/
 
 # still copy tauri but we will not be building it.
 COPY crates/pesa-tauri/Cargo.toml ./crates/pesa-tauri/
@@ -26,6 +26,7 @@ COPY crates/pesa-tauri/Cargo.toml ./crates/pesa-tauri/
 # Create dummy source files for ALL workspace members.
 RUN mkdir -p crates/pesa-axum/src && echo "fn main() {}" > crates/pesa-axum/src/main.rs
 RUN mkdir -p crates/pesa-core/src && echo "pub fn lib() {}" > crates/pesa-core/src/lib.rs
+RUN mkdir -p crates/pesa-actions/src && touch crates/pesa-actions/src/lib.rs
 RUN mkdir -p crates/pesa-macros/src && touch crates/pesa-macros/src/lib.rs
 RUN mkdir -p crates/pesa-tauri/src && echo "fn main() {}" > crates/pesa-tauri/src/main.rs && echo "pub fn lib() {}" > crates/pesa-tauri/src/lib.rs
 
@@ -35,12 +36,12 @@ RUN cargo build --release --bin pesa-axum
 # Now copy the actual application source code for the crates we need.
 COPY crates/pesa-axum/src ./crates/pesa-axum/src
 COPY crates/pesa-core/src ./crates/pesa-core/src
+COPY crates/pesa-actions/src ./crates/pesa-actions/src
 COPY crates/pesa-macros/src ./crates/pesa-macros/src
-COPY crates/pesa-lua/src ./crates/pesa-lua/src
 
 # Build the specific binary again. This will be fast as deps are cached.
 # We use touch to ensure the final crate gets recompiled with its new source.
-RUN touch crates/pesa-core/src/lib.rs crates/pesa-macros/src/lib.rs crates/pesa-axum/src/main.rs && cargo build --release --bin pesa-axum
+RUN touch crates/pesa-core/src/lib.rs crates/pesa-actions/src/lib.rs crates/pesa-macros/src/lib.rs crates/pesa-axum/src/main.rs && cargo build --release --bin pesa-axum
 
 FROM debian:12-slim
 WORKDIR /app

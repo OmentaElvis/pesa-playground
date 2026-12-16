@@ -2,15 +2,83 @@ import { defineConfig } from 'vite';
 import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 const host = process.env.TAURI_DEV_HOST;
+const webRoot = fileURLToPath(new URL('.', import.meta.url));
+const workspaceRoot = fileURLToPath(new URL('..', import.meta.url));
+const contractSourceDirs = [
+	path.join(workspaceRoot, 'crates/pesa-actions/src'),
+	path.join(workspaceRoot, 'crates/pesa-macros/src'),
+	path.join(workspaceRoot, 'crates/pesa-core/src')
+];
+
+/** @returns {import('vite').Plugin} */
+function contractWatcher() {
+	/** @type {ReturnType<typeof setTimeout> | undefined} */
+	let timer;
+	let running = false;
+	let pending = false;
+
+	const regenerate = () => {
+		if (running) {
+			pending = true;
+			return;
+		}
+		running = true;
+		const child = spawn(process.execPath, [path.join(webRoot, 'scripts/export-contract.mjs')], {
+			cwd: webRoot,
+			stdio: 'inherit'
+		});
+		const finish = () => {
+			running = false;
+			if (pending) {
+				pending = false;
+				regenerate();
+			}
+		};
+		child.on('error', (error) => {
+			console.error(`[contract] failed to start exporter: ${error.message}`);
+			finish();
+		});
+		child.on('exit', (code) => {
+			if (code && code !== 0) {
+				console.error(`[contract] export failed with exit code ${code}`);
+			}
+			finish();
+		});
+	};
+
+	/** @param {string} file */
+	const isContractSource = (file) =>
+		file.endsWith('.rs') &&
+		contractSourceDirs.some((dir) => file === dir || file.startsWith(`${dir}${path.sep}`));
+
+	return {
+		name: 'pesa-contract-watcher',
+		apply: 'serve',
+		/** @param {import('vite').ViteDevServer} server */
+		configureServer(server) {
+			server.watcher.add(contractSourceDirs);
+			/** @param {string} file */
+			const schedule = (file) => {
+				if (!isContractSource(path.resolve(file))) return;
+				clearTimeout(timer);
+				timer = setTimeout(regenerate, 300);
+			};
+			server.watcher.on('change', schedule);
+			server.watcher.on('add', schedule);
+		}
+	};
+}
 
 // https://vite.dev/config/
-export default defineConfig(async ({ mode }) => {
+export default defineConfig(({ mode }) => {
 	const target = mode === 'tauri' ? 'tauri' : 'web';
 
 	return {
-		plugins: [sveltekit(), tailwindcss()],
+		plugins: [contractWatcher(), sveltekit(), tailwindcss()],
 		resolve: {
 			alias: {
 				'$runtime/api-provider': path.resolve(`src/lib/${target}/api-provider.ts`),

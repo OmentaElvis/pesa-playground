@@ -82,11 +82,16 @@ pub async fn logging_middleware(
         builder = builder.error_desc(error);
     }
 
-    builder.save(&state.context.db, &ids).await.map_err(|err| {
+    let log = builder.save(&state.context.db, &ids).await.map_err(|err| {
         println!("{}", err);
 
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
+
+    let _ = state
+        .context
+        .event_manager
+        .emit(&crate::events::AppEvent::ApiLogCreated(log));
 
     Ok(response)
 }

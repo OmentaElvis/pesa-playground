@@ -1,3 +1,4 @@
+use schemars::JsonSchema;
 use chrono::{DateTime, Utc};
 pub use db::{TransactionStatus, TransactionType};
 use once_cell::sync::Lazy;
@@ -22,7 +23,7 @@ use serde_json;
 pub mod db;
 pub mod ui;
 
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
 pub struct TransactionFilter {
     pub from: Option<u32>,
     pub to: Option<u32>,
@@ -58,14 +59,14 @@ pub enum TransactionEngineError {
     IdentifiersError(String),
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub enum AccountTypeForFunding {
     Utility,
     Mmf,
     User,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "type", content = "data")]
 pub enum TransactionNote {
     PaybillPayment {
@@ -88,7 +89,7 @@ pub enum TransactionNote {
 
 static GLOBAL_LEDGER_LOCK: Lazy<Mutex<()>> = Lazy::new(|| Mutex::new(()));
 
-#[derive(Debug, Serialize, Deserialize, Clone)]
+#[derive(Debug, Serialize, Deserialize, Clone, JsonSchema)]
 pub struct Transaction {
     pub id: String,
     pub from: Option<u32>,

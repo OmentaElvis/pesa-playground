@@ -1,3 +1,4 @@
+use schemars::JsonSchema;
 use chrono::{DateTime, Utc};
 
 use anyhow::Context;
@@ -13,7 +14,7 @@ use crate::api_keys::ApiKey;
 pub mod db;
 pub mod ui;
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone, JsonSchema)]
 pub struct Project {
     pub id: u32,
     pub name: String,
@@ -25,7 +26,7 @@ pub struct Project {
     pub created_at: DateTimeUtc,
 }
 
-#[derive(Display, EnumString, Debug, PartialEq, Serialize, Deserialize, Clone)]
+#[derive(Display, EnumString, Debug, PartialEq, Serialize, Deserialize, Clone, JsonSchema)]
 pub enum SimulationMode {
     AlwaysSuccess,
     AlwaysFail,
@@ -33,7 +34,7 @@ pub enum SimulationMode {
     Realistic,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone, JsonSchema)]
 pub struct CreateProject {
     pub business_id: u32,
     pub name: String,
@@ -44,7 +45,7 @@ pub struct CreateProject {
     pub prefix: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Default, Clone)]
+#[derive(Serialize, Deserialize, Debug, Default, Clone, JsonSchema)]
 pub struct UpdateProject {
     pub name: Option<String>,
     pub callback_url: Option<String>,
@@ -61,7 +62,7 @@ pub struct ProjectCredentials {
     pub project_id: i64,
 }
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, JsonSchema)]
 pub struct ProjectDetails {
     pub id: u32,
     pub name: String,
@@ -77,7 +78,7 @@ pub struct ProjectDetails {
     pub passkey: String,
 }
 
-#[derive(Serialize, Deserialize, Debug, Default, FromQueryResult)]
+#[derive(Serialize, Deserialize, Debug, Default, FromQueryResult, JsonSchema)]
 pub struct ProjectSummary {
     pub id: u32,
     pub name: String,

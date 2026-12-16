@@ -23,7 +23,7 @@
 		});
 	};
 
-	const parseJsonSafely = (jsonString?: string): ParsedRequestResponse | null => {
+	const parseJsonSafely = (jsonString?: string | null): ParsedRequestResponse | null => {
 		if (!jsonString) return null;
 		try {
 			return JSON.parse(jsonString);

@@ -1,3 +1,4 @@
+use schemars::JsonSchema;
 use chrono::{DateTime, Utc};
 use db::Column;
 use sea_orm::{
@@ -17,7 +18,7 @@ pub mod ui;
 pub mod user_profiles;
 pub mod utility_accounts;
 
-#[derive(EnumString, Display, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(EnumString, Display, Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[strum(serialize_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
 pub enum AccountType {
@@ -27,7 +28,7 @@ pub enum AccountType {
     Utility,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug, JsonSchema)]
 pub struct Account {
     pub id: u32,
     pub account_type: AccountType,

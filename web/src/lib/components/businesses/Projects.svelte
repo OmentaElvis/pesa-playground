@@ -9,7 +9,7 @@
 		CardHeader,
 		CardTitle
 	} from '$lib/components/ui/card';
-	import { deleteProject, getProject, type ProjectSummary } from '$lib/api';
+	import { deleteProject, getProject, type ProjectSummary, type SimulationMode } from '$lib/api';
 	import { Settings, Trash2, KeyRound, FileText } from 'lucide-svelte';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { getSimulationModeColor, formatRelativeTime } from '$lib/utils';
@@ -77,7 +77,10 @@
 
 			<CardContent class="flex-grow space-y-4">
 				<div class="flex items-center gap-2">
-					<Badge class={getSimulationModeColor(project.simulation_mode)} variant="outline">
+					<Badge
+						class={getSimulationModeColor(project.simulation_mode as SimulationMode)}
+						variant="outline"
+					>
 						{project.simulation_mode.replace('-', ' ')}
 					</Badge>
 					<span class="text-xs text-muted-foreground">

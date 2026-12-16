@@ -148,8 +148,8 @@ impl TestRunner {
         let steps: Vec<TestStepInfo> = tests
             .iter()
             .map(|test| TestStepInfo {
-                name: test.name(),
-                description: test.description(),
+                name: test.name().to_string(),
+                description: test.description().to_string(),
             })
             .collect();
 
@@ -186,7 +186,7 @@ impl TestRunner {
 
                 emitter.emit_step_update(&TestStepUpdatePayload {
                     index,
-                    name: step_name,
+                    name: step_name.to_string(),
                     status: TestStatus::Running,
                     message: "".to_string(),
                 })?;
@@ -275,7 +275,7 @@ impl TestRunner {
 
                 emitter.emit_step_update(&TestStepUpdatePayload {
                     index,
-                    name: step_name,
+                    name: step_name.to_string(),
                     status: status.clone(),
                     message,
                 })?;

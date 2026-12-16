@@ -1,3 +1,4 @@
+use schemars::JsonSchema;
 use dashmap::DashMap;
 use once_cell::sync::Lazy;
 use rand::seq::SliceRandom;
@@ -9,7 +10,7 @@ use crate::AppContext;
 pub static STK_RESPONSE_REGISTRY: Lazy<DashMap<String, oneshot::Sender<UserResponse>>> =
     Lazy::new(DashMap::new);
 
-#[derive(Deserialize, Serialize, Debug)]
+#[derive(Deserialize, Serialize, Debug, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum UserResponse {
     Accepted { pin: String },

@@ -7,7 +7,7 @@ use super::{context::TestMode, emitter::MainUiEmitter, runner::TestRunner};
 /// Runs the full self-test suite.
 ///
 /// It sets up the test environment, executes all steps, and reports progress via events.
-pub async fn run_self_tests(app_ctx: &AppContext, mode: TestMode) -> Result<(), String> {
+pub async fn run_self_tests(app_ctx: &AppContext, mode: TestMode) -> anyhow::Result<()> {
     // Clone the main application's event manager to report test progress back to the UI
     let ui_emitter = app_ctx.event_manager.clone();
     let app_root = app_ctx.app_root.clone();

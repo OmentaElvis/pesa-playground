@@ -1,3 +1,4 @@
+use schemars::JsonSchema;
 use crate::accounts::Account;
 use crate::accounts::mmf_accounts::MmfAccount;
 use crate::accounts::utility_accounts::UtilityAccount;
@@ -11,44 +12,44 @@ use sea_orm::{
 use sea_query::Cond;
 use serde::Deserialize;
 
-#[derive(Deserialize, Debug)]
+#[derive(Deserialize, Debug, JsonSchema)]
 pub enum HistoryScopeType {
     User,
     Business,
     All,
 }
 
-#[derive(Deserialize, Debug)]
+#[derive(Deserialize, Debug, JsonSchema)]
 pub struct HistoryScope {
     pub r#type: HistoryScopeType,
     pub id: Option<u32>,
 }
 
-#[derive(Deserialize, Debug)]
+#[derive(Deserialize, Debug, JsonSchema)]
 pub enum SortDirection {
     Asc,
     Desc,
 }
 
-#[derive(Deserialize, Debug)]
+#[derive(Deserialize, Debug, JsonSchema)]
 pub struct Sorting {
     pub by: String,
     pub direction: SortDirection,
 }
 
-#[derive(Deserialize, Debug)]
+#[derive(Deserialize, Debug, JsonSchema)]
 pub struct Filters {
     pub statuses: Option<Vec<TransactionStatus>>,
     pub search_query: Option<String>,
 }
 
-#[derive(Deserialize, Debug)]
+#[derive(Deserialize, Debug, JsonSchema)]
 pub struct Pagination {
     pub limit: u64,
     pub offset: u64,
 }
 
-#[derive(Deserialize, Debug)]
+#[derive(Deserialize, Debug, JsonSchema)]
 pub struct HistoryFilter {
     pub scope: HistoryScope,
     pub pagination: Pagination,
@@ -56,7 +57,7 @@ pub struct HistoryFilter {
     pub filters: Option<Filters>,
 }
 
-#[derive(serde::Serialize, Clone)]
+#[derive(serde::Serialize, Clone, JsonSchema)]
 pub struct TransactionHistoryEntry {
     pub transaction_id: String,
     pub date: DateTimeUtc,

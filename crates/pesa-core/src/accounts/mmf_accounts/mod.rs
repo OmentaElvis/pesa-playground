@@ -1,3 +1,4 @@
+use schemars::JsonSchema;
 use crate::accounts::{self, Account, AccountType};
 use anyhow::Context;
 use chrono::{DateTime, Utc};
@@ -12,7 +13,7 @@ pub use db::Entity as MmfAccountEntity;
 pub mod db;
 pub mod ui;
 
-#[derive(Debug, Clone, Serialize, Deserialize, FromQueryResult)]
+#[derive(Debug, Clone, Serialize, Deserialize, FromQueryResult, JsonSchema)]
 pub struct MmfAccount {
     pub account_id: u32,
     pub business_id: u32,

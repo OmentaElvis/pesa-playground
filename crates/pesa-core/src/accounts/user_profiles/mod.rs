@@ -1,3 +1,4 @@
+use schemars::JsonSchema;
 use anyhow::Context;
 use chrono::{DateTime, Duration, Utc};
 use fake::{Fake, faker::name::en::Name};
@@ -13,7 +14,7 @@ use crate::accounts::{self, Account, AccountType};
 pub mod db;
 pub mod ui;
 
-#[derive(Serialize, FromQueryResult, Deserialize, Debug, Clone)]
+#[derive(Serialize, FromQueryResult, Deserialize, Debug, Clone, JsonSchema)]
 pub struct User {
     pub account_id: u32,
     pub phone: String,

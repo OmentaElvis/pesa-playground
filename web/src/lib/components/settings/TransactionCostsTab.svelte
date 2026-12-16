@@ -7,7 +7,9 @@
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
 	import { Input } from '$lib/components/ui/input';
 	import { Label } from '$lib/components/ui/label';
+	import * as Select from '$lib/components/ui/select';
 	import {
+		TransactionType,
 		type TransactionCost,
 		type TransactionCostData,
 		createTransactionCost,
@@ -21,7 +23,7 @@
 	let showDeleteAlert = false;
 	let selectedCost: TransactionCost | null = null;
 	let costData: TransactionCostData = {
-		transaction_type: '',
+		transaction_type: TransactionType.Paybill,
 		min_amount: 0,
 		max_amount: 0,
 		fee_fixed: undefined,
@@ -59,7 +61,7 @@
 	function openNewDialog() {
 		selectedCost = null;
 		costData = {
-			transaction_type: '',
+			transaction_type: TransactionType.Paybill,
 			min_amount: 0,
 			max_amount: 0,
 			fee_fixed: undefined,
@@ -163,7 +165,14 @@
 		<div class="grid gap-4 py-4">
 			<div class="grid grid-cols-4 items-center gap-4">
 				<Label for="type" class="text-right">Type</Label>
-				<Input id="type" bind:value={costData.transaction_type} class="col-span-3" />
+				<Select.Root type="single" bind:value={costData.transaction_type}>
+					<Select.Trigger class="col-span-3">{costData.transaction_type}</Select.Trigger>
+					<Select.Content>
+						{#each Object.values(TransactionType) as type}
+							<Select.Item value={type}>{type}</Select.Item>
+						{/each}
+					</Select.Content>
+				</Select.Root>
 			</div>
 			<div class="grid grid-cols-4 items-center gap-4">
 				<Label for="min-amount" class="text-right">Min Amount (KES)</Label>

@@ -15,7 +15,7 @@ pub async fn set_settings(context: &AppContext, settings: AppSettings) -> anyhow
     context.settings.set(settings.clone()).await?;
     context
         .event_manager
-        .emit_all("settings_updated", serde_json::to_value(settings)?)?;
+        .emit(&crate::events::AppEvent::SettingsUpdated(settings))?;
     Ok(())
 }
 

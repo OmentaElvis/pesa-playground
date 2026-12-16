@@ -1,3 +1,4 @@
+use schemars::JsonSchema;
 pub mod db;
 pub mod history;
 pub mod ui;
@@ -21,7 +22,7 @@ use self::db::{ActiveModel, Direction};
 use crate::accounts::Account;
 use crate::transactions;
 
-#[derive(Serialize)]
+#[derive(Serialize, JsonSchema)]
 pub struct TransactionLog {
     pub id: u32,
     pub transaction_id: String,
@@ -30,7 +31,7 @@ pub struct TransactionLog {
     pub new_balance: i64,
 }
 
-#[derive(Serialize, Clone, Deserialize, Debug, PartialEq)]
+#[derive(Serialize, Clone, Deserialize, Debug, PartialEq, JsonSchema)]
 pub struct FullTransactionLog {
     pub transaction_id: String,
     pub transaction_date: DateTimeUtc,

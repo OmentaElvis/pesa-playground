@@ -35,7 +35,7 @@ pub mod utils;
 pub use dashmap;
 
 pub trait AppEventManager {
-    fn emit_all(&self, event: &str, payload: serde_json::Value) -> anyhow::Result<()>;
+    fn emit(&self, event: &events::AppEvent) -> anyhow::Result<()>;
 }
 
 #[derive(Clone)]

@@ -139,9 +139,8 @@
 
 	let unlisten: UnlistenFn;
 
-	listen('new-api-log', (event) => {
-		let project_id = event.payload;
-		if (project_id == Number(id)) {
+	listen<ApiLog>('new_api_log', (event) => {
+		if (event.payload.project_id === Number(id)) {
 			debouncedRefresh();
 		}
 	}).then((un) => {

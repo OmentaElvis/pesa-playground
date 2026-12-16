@@ -18,14 +18,20 @@ export interface SandboxInfo extends SandboxStatusPayload {
 
 export async function getSandboxes() {
 	try {
-		let list: SandboxInfo[] = await listRunningSandboxes();
-		let map = new Map();
+		let list = await listRunningSandboxes();
+		let map = new Map<number, SandboxInfo>();
 
 		for (let info of list) {
 			let project = await getProject(info.project_id);
-			info.name = project.name;
 
-			map.set(info.project_id, info);
+			map.set(info.project_id, {
+				name: project.name,
+				project_id: info.project_id,
+				host: '127.0.0.1',
+				port: info.port,
+				status: info.status as SandboxStatus,
+				error: info.error ?? undefined
+			});
 		}
 
 		sandboxes.update(() => map);

@@ -1,3 +1,4 @@
+use schemars::JsonSchema;
 use std::time::Duration;
 
 use super::{Ledger, Transaction, TransactionEngineError, TransactionNote, TransactionType};
@@ -207,7 +208,7 @@ pub async fn reverse(ctx: &AppContext, id: String) -> Result<Transaction> {
     Ok(txn)
 }
 
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, JsonSchema)]
 pub struct TransactionStats {
     pub total_count: u64,
     pub successful_count: u64,
@@ -217,13 +218,13 @@ pub struct TransactionStats {
     pub total_fees: i64,
 }
 
-#[derive(Deserialize, Debug, Serialize, Clone)]
+#[derive(Deserialize, Debug, Serialize, Clone, JsonSchema)]
 pub enum LipaPaymentType {
     Paybill,
     Till,
 }
 
-#[derive(Deserialize, Debug, Serialize, Clone)]
+#[derive(Deserialize, Debug, Serialize, Clone, JsonSchema)]
 pub struct LipaArgs {
     pub user_phone: String,
     pub amount: i64,

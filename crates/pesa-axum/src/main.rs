@@ -13,26 +13,7 @@ use clap::Parser;
 use futures_util::SinkExt;
 use futures_util::stream::StreamExt;
 use log::{error, info};
-use pesa_core::{
-    AppContext, AppEventManager,
-    accounts::{
-        paybill_accounts::{CreatePaybillAccount, UpdatePaybillAccount},
-        till_accounts::{CreateTillAccount, UpdateTillAccount},
-    },
-    api_logs::{UpdateApiLogRequest, ui::ApiLogFilter},
-    app::PesaApp,
-    business::{CreateBusiness, UpdateBusiness},
-    business_operators::ui::CreateOperatorPayload,
-    projects::{CreateProject, UpdateProject},
-    self_test::context::TestMode,
-    server::api::stkpush::ui::UserResponse,
-    settings::models::AppSettings,
-    transaction_costs::ui::TransactionCostData,
-    transactions::{TransactionFilter, TransactionNote, TransactionType, ui::LipaArgs},
-    transactions_log::history::HistoryFilter,
-};
-use pesa_lua::ScriptManager;
-use pesa_macros::generate_axum_rpc_handler;
+use pesa_core::{AppContext, AppEventManager, app::PesaApp, events::AppEvent};
 use serde::Deserialize;
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -49,12 +30,8 @@ pub struct AxumEventManager {
 }
 
 impl AppEventManager for AxumEventManager {
-    fn emit_all(&self, event: &str, payload: serde_json::Value) -> anyhow::Result<()> {
-        let event_payload = serde_json::json!({
-            "event": event,
-            "payload": payload,
-        });
-        self.sender.send(event_payload)?;
+    fn emit(&self, event: &AppEvent) -> anyhow::Result<()> {
+        let _ = self.sender.send(event.envelope()?);
         Ok(())
     }
 }
@@ -66,7 +43,6 @@ pub struct AxumAppState {
     app: Arc<tokio::sync::Mutex<PesaApp>>,
     pub core_context: Arc<AppContext>,
     pub event_manager: Arc<AxumEventManager>,
-    pub script_manager: Arc<tokio::sync::Mutex<ScriptManager>>,
 }
 
 async fn ws_handler(ws: WebSocketUpgrade, State(state): State<AxumAppState>) -> Response {
@@ -107,247 +83,56 @@ async fn handle_socket(socket: WebSocket, event_manager: Arc<AxumEventManager>) 
     }
 }
 
-// The original macro-generated handler is renamed to `rpc_handler_inner`
-generate_axum_rpc_handler! {
-    rpc_handler_inner,
-    start_sandbox(project_id: u32, host: Option<String>) => pesa_core::sandboxes::ui::start_sandbox,
-    stop_sandbox(project_id: u32) => pesa_core::sandboxes::ui::stop_sandbox,
-    sandbox_status(project_id: u32) => pesa_core::sandboxes::ui::sandbox_status,
-    list_running_sandboxes() => pesa_core::sandboxes::ui::list_running_sandboxes,
-
-    create_project(input: CreateProject) => pesa_core::projects::ui::create_project,
-    get_project(id: u32) => pesa_core::projects::ui::get_project,
-    get_projects() => pesa_core::projects::ui::get_projects,
-    get_projects_by_business_id(business_id: u32) => pesa_core::projects::ui::get_projects_by_business_id,
-    update_project(id: u32, input: UpdateProject) => pesa_core::projects::ui::update_project,
-    delete_project(id: u32) => pesa_core::projects::ui::delete_project,
-
-    create_business(input: CreateBusiness) => pesa_core::business::ui::create_business,
-    get_business(id: u32) => pesa_core::business::ui::get_business,
-    get_businesses() => pesa_core::business::ui::get_businesses,
-    update_business(id: u32, input: UpdateBusiness) => pesa_core::business::ui::update_business,
-    delete_business(id: u32) => pesa_core::business::ui::delete_business,
-
-    create_operator(input: CreateOperatorPayload) => pesa_core::business_operators::ui::create_operator,
-    get_operators_by_business(business_id: u32) => pesa_core::business_operators::ui::get_operators_by_business,
-    delete_operator(operator_id: u32) => pesa_core::business_operators::ui::delete_operator,
-
-    get_users() => pesa_core::accounts::user_profiles::ui::get_users,
-    create_user(name: String, phone: String, balance: f64, pin: String) => pesa_core::accounts::user_profiles::ui::create_user,
-    remove_user(user_id: u32) => pesa_core::accounts::user_profiles::ui::remove_user,
-    get_user(user_id: u32) => pesa_core::accounts::user_profiles::ui::get_user,
-    #[no_context]
-    generate_user() => pesa_core::accounts::user_profiles::ui::generate_user,
-    #[no_context]
-    generate_users(count: u32) => pesa_core::accounts::user_profiles::ui::generate_users,
-    get_user_by_phone(phone: String) => pesa_core::accounts::user_profiles::ui::get_user_by_phone,
-    update_user(user_id: u32, name: Option<String>, pin: Option<String>, phone: Option<String>) => pesa_core::accounts::user_profiles::ui::update_user,
-
-    create_paybill_account(input: CreatePaybillAccount) => pesa_core::accounts::paybill_accounts::ui::create_paybill_account,
-    get_paybill_account(id: u32) => pesa_core::accounts::paybill_accounts::ui::get_paybill_account,
-    get_paybill_accounts() => pesa_core::accounts::paybill_accounts::ui::get_paybill_accounts,
-    get_paybill_accounts_by_business_id(business_id: u32) => pesa_core::accounts::paybill_accounts::ui::get_paybill_accounts_by_business_id,
-    update_paybill_account(id: u32, input: UpdatePaybillAccount) => pesa_core::accounts::paybill_accounts::ui::update_paybill_account,
-    delete_paybill_account(id: u32) => pesa_core::accounts::paybill_accounts::ui::delete_paybill_account,
-
-    create_till_account(input: CreateTillAccount) => pesa_core::accounts::till_accounts::ui::create_till_account,
-    get_till_account(id: u32) => pesa_core::accounts::till_accounts::ui::get_till_account,
-    get_till_accounts() => pesa_core::accounts::till_accounts::ui::get_till_accounts,
-    get_till_accounts_by_business_id(business_id: u32) => pesa_core::accounts::till_accounts::ui::get_till_accounts_by_business_id,
-    update_till_account(id: u32, input: UpdateTillAccount) => pesa_core::accounts::till_accounts::ui::update_till_account,
-    delete_till_account(id: u32) => pesa_core::accounts::till_accounts::ui::delete_till_account,
-
-    get_transaction(transaction_id: String) => pesa_core::transactions::ui::get_transaction,
-    list_transactions(filter: TransactionFilter) => pesa_core::transactions::ui::list_transactions,
-    list_system_transactions(limit: Option<u32>, offset: Option<u32>) => pesa_core::transactions::ui::list_system_transactions,
-    count_transactions(filter: TransactionFilter) => pesa_core::transactions::ui::count_transactions,
-    get_transaction_by_checkout_request(checkout_request_id: String) => pesa_core::transactions::ui::get_transaction_by_checkout_request,
-    get_user_transactions(user_id: u32, limit: Option<u64>, offset: Option<u64>) => pesa_core::transactions::ui::get_user_transactions,
-    get_recent_transactions(limit: Option<u64>) => pesa_core::transactions::ui::get_recent_transactions,
-    get_transaction_stats() => pesa_core::transactions::ui::get_transaction_stats,
-    get_transaction_history(filter: HistoryFilter) => pesa_core::transactions_log::ui::get_transaction_history,
-    transfer(source: Option<u32>, destination: u32, amount: i64, txn_type: TransactionType, notes: Option<TransactionNote>) => pesa_core::transactions::ui::transfer,
-    reverse(id: String) => pesa_core::transactions::ui::reverse,
-    lipa(args: LipaArgs) => pesa_core::transactions::ui::lipa,
-
-    get_transaction_log(transaction_id: u32) => pesa_core::transactions_log::ui::get_transaction_log,
-    get_full_transaction_log(transaction_log_id: u32) => pesa_core::transactions_log::ui::get_full_transaction_log,
-    list_full_transaction_logs(account_id: i32, limit: Option<u64>, offset: Option<u64>) => pesa_core::transactions_log::ui::list_full_transaction_logs,
-    list_accounts_full_transaction_logs(accounts: Vec<u32>, limit: Option<u64>, offset: Option<u64>) => pesa_core::transactions_log::ui::list_accounts_full_transaction_logs,
-    count_transaction_logs(accounts: Vec<u32>) => pesa_core::transactions_log::ui::count_transaction_logs,
-
-    get_api_log(log_id: String) => pesa_core::api_logs::ui::get_api_log,
-    update_api_log(log_id: String, request: UpdateApiLogRequest) => pesa_core::api_logs::ui::update_api_log,
-    delete_api_log(log_id: String) => pesa_core::api_logs::ui::delete_api_log,
-    list_api_logs(filter: ApiLogFilter) => pesa_core::api_logs::ui::list_api_logs,
-    count_api_logs(project_id: Option<i64>, method: Option<String>, path: Option<String>, status_code: Option<i32>) => pesa_core::api_logs::ui::count_api_logs,
-    get_project_api_logs(project_id: u32, filter: ApiLogFilter) => pesa_core::api_logs::ui::get_project_api_logs,
-    get_api_logs_by_method(project_id: u32, method: String, limit: Option<u64>) => pesa_core::api_logs::ui::get_api_logs_by_method,
-
-    create_transaction_cost(data: TransactionCostData) => pesa_core::transaction_costs::ui::create_transaction_cost,
-    list_transaction_costs() => pesa_core::transaction_costs::ui::list_transaction_costs,
-    update_transaction_cost(id: i32, data: TransactionCostData) => pesa_core::transaction_costs::ui::update_transaction_cost,
-    delete_transaction_cost(id: i32) => pesa_core::transaction_costs::ui::delete_transaction_cost,
-    calculate_transaction_fee(txn_type: TransactionType, amount: i64) => pesa_core::transaction_costs::ui::calculate_transaction_fee,
-
-    resolve_stk_prompt(checkout_id: String, result: UserResponse) => pesa_core::server::api::stkpush::ui::resolve_stk_prompt,
-    #[no_context]
-    get_app_info() => pesa_core::info::get_app_info,
-
-    // Settings
-    get_settings() => pesa_core::settings::ui::get_settings,
-    set_settings(settings: AppSettings) => pesa_core::settings::ui::set_settings,
-    generate_security_credential(password: String) => pesa_core::settings::ui::generate_security_credential,
-
-    get_account(id: u32) => pesa_core::accounts::ui::get_account,
-    create_account(account_type: pesa_core::accounts::AccountType, initial_balance: i64) => pesa_core::accounts::ui::create_account,
-    clear_all_data() => pesa_core::system::ui::clear_all_data,
-
-    get_utility_account(id: u32) => pesa_core::accounts::utility_accounts::ui::get_utility_account,
-    get_utility_account_by_business_id(business_id: u32) => pesa_core::accounts::utility_accounts::ui::get_utility_account_by_business_id,
-    get_mmf_account(id: u32) => pesa_core::accounts::mmf_accounts::ui::get_mmf_account,
-    get_mmf_account_by_business_id(business_id: u32) => pesa_core::accounts::mmf_accounts::ui::get_mmf_account_by_business_id,
-    revenue_settlement(business_id: u32) => pesa_core::business::ui::revenue_settlement,
-
-    get_transaction_manager_stats() => pesa_core::system::ui::get_transaction_manager_stats,
-    run_self_tests(mode: TestMode) => pesa_core::self_test::ui::run_self_tests
+#[derive(Deserialize)]
+struct RpcRequest {
+    method: String,
+    #[serde(default)]
+    params: Option<serde_json::Value>,
+    #[serde(default)]
+    id: serde_json::Value,
 }
 
-pub async fn rpc_handler(
+async fn rpc_handler(
     State(state): State<AxumAppState>,
     axum::Json(payload): axum::Json<RpcRequest>,
 ) -> (axum::http::StatusCode, axum::Json<serde_json::Value>) {
-    let mut status_code = axum::http::StatusCode::OK;
     let params_val = payload.params.clone().unwrap_or(serde_json::Value::Null);
 
-    let response = match payload.method.as_str() {
-        "reboot" => {
-            let app = state.app.clone();
-            tokio::spawn(async move {
-                // We lock and shutdown in a separate task
-                // to allow the RPC response to be sent before the server exits.
-                let mut app_guard = app.lock().await;
-                if let Err(e) = app_guard.shutdown().await {
-                    error!("Error during graceful shutdown via reboot: {:?}", e);
-                }
-            });
-            serde_json::json!({"jsonrpc": "2.0", "result": "reboot initiated", "id": payload.id})
-        }
-        "scripts_list" => {
-            let call_result: Result<serde_json::Value, anyhow::Error> = async {
-                let manager = state.script_manager.lock().await;
-                let scripts = manager.list_scripts()?;
-                Ok(serde_json::to_value(scripts)?)
+    let response = if payload.method == "reboot" {
+        let app = state.app.clone();
+        tokio::spawn(async move {
+            // We lock and shutdown in a separate task
+            // to allow the RPC response to be sent before the server exits.
+            let mut app_guard = app.lock().await;
+            if let Err(e) = app_guard.shutdown().await {
+                error!("Error during graceful shutdown via reboot: {:?}", e);
             }
-            .await;
-
-            match call_result {
-                Ok(data) => {
-                    serde_json::json!({"jsonrpc": "2.0", "result": data, "id": payload.id})
-                }
-                Err(e) => {
-                    status_code = axum::http::StatusCode::INTERNAL_SERVER_ERROR;
-                    serde_json::json!({"jsonrpc": "2.0", "error": {"code": -32700, "message": format!("Invalid params: {:?}", e)}, "id": payload.id})
-                }
+        });
+        serde_json::json!({"jsonrpc": "2.0", "result": "reboot initiated", "id": payload.id})
+    } else {
+        match pesa_actions::dispatch(&state.core_context, &payload.method, params_val).await {
+            Ok(result) => serde_json::json!({
+                "jsonrpc": "2.0",
+                "result": result,
+                "id": payload.id,
+            }),
+            Err(err) => {
+                let code = match &err {
+                    pesa_actions::ActionError::UnknownAction(_) => -32601,
+                    pesa_actions::ActionError::InvalidArgs { .. } => -32602,
+                    pesa_actions::ActionError::Handler { .. }
+                    | pesa_actions::ActionError::Serialization { .. } => -32000,
+                };
+                serde_json::json!({
+                    "jsonrpc": "2.0",
+                    "error": {"code": code, "message": err.to_string()},
+                    "id": payload.id,
+                })
             }
-        }
-        "scripts_read" => {
-            #[derive(Deserialize)]
-            struct Args {
-                name: String,
-            }
-            let call_result: Result<serde_json::Value, anyhow::Error> = async {
-                let args: Args = serde_json::from_value(params_val)?;
-                let manager = state.script_manager.lock().await;
-                let content = manager.read_script(&args.name)?;
-                Ok(serde_json::to_value(content)?)
-            }
-            .await;
-            match call_result {
-                Ok(data) => {
-                    serde_json::json!({"jsonrpc": "2.0", "result": data, "id": payload.id})
-                }
-                Err(e) => {
-                    status_code = axum::http::StatusCode::INTERNAL_SERVER_ERROR;
-                    serde_json::json!({"jsonrpc": "2.0", "error": {"code": -32700, "message": format!("Invalid params: {:?}", e)}, "id": payload.id})
-                }
-            }
-        }
-        "scripts_save" => {
-            #[derive(Deserialize)]
-            struct Args {
-                name: String,
-                content: String,
-            }
-            let call_result: Result<serde_json::Value, anyhow::Error> = async {
-                let args: Args = serde_json::from_value(params_val)?;
-                let manager = state.script_manager.lock().await;
-                manager.save_script(&args.name, &args.content)?;
-                Ok(serde_json::Value::Null)
-            }
-            .await;
-            match call_result {
-                Ok(data) => {
-                    serde_json::json!({"jsonrpc": "2.0", "result": data, "id": payload.id})
-                }
-                Err(e) => {
-                    status_code = axum::http::StatusCode::INTERNAL_SERVER_ERROR;
-                    serde_json::json!({"jsonrpc": "2.0", "error": {"code": -32700, "message": format!("Invalid params: {:?}", e)}, "id": payload.id})
-                }
-            }
-        }
-        "scripts_delete" => {
-            #[derive(Deserialize)]
-            struct Args {
-                name: String,
-            }
-            let call_result: Result<serde_json::Value, anyhow::Error> = async {
-                let args: Args = serde_json::from_value(params_val)?;
-                let manager = state.script_manager.lock().await;
-                manager.delete_script(&args.name)?;
-                Ok(serde_json::Value::Null)
-            }
-            .await;
-            match call_result {
-                Ok(data) => {
-                    serde_json::json!({"jsonrpc": "2.0", "result": data, "id": payload.id})
-                }
-                Err(e) => {
-                    status_code = axum::http::StatusCode::INTERNAL_SERVER_ERROR;
-                    serde_json::json!({"jsonrpc": "2.0", "error": {"code": -32700, "message": format!("Invalid params: {:?}", e)}, "id": payload.id})
-                }
-            }
-        }
-        "scripts_execute" => {
-            #[derive(Deserialize)]
-            struct Args {
-                content: String,
-            }
-            let call_result: Result<serde_json::Value, anyhow::Error> = async {
-                let args: Args = serde_json::from_value(params_val)?;
-                let manager = state.script_manager.lock().await;
-                let result = manager.execute_script(&args.content).await?;
-                Ok(serde_json::to_value(result)?)
-            }
-            .await;
-            match call_result {
-                Ok(data) => {
-                    serde_json::json!({"jsonrpc": "2.0", "result": data, "id": payload.id})
-                }
-                Err(e) => {
-                    status_code = axum::http::StatusCode::INTERNAL_SERVER_ERROR;
-                    serde_json::json!({"jsonrpc": "2.0", "error": {"code": -32700, "message": format!("Invalid params: {:?}", e)}, "id": payload.id})
-                }
-            }
-        }
-        _ => {
-            let (s, r) = rpc_handler_inner(State(state), axum::Json(payload)).await;
-            status_code = s;
-            r.0
         }
     };
 
-    (status_code, axum::Json(response))
+    (axum::http::StatusCode::OK, axum::Json(response))
 }
 
 #[derive(Parser, Debug)]
@@ -503,38 +288,10 @@ async fn main() {
     let app_arc = Arc::new(Mutex::new(pesa_app));
     let context_clone = app_arc.lock().await.context.clone();
 
-    let script_manager = ScriptManager::new((*context_clone).clone(), &data_dir)
-        .expect("Failed to initialize script manager");
-
-    let script_manager_clone = script_manager.clone();
-    let mut script_event_receiver = event_sender.subscribe();
-
-    tokio::spawn(async move {
-        loop {
-            match script_event_receiver.recv().await {
-                Ok(event_payload) => {
-                    if let (Some(event_name), Some(payload)) = (
-                        event_payload["event"].as_str(),
-                        event_payload["payload"].as_object(),
-                    ) {
-                        let sm = script_manager_clone.lock().await;
-                        sm.emit_event(event_name, serde_json::Value::Object(payload.clone()))
-                            .await;
-                    }
-                }
-                Err(e) => {
-                    eprintln!("Error receiving event in script manager: {:?}", e);
-                    break;
-                }
-            }
-        }
-    });
-
     let app_state = AxumAppState {
         app: app_arc.clone(),
         core_context: context_clone,
         event_manager: axum_event_manager,
-        script_manager,
     };
 
     let app = Router::new()

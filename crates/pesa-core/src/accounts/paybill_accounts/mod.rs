@@ -1,3 +1,4 @@
+use schemars::JsonSchema;
 use std::str::FromStr;
 
 use anyhow::{Context, Result};
@@ -12,7 +13,7 @@ use crate::server::api::c2b::ResponseType;
 pub mod db;
 pub mod ui;
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone, JsonSchema)]
 pub struct PaybillAccount {
     pub id: u32,
     pub business_id: u32,
@@ -186,7 +187,7 @@ impl PaybillAccount {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone, JsonSchema)]
 pub struct CreatePaybillAccount {
     pub business_id: u32,
     pub paybill_number: u32,
@@ -195,7 +196,7 @@ pub struct CreatePaybillAccount {
     pub confirmation_url: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, FromQueryResult)]
+#[derive(Serialize, Deserialize, Debug, Clone, FromQueryResult, JsonSchema)]
 pub struct PaybillAccountDetails {
     pub id: u32,
     pub business_id: u32,
@@ -206,7 +207,7 @@ pub struct PaybillAccountDetails {
     pub created_at: DateTime<Utc>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Default, Clone)]
+#[derive(Serialize, Deserialize, Debug, Default, Clone, JsonSchema)]
 pub struct UpdatePaybillAccount {
     pub business_id: Option<u32>,
     pub paybill_number: Option<u32>,

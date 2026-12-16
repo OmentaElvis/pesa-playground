@@ -1,3 +1,4 @@
+use schemars::JsonSchema;
 use std::str::FromStr;
 
 use anyhow::{Context, Result, anyhow};
@@ -12,7 +13,7 @@ use crate::server::api::c2b::ResponseType;
 pub mod db;
 pub mod ui;
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone, JsonSchema)]
 pub struct TillAccount {
     pub id: u32,
     pub business_id: u32,
@@ -184,7 +185,7 @@ impl TillAccount {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone, JsonSchema)]
 pub struct CreateTillAccount {
     pub business_id: u32,
     pub till_number: u32,
@@ -194,7 +195,7 @@ pub struct CreateTillAccount {
     pub location_description: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Default, Clone)]
+#[derive(Serialize, Deserialize, Debug, Default, Clone, JsonSchema)]
 pub struct UpdateTillAccount {
     pub business_id: Option<u32>,
     pub till_number: Option<u32>,

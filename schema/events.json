@@ -1,0 +1,844 @@
+{
+  "events": [
+    {
+      "description": "A ledger transaction was created.",
+      "name": "new_transaction",
+      "payload_schema": {
+        "$defs": {
+          "AccountTypeForFunding": {
+            "enum": [
+              "Utility",
+              "Mmf",
+              "User"
+            ],
+            "type": "string"
+          },
+          "CommandID": {
+            "enum": [
+              "SalaryPayment",
+              "BusinessPayment",
+              "PromotionPayment"
+            ],
+            "type": "string"
+          },
+          "Direction": {
+            "enum": [
+              "Outflow",
+              "Inflow"
+            ],
+            "type": "string"
+          },
+          "TransactionNote": {
+            "oneOf": [
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "bill_ref_number": {
+                        "type": "string"
+                      },
+                      "paybill_number": {
+                        "format": "uint32",
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "paybill_number",
+                      "bill_ref_number"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "PaybillPayment",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "till_number": {
+                        "format": "uint32",
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "till_number"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "TillPayment",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "account_type": {
+                        "$ref": "#/$defs/AccountTypeForFunding"
+                      }
+                    },
+                    "required": [
+                      "account_type"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "AccountSetupFunding",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "kind": {
+                        "$ref": "#/$defs/CommandID"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "Disbursment",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "original_transaction_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "original_transaction_id"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "Reversal",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "TransactionStatus": {
+            "enum": [
+              "pending",
+              "failed",
+              "completed",
+              "reversed"
+            ],
+            "type": "string"
+          },
+          "TransactionType": {
+            "enum": [
+              "paybill",
+              "buy_goods",
+              "send_money",
+              "airtime",
+              "reversal",
+              "withdraw",
+              "deposit",
+              "charge_settlement",
+              "revenue_sweep",
+              "topup_utility",
+              "disbursment"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "direction": {
+            "$ref": "#/$defs/Direction"
+          },
+          "fee": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "from_id": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "from_name": {
+            "type": "string"
+          },
+          "new_balance": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TransactionNote"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/$defs/TransactionStatus"
+          },
+          "to_id": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "to_name": {
+            "type": "string"
+          },
+          "transaction_amount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "transaction_date": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "transaction_id": {
+            "type": "string"
+          },
+          "transaction_type": {
+            "$ref": "#/$defs/TransactionType"
+          }
+        },
+        "required": [
+          "transaction_id",
+          "transaction_date",
+          "transaction_amount",
+          "transaction_type",
+          "from_name",
+          "to_name",
+          "to_id",
+          "new_balance",
+          "status",
+          "fee",
+          "direction"
+        ],
+        "title": "FullTransactionLog",
+        "type": "object"
+      }
+    },
+    {
+      "description": "A sandbox user was created.",
+      "name": "user_created",
+      "payload_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "account_id": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "balance": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "imsi": {
+            "type": "string"
+          },
+          "last_swap_date": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "pin": {
+            "type": "string"
+          },
+          "registered_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "phone",
+          "name",
+          "pin",
+          "balance",
+          "disabled",
+          "created_at",
+          "registered_at",
+          "imsi"
+        ],
+        "title": "User",
+        "type": "object"
+      }
+    },
+    {
+      "description": "Application settings were updated.",
+      "name": "settings_updated",
+      "payload_schema": {
+        "$defs": {
+          "EncryptionKeys": {
+            "properties": {
+              "private_key": {
+                "type": "string"
+              },
+              "public_key": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "public_key",
+              "private_key"
+            ],
+            "type": "object"
+          },
+          "LogLevel": {
+            "enum": [
+              "Trace",
+              "Debug",
+              "Info",
+              "Warn",
+              "Error"
+            ],
+            "type": "string"
+          },
+          "Theme": {
+            "enum": [
+              "dark",
+              "light"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "custom_keymaps": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "encryption_keys": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/EncryptionKeys"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "server_log_level": {
+            "$ref": "#/$defs/LogLevel",
+            "default": "Info"
+          },
+          "theme": {
+            "$ref": "#/$defs/Theme",
+            "default": "dark"
+          }
+        },
+        "title": "AppSettings",
+        "type": "object"
+      }
+    },
+    {
+      "description": "A sandbox API request log entry was recorded.",
+      "name": "new_api_log",
+      "payload_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "duration": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "error_desc": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "request_body": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "request_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "response_body": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status_code": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "method",
+          "path",
+          "status_code",
+          "created_at",
+          "duration"
+        ],
+        "title": "ApiLog",
+        "type": "object"
+      }
+    },
+    {
+      "description": "An STK push prompt is waiting for a user response.",
+      "name": "stk_push",
+      "payload_schema": {
+        "$defs": {
+          "Project": {
+            "properties": {
+              "callback_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "created_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "id": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              },
+              "prefix": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "simulation_mode": {
+                "$ref": "#/$defs/SimulationMode"
+              },
+              "stk_delay": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "txn_delay": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "simulation_mode",
+              "stk_delay",
+              "txn_delay",
+              "created_at"
+            ],
+            "type": "object"
+          },
+          "SimulationMode": {
+            "enum": [
+              "AlwaysSuccess",
+              "AlwaysFail",
+              "Random",
+              "Realistic"
+            ],
+            "type": "string"
+          },
+          "User": {
+            "properties": {
+              "account_id": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "balance": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "created_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "disabled": {
+                "type": "boolean"
+              },
+              "imsi": {
+                "type": "string"
+              },
+              "last_swap_date": {
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              },
+              "pin": {
+                "type": "string"
+              },
+              "registered_at": {
+                "format": "date-time",
+                "type": "string"
+              }
+            },
+            "required": [
+              "account_id",
+              "phone",
+              "name",
+              "pin",
+              "balance",
+              "disabled",
+              "created_at",
+              "registered_at",
+              "imsi"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "amount": {
+            "format": "double",
+            "type": "number"
+          },
+          "business_name": {
+            "type": "string"
+          },
+          "checkout_id": {
+            "type": "string"
+          },
+          "project": {
+            "$ref": "#/$defs/Project"
+          },
+          "user": {
+            "$ref": "#/$defs/User"
+          }
+        },
+        "required": [
+          "checkout_id",
+          "project",
+          "user",
+          "business_name",
+          "amount"
+        ],
+        "title": "StkpushEvent",
+        "type": "object"
+      }
+    },
+    {
+      "description": "A project sandbox changed lifecycle state.",
+      "name": "sandbox_status",
+      "payload_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "host": {
+            "type": "string"
+          },
+          "port": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "project_id": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "port",
+          "host",
+          "status"
+        ],
+        "title": "SandboxStatusPayload",
+        "type": "object"
+      }
+    },
+    {
+      "description": "The self-test suite started.",
+      "name": "self_test_start",
+      "payload_schema": {
+        "$defs": {
+          "TestMode": {
+            "description": "Specifies how the test database should be initialized.",
+            "oneOf": [
+              {
+                "const": "Clone",
+                "description": "Clones the main application database for testing.",
+                "type": "string"
+              },
+              {
+                "const": "Fresh",
+                "description": "Creates a fresh, empty database and applies all migrations.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "mode": {
+            "$ref": "#/$defs/TestMode"
+          },
+          "working_dir": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "working_dir"
+        ],
+        "title": "TestStartPayload",
+        "type": "object"
+      }
+    },
+    {
+      "description": "The self-test suite announced its steps.",
+      "name": "self_test_plan",
+      "payload_schema": {
+        "$defs": {
+          "TestStepInfo": {
+            "properties": {
+              "description": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "description"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "steps": {
+            "items": {
+              "$ref": "#/$defs/TestStepInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "steps"
+        ],
+        "title": "TestPlanPayload",
+        "type": "object"
+      }
+    },
+    {
+      "description": "A self-test step changed status.",
+      "name": "self_test_step_update",
+      "payload_schema": {
+        "$defs": {
+          "TestStatus": {
+            "enum": [
+              "pending",
+              "running",
+              "passed",
+              "failed",
+              "panicked",
+              "timed_out"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "index": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/$defs/TestStatus"
+          }
+        },
+        "required": [
+          "index",
+          "name",
+          "status",
+          "message"
+        ],
+        "title": "TestStepUpdatePayload",
+        "type": "object"
+      }
+    },
+    {
+      "description": "The self-test suite finished.",
+      "name": "self_test_finish",
+      "payload_schema": {
+        "$defs": {
+          "TestStatus": {
+            "enum": [
+              "pending",
+              "running",
+              "passed",
+              "failed",
+              "panicked",
+              "timed_out"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "status": {
+            "$ref": "#/$defs/TestStatus"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "TestFinishPayload",
+        "type": "object"
+      }
+    },
+    {
+      "description": "A self-test progress log message was emitted.",
+      "name": "self_test_progress_log",
+      "payload_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "index": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "runner": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "index",
+          "message",
+          "runner"
+        ],
+        "title": "TestProgressLogPayload",
+        "type": "object"
+      }
+    }
+  ],
+  "version": 1
+}

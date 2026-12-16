@@ -1,3 +1,4 @@
+use schemars::JsonSchema;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter,
     QueryOrder, QuerySelect, prelude::DateTimeUtc,
@@ -9,7 +10,7 @@ use crate::utils::identifiers::Identifiers;
 pub mod db;
 pub mod ui;
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default, JsonSchema)]
 pub struct ApiLog {
     pub id: String,
     pub project_id: u32,
@@ -24,7 +25,7 @@ pub struct ApiLog {
     pub request_id: Option<String>,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct CreateApiLogRequest {
     pub project_id: i64,
     pub method: String,
@@ -36,7 +37,7 @@ pub struct CreateApiLogRequest {
     pub error_desc: Option<String>,
 }
 
-#[derive(Debug, Serialize, Deserialize, Default)]
+#[derive(Debug, Serialize, Deserialize, Default, JsonSchema)]
 pub struct UpdateApiLogRequest {
     pub status_code: Option<u16>,
     pub request_body: Option<String>,
@@ -44,7 +45,7 @@ pub struct UpdateApiLogRequest {
     pub error_desc: Option<String>,
 }
 
-#[derive(Debug, Deserialize, Default)]
+#[derive(Debug, Deserialize, Default, JsonSchema)]
 pub struct ApiLogFilter {
     pub project_id: Option<u32>,
     pub method: Option<String>,
@@ -55,7 +56,7 @@ pub struct ApiLogFilter {
 }
 
 // Helper struct for API log statistics
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, JsonSchema)]
 pub struct ApiLogStats {
     pub total_count: i64,
     pub success_count: i64,

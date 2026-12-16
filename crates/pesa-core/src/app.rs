@@ -1,3 +1,4 @@
+use schemars::JsonSchema;
 use crate::{
     AppContext, AppEventManager, TransactionChannel, settings::SettingsManager,
     transaction_jobs::task::TransactionManager,
@@ -13,14 +14,14 @@ use std::{
 };
 use tokio::{sync::mpsc, task::JoinHandle};
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, JsonSchema)]
 pub enum TransactionManagerStatus {
     Running,
     Panicked,
     Stopped,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, JsonSchema)]
 pub struct TransactionManagerStats {
     pub status: TransactionManagerStatus,
     pub pending_jobs_count: usize,

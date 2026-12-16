@@ -13,13 +13,13 @@
 		getPaybillAccountsByBusinessId,
 		getTillAccountsByBusinessId,
 		getProjectsByBusinessId,
-		getOperatorsByBusinessId,
+		getOperatorsByBusiness,
 		type PaybillAccountDetails,
 		type TillAccountDetails,
 		type ProjectSummary,
 		type BusinessDetails,
 		type BusinessOperator,
-		revenueSettlements,
+		revenueSettlement,
 		transfer,
 		TransactionType
 	} from '$lib/api';
@@ -78,7 +78,7 @@
 			paybillAccounts = await getPaybillAccountsByBusinessId(businessId);
 			tillAccounts = await getTillAccountsByBusinessId(businessId);
 			projects = await getProjectsByBusinessId(businessId);
-			operators = await getOperatorsByBusinessId(businessId);
+			operators = await getOperatorsByBusiness(businessId);
 		}
 	}
 
@@ -86,9 +86,7 @@
 		if (business) {
 			try {
 				updatingBusiness = true;
-				await updateBusiness(business.id, {
-					name: business.name
-				});
+				await updateBusiness(business.id, { name: business.name });
 				await loadBusinessDetails();
 				toast.success('Business details updated!');
 			} catch (error) {
@@ -151,7 +149,7 @@
 	async function reconcileFunds() {
 		if (!business) return;
 		try {
-			await revenueSettlements(business.id);
+			await revenueSettlement(business.id);
 			business = await getBusiness(business.id);
 			toast.success('Funds reconciled');
 		} catch (err) {
@@ -161,7 +159,7 @@
 
 	async function onRefreshOperators() {
 		if (businessId) {
-			operators = await getOperatorsByBusinessId(businessId);
+			operators = await getOperatorsByBusiness(businessId);
 		}
 	}
 

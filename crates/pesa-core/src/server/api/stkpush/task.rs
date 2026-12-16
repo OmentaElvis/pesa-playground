@@ -1,3 +1,4 @@
+use schemars::JsonSchema;
 use std::time::Duration;
 
 use anyhow::Context;
@@ -48,7 +49,7 @@ pub struct Stkpush {
     pub identifiers: Identifiers,
 }
 
-#[derive(Deserialize, Serialize, Debug)]
+#[derive(Deserialize, Serialize, Debug, Clone, JsonSchema)]
 pub struct StkpushEvent {
     pub checkout_id: String,
     pub project: Project,
@@ -315,10 +316,7 @@ impl PpgAsyncRequest for Stkpush {
         if state
             .context
             .event_manager
-            .emit_all(
-                "stk_push",
-                serde_json::to_value(event).context("Failed to serialize stkpush event")?,
-            )
+            .emit(&crate::events::AppEvent::StkPushRequested(event))
             .is_err()
         {
             return Ok(self.create_body(StkPushResultCode::ErrorSendingPushRequest, None));

@@ -19,15 +19,15 @@
 	import { onMount } from 'svelte';
 	import {
 		listen,
-		startSelfTest,
+		runSelfTests,
 		type TestMode,
 		type TestStatus,
 		TestEvents,
 		type TestStepInfo,
-		type TestPlanEvent,
-		type TestStepUpdateEvent,
-		type TestProgressLogEvent,
-		type TestFinishEvent
+		type TestPlanPayload,
+		type TestStepUpdatePayload,
+		type TestProgressLogPayload,
+		type TestFinishPayload
 	} from '$lib/api';
 	import * as Item from '$lib/components/ui/item/index.js';
 	import { urlStateManager } from '$lib/utils/urlState';
@@ -37,6 +37,9 @@
 
 	// Augment TestStepInfo for local UI state
 	interface AugmentedTestStepInfo extends TestStepInfo {
+		status: TestStatus;
+		message: string;
+		logs: string[];
 		inferredStatus: TestStatus | 'cancelled';
 	}
 
@@ -62,7 +65,7 @@
 
 		async function listenToEvents() {
 			const listeners = {
-				self_test_plan: await listen<TestPlanEvent>(TestEvents.Plan, ({ payload }) => {
+				self_test_plan: await listen<TestPlanPayload>(TestEvents.Plan, ({ payload }) => {
 					tests = payload.steps.map((step) => {
 						return {
 							name: step.name,
@@ -77,7 +80,7 @@
 					uiState = 'running';
 				}),
 
-				self_test_step_update: await listen<TestStepUpdateEvent>(
+				self_test_step_update: await listen<TestStepUpdatePayload>(
 					TestEvents.StepUpdate,
 					({ payload }) => {
 						const { index, name, status, message } = payload;
@@ -119,7 +122,7 @@
 					}
 				),
 
-				self_test_progress_log: await listen<TestProgressLogEvent>(
+				self_test_progress_log: await listen<TestProgressLogPayload>(
 					TestEvents.ProgressLog,
 					(event) => {
 						const { name, message, runner, index } = event.payload;
@@ -137,7 +140,7 @@
 					}
 				),
 
-				self_test_finish: await listen<TestFinishEvent>(TestEvents.Finish, ({ payload }) => {
+				self_test_finish: await listen<TestFinishPayload>(TestEvents.Finish, ({ payload }) => {
 					// This will be 'passed' or 'failed'
 					switch (payload.status) {
 						case 'failed':
@@ -219,7 +222,7 @@
 	}
 
 	async function startTests(newMode: TestMode) {
-		startSelfTest(newMode);
+		await runSelfTests(newMode);
 		mode.set(newMode);
 	}
 

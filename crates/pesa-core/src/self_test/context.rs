@@ -1,3 +1,4 @@
+use schemars::JsonSchema;
 use crate::{AppContext, app::PesaApp, db::Database};
 use anyhow::{Context, anyhow};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -19,7 +20,7 @@ use super::{
 pub const SELF_TEST_PROGRESS_LOG: &str = "self_test_progress_log";
 
 /// Specifies how the test database should be initialized.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
 pub enum TestMode {
     /// Clones the main application database for testing.
     Clone,
