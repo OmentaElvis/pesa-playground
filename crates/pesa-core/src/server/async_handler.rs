@@ -98,7 +98,9 @@ fn spawn_async_job<T: PpgAsyncRequest>(state: ApiState, identifiers: Identifiers
         let final_payload = match result {
             Ok(success_payload) => success_payload,
             Err(e) => {
-                tracing::error!(
+                // API-level failures are translated into callback payloads and
+                // are a normal domain outcome rather than an internal error.
+                tracing::debug!(
                     "Asynchronous execution failed for {} ({}): {:?}",
                     T::api_name(),
                     identifiers.conversation_id,

@@ -30,6 +30,7 @@ struct B2CTestCase<'a> {
     recipient_phone: String,
     expected_api_status: u16,
     expected_callback_result_code: i32,
+    expects_callback: bool,
     should_succeed: bool,
 }
 
@@ -293,7 +294,7 @@ async fn execute_b2c_test_case(
         .log(&format!(">> Received expected API status: {}", status))
         .await;
 
-    if !case.should_succeed {
+    if !case.expects_callback {
         context
             .log(">> Test case expected to fail at API level, and it did. Test passed.")
             .await;
@@ -312,7 +313,7 @@ async fn execute_b2c_test_case(
     let callback_req: CallbackCall<B2CCallbackResponse> = callback
         .await
         .context(format!("[{}] Did not receive callback", case.name))?;
-    let b2c_callback = callback_req.body;
+    let b2c_callback = &callback_req.body;
     assert_eq!(
         b2c_callback.result.result_code,
         case.expected_callback_result_code.to_string(),
@@ -420,6 +421,15 @@ async fn execute_b2c_test_case(
         );
     }
 
+    callback_req
+        .respond(
+            axum::http::StatusCode::OK,
+            &serde_json::json!({"ResultCode": 0, "ResultDesc": "Accepted"}),
+            None,
+        )
+        .await
+        .context("Failed to respond to B2C callback")?;
+
     context
         .log(&format!("-- Test Case {} Passed --", case.name))
         .await;
@@ -451,6 +461,7 @@ async fn happy_path_b2c(
             recipient_phone: user.phone.clone(),
             expected_api_status: 200,
             expected_callback_result_code: 0,
+            expects_callback: true,
             should_succeed: true,
         },
     )
@@ -481,6 +492,7 @@ async fn insufficient_funds_test(
             recipient_phone: user.phone.clone(),
             expected_api_status: 200,
             expected_callback_result_code: 1, // B2CResultCodes::InsufficientBalance
+            expects_callback: true,
             should_succeed: false,
         },
     )
@@ -510,6 +522,7 @@ async fn invalid_recipient_test(
             recipient_phone: "254700000000".to_string(), // Non-existent user
             expected_api_status: 400, // The API rejects this before the async flow
             expected_callback_result_code: 8006, // Not applicable, but required by struct
+            expects_callback: false,
             should_succeed: false,
         },
     )
@@ -543,6 +556,7 @@ async fn invalid_credentials_test(
             recipient_phone: user.phone.clone(),
             expected_api_status: 401,            // Unauthorized
             expected_callback_result_code: 2001, // Not applicable
+            expects_callback: false,
             should_succeed: false,
         },
     )

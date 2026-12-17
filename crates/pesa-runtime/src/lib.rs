@@ -1,3 +1,4 @@
+mod discovery;
 mod event_bus;
 mod prompts;
 
@@ -16,6 +17,11 @@ use pesa_core::{
 use serde_json::Value;
 use tokio::sync::Mutex;
 
+pub use discovery::{
+    APP_IDENTIFIER, CONTROL_SERVICE_NAME, RUNTIME_DESCRIPTOR_FILE, RUNTIME_DESCRIPTOR_VERSION,
+    RuntimeDescriptor, RuntimeKind, default_data_dir, read_runtime_descriptor,
+    remove_runtime_descriptor_if_matches, runtime_descriptor_path, write_runtime_descriptor,
+};
 pub use event_bus::{EventSubscription, RuntimeEvent, RuntimeEventBus};
 pub use prompts::{AutoStkResponse, RuntimeStkPromptBroker, StkPromptPolicy};
 

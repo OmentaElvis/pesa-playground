@@ -44,6 +44,7 @@ tower = "0.5.2"
 pesa-core = { path = "../pesa-core" }
 pesa-actions = { path = "../pesa-actions" }
 pesa-runtime = { path = "../pesa-runtime" }
+pesa-axum = { path = "../pesa-axum" }
 
 [dev-dependencies]
 mockito = "1.4.0"

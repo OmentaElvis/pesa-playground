@@ -36,6 +36,14 @@ pub async fn start_sandbox(
     project_id: u32,
     host: Option<String>,
 ) -> Result<String> {
+    if crate::projects::Project::get_by_id(&ctx.db, project_id)
+        .await
+        .context("Failed to check project")?
+        .is_none()
+    {
+        anyhow::bail!("Project {project_id} not found");
+    }
+
     if let Some(s) = ctx.running.get(&project_id)
         && !s.handle.is_finished()
     {

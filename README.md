@@ -147,6 +147,39 @@ Available formats include:
 -   .rpm (Linux)
 -   setup.exe (Windows)
 
+## 🖥️ Headless CLI
+
+`pesa` is the command-line interface for Pesa Playground. Use it to run and
+control a local Pesa runtime from a terminal, script, or AI agent without a UI
+or display.
+
+It can start its own persistent or in-memory runtime, auto-attach to a running
+runtime discovered in the shared data directory (including the desktop app or a
+headless server), or attach explicitly with `--url`. Commands that depend on a
+live runtime, such as sandbox and event operations, fail clearly if no runtime
+is active.
+
+Build it from source with:
+
+```bash
+cargo build -p pesa-cli
+./target/debug/pesa --help
+```
+
+Discover and call actions directly:
+
+```bash
+pesa actions list
+pesa actions list --filter stk
+pesa actions schema create_user
+pesa create_user --help
+pesa --memory create_user name=Alice phone=254700000111 balance=100 pin=1234
+pesa --memory self-test
+```
+
+See [`crates/pesa-cli/README.md`](crates/pesa-cli/README.md) for runtime modes,
+runtime discovery, all commands, headless scripted workflows, output formats,
+and exit codes.
 
 ## 📝 Feature To-Do List
 

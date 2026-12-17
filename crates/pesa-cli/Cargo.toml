@@ -1,0 +1,30 @@
+[package]
+name = "pesa-cli"
+version.workspace = true
+edition.workspace = true
+description = "Command-line interface for Pesa Playground."
+authors = ["omenta"]
+
+[[bin]]
+name = "pesa"
+path = "src/main.rs"
+
+[dependencies]
+pesa-core = { path = "../pesa-core" }
+pesa-actions = { path = "../pesa-actions" }
+pesa-runtime = { path = "../pesa-runtime" }
+pesa-axum = { path = "../pesa-axum" }
+anyhow = "1.0"
+clap = { version = "4.0", features = ["derive", "string"] }
+tokio = { version = "1.45.1", features = ["full"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+reqwest = { version = "0.12", default-features = false, features = ["json"] }
+tokio-tungstenite = "0.24"
+futures-util = "0.3.31"
+dirs = "5.0"
+env_logger = "0.10"
+log = "0.4"
+
+[dev-dependencies]
+tempfile = "3.24.0"

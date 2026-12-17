@@ -19,15 +19,19 @@ COPY crates/pesa-axum/Cargo.toml ./crates/pesa-axum/
 COPY crates/pesa-core/Cargo.toml ./crates/pesa-core/
 COPY crates/pesa-actions/Cargo.toml ./crates/pesa-actions/
 COPY crates/pesa-macros/Cargo.toml ./crates/pesa-macros/
+COPY crates/pesa-runtime/Cargo.toml ./crates/pesa-runtime/
+COPY crates/pesa-cli/Cargo.toml ./crates/pesa-cli/
 
 # still copy tauri but we will not be building it.
 COPY crates/pesa-tauri/Cargo.toml ./crates/pesa-tauri/
 
 # Create dummy source files for ALL workspace members.
-RUN mkdir -p crates/pesa-axum/src && echo "fn main() {}" > crates/pesa-axum/src/main.rs
+RUN mkdir -p crates/pesa-axum/src && echo "fn main() {}" > crates/pesa-axum/src/main.rs && echo "pub fn lib() {}" > crates/pesa-axum/src/lib.rs
 RUN mkdir -p crates/pesa-core/src && echo "pub fn lib() {}" > crates/pesa-core/src/lib.rs
 RUN mkdir -p crates/pesa-actions/src && touch crates/pesa-actions/src/lib.rs
 RUN mkdir -p crates/pesa-macros/src && touch crates/pesa-macros/src/lib.rs
+RUN mkdir -p crates/pesa-runtime/src && echo "pub fn lib() {}" > crates/pesa-runtime/src/lib.rs
+RUN mkdir -p crates/pesa-cli/src && echo "fn main() {}" > crates/pesa-cli/src/main.rs
 RUN mkdir -p crates/pesa-tauri/src && echo "fn main() {}" > crates/pesa-tauri/src/main.rs && echo "pub fn lib() {}" > crates/pesa-tauri/src/lib.rs
 
 # Build dependencies for ONLY the pesa-axum binary.
@@ -38,10 +42,11 @@ COPY crates/pesa-axum/src ./crates/pesa-axum/src
 COPY crates/pesa-core/src ./crates/pesa-core/src
 COPY crates/pesa-actions/src ./crates/pesa-actions/src
 COPY crates/pesa-macros/src ./crates/pesa-macros/src
+COPY crates/pesa-runtime/src ./crates/pesa-runtime/src
 
 # Build the specific binary again. This will be fast as deps are cached.
 # We use touch to ensure the final crate gets recompiled with its new source.
-RUN touch crates/pesa-core/src/lib.rs crates/pesa-actions/src/lib.rs crates/pesa-macros/src/lib.rs crates/pesa-axum/src/main.rs && cargo build --release --bin pesa-axum
+RUN touch crates/pesa-core/src/lib.rs crates/pesa-actions/src/lib.rs crates/pesa-macros/src/lib.rs crates/pesa-runtime/src/lib.rs crates/pesa-axum/src/lib.rs crates/pesa-axum/src/main.rs && cargo build --release --bin pesa-axum
 
 FROM debian:12-slim
 WORKDIR /app

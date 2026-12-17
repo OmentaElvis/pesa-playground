@@ -162,7 +162,7 @@ fn adapters_use_shared_dispatch_and_removed_scope_is_absent() {
     assert!(!workspace.contains("pesa-lua"));
     assert!(!workspace.contains("pesa-ratatui"));
 
-    let axum = fs::read_to_string(root.join("crates/pesa-axum/src/main.rs")).unwrap();
+    let axum = fs::read_to_string(root.join("crates/pesa-axum/src/lib.rs")).unwrap();
     let tauri = fs::read_to_string(root.join("crates/pesa-tauri/src/lib.rs")).unwrap();
     let provider =
         fs::read_to_string(root.join("web/src/lib/tauri/api-provider.ts")).unwrap();

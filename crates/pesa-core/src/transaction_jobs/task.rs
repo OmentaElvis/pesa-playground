@@ -124,7 +124,9 @@ async fn process_single_transaction_job<C: ConnectionTrait>(
             result_payload = Some(JobResultPayload::Failed {
                 message: err.to_string(),
             });
-            tracing::error!(
+            // Transaction engine errors are domain outcomes returned to the
+            // caller, not infrastructure failures.
+            tracing::debug!(
                 target: "transactions",
                 "Transaction job failed: {} - Error: {}",
                 job.identifiers.transaction_id,

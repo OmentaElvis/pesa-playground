@@ -1,8 +1,8 @@
 use std::{collections::HashMap, time::Duration};
 
 use anyhow::Context;
-use axum::http::{HeaderMap, HeaderValue};
-use serde_json::{Number, Value};
+use axum::http::{HeaderMap, HeaderValue, StatusCode};
+use serde_json::{Number, Value, json};
 
 use crate::{
     accounts::user_profiles::User,
@@ -10,8 +10,9 @@ use crate::{
     business_operators::BusinessOperator,
     projects::{Project, ProjectDetails, UpdateProject},
     self_test::{
-        callback::{CallbackCall, CallbackManager},
+        callback::{CallbackCall, CallbackEntry, CallbackManager},
         context::TestContext,
+        events::EventWatcher,
         runner::TestStep,
         tests::get_access_token,
     },
@@ -68,7 +69,7 @@ impl TestStep for TransactionStatusQueryTest {
             .context("Failed to obtain access token.")?;
 
         // Test 1: Happy path - completed transaction
-        let transaction_id = create_b2c_and_get_transaction_id(
+        let handles = create_b2c_transaction(
             context,
             callback_manager,
             CreateB2cTransaction {
@@ -78,11 +79,13 @@ impl TestStep for TransactionStatusQueryTest {
                 user: &rich_user,
                 operator: &operator,
                 originator_id: FAST_ORIGINATOR_ID,
-                wait: true,
             },
         )
         .await
         .context("Failed to create B2C transaction for testing")?;
+        let transaction_id = await_b2c_transaction_success(context, handles)
+            .await
+            .context("Failed to complete B2C transaction for testing")?;
 
         happy_path_transaction_status_query(
             context,
@@ -91,7 +94,7 @@ impl TestStep for TransactionStatusQueryTest {
             &base_url,
             &operator,
             &business,
-            &transaction_id.unwrap(),
+            &transaction_id,
         )
         .await
         .context("Transaction Status Query happy path test failed")?;
@@ -125,14 +128,14 @@ impl TestStep for TransactionStatusQueryTest {
             &context.app_context.db,
             project.id,
             UpdateProject {
-                txn_delay: Some(5 * 60),
+                txn_delay: Some(3),
                 ..Default::default()
             },
         )
         .await
         .context("Failed to update project delay")?;
 
-        let _ = create_b2c_and_get_transaction_id(
+        let pending_handles = create_b2c_transaction(
             context,
             callback_manager,
             CreateB2cTransaction {
@@ -142,7 +145,6 @@ impl TestStep for TransactionStatusQueryTest {
                 user: &rich_user,
                 operator: &operator,
                 originator_id: SLOW_ORIGINATOR_ID,
-                wait: false,
             },
         )
         .await
@@ -170,6 +172,18 @@ impl TestStep for TransactionStatusQueryTest {
         .await
         .context("Failed to reset project txn delay")?;
 
+        // Wait for the delayed transaction to complete so no background job
+        // survives into later test steps or runtime shutdown.
+        let delayed_transaction_id = await_b2c_transaction_success(context, pending_handles)
+            .await
+            .context("Delayed B2C transaction did not complete cleanly")?;
+        context
+            .log(&format!(
+                ">> Delayed transaction completed: ID={}",
+                delayed_transaction_id
+            ))
+            .await;
+
         context
             .log("== Transaction Status Query Suite Completed Successfully ==")
             .await;
@@ -184,14 +198,18 @@ struct CreateB2cTransaction<'a> {
     user: &'a User,
     operator: &'a BusinessOperator,
     originator_id: &'a str,
-    wait: bool,
 }
 
-async fn create_b2c_and_get_transaction_id<'a>(
+struct B2cTransactionHandles {
+    callback: CallbackEntry<B2CCallbackResponse>,
+    new_transaction_event: EventWatcher<FullTransactionLog>,
+}
+
+async fn create_b2c_transaction(
     context: &mut TestContext,
     callback_manager: &mut CallbackManager,
-    args: CreateB2cTransaction<'a>,
-) -> anyhow::Result<Option<String>> {
+    args: CreateB2cTransaction<'_>,
+) -> anyhow::Result<B2cTransactionHandles> {
     context
         .log("-- Creating B2C transaction for testing --")
         .await;
@@ -250,18 +268,37 @@ async fn create_b2c_and_get_transaction_id<'a>(
         .await
         .context("Failed to parse B2C response")?;
 
-    if !args.wait {
-        // dont wait for callback as it might timeout
-        return Ok(None);
-    }
+    Ok(B2cTransactionHandles {
+        callback,
+        new_transaction_event,
+    })
+}
 
-    let callback_req: CallbackCall<B2CCallbackResponse> =
-        callback.await.context("Did not receive B2C callback")?;
+async fn await_b2c_transaction_success(
+    context: &mut TestContext,
+    handles: B2cTransactionHandles,
+) -> anyhow::Result<String> {
+    let callback_req: CallbackCall<B2CCallbackResponse> = handles
+        .callback
+        .await
+        .context("Did not receive B2C callback")?;
 
-    let b2c_callback = callback_req.body;
-    assert_eq!(b2c_callback.result.result_code, "0", "B2C should succeed");
+    assert_eq!(
+        callback_req.body.result.result_code, "0",
+        "B2C should succeed"
+    );
 
-    let transaction_event = new_transaction_event
+    callback_req
+        .respond(
+            StatusCode::OK,
+            &json!({"ResultCode": 0, "ResultDesc": "Accepted"}),
+            None,
+        )
+        .await
+        .context("Failed to respond to B2C callback")?;
+
+    let transaction_event = handles
+        .new_transaction_event
         .await
         .context("Did not receive new transaction event")?;
 
@@ -272,7 +309,7 @@ async fn create_b2c_and_get_transaction_id<'a>(
         ))
         .await;
 
-    Ok(Some(transaction_event.transaction_id))
+    Ok(transaction_event.transaction_id)
 }
 
 async fn happy_path_transaction_status_query(

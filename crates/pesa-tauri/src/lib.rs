@@ -1,5 +1,6 @@
+use pesa_axum::{ControlServer, ControlServerConfig, start_control_server};
 use pesa_core::AppContext;
-use pesa_runtime::{Runtime, RuntimeConfig, SharedRuntime};
+use pesa_runtime::{RuntimeConfig, RuntimeKind, SharedRuntime, default_data_dir};
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 
@@ -17,6 +18,7 @@ async fn close_splashscreen(window: tauri::Window) {
 pub struct TauriAppState {
     pub runtime: SharedRuntime,
     pub context: Arc<AppContext>,
+    pub control: Arc<tokio::sync::Mutex<Option<ControlServer>>>,
 }
 
 #[tauri::command]
@@ -44,16 +46,24 @@ pub fn run() {
     let app = tauri::Builder::default()
         .setup(|app| {
             let handle = app.handle().clone();
-            let app_dir = handle.path().app_data_dir().expect("failed to get app dir");
+            let data_dir = default_data_dir();
 
             tauri::async_runtime::block_on(async move {
-                let runtime = Runtime::start(RuntimeConfig::file(app_dir))
-                    .await
-                    .expect("Failed to start Pesa runtime");
+                let server = start_control_server(ControlServerConfig {
+                    runtime: RuntimeConfig::file(data_dir),
+                    kind: RuntimeKind::Desktop,
+                    host: "127.0.0.1".to_string(),
+                    port: 0,
+                    webroot: None,
+                })
+                .await
+                .expect("Failed to start Pesa runtime");
 
-                let context_clone = runtime.context().clone();
-                let events = runtime.events().clone();
-                let runtime_arc: SharedRuntime = Arc::new(tokio::sync::Mutex::new(runtime));
+                let runtime = server.runtime();
+                let context_clone = server.context();
+                let events = server.events().clone();
+                let mut done_rx = server.done_receiver();
+                let control = Arc::new(tokio::sync::Mutex::new(Some(server)));
 
                 let event_handle = handle.clone();
                 tauri::async_runtime::spawn(async move {
@@ -78,10 +88,24 @@ pub fn run() {
                     }
                 });
 
+                let exit_handle = handle.clone();
+                tauri::async_runtime::spawn(async move {
+                    loop {
+                        if *done_rx.borrow() {
+                            break;
+                        }
+                        if done_rx.changed().await.is_err() {
+                            break;
+                        }
+                    }
+                    exit_handle.exit(0);
+                });
+
                 // Manage the combined state
                 app.manage(TauriAppState {
-                    runtime: runtime_arc,
+                    runtime,
                     context: context_clone,
+                    control,
                 });
             });
 
@@ -95,15 +119,25 @@ pub fn run() {
                 let app_handle = window.app_handle().clone();
                 let state = app_handle.state::<TauriAppState>();
                 let runtime = state.runtime.clone();
+                let control = state.control.clone();
 
                 // Prevent the window from closing immediately
                 api.prevent_close();
 
                 tauri::async_runtime::spawn(async move {
                     println!("Shutting down Pesa runtime...");
-                    let mut runtime_guard = runtime.lock().await;
-                    if let Err(e) = runtime_guard.shutdown().await {
-                        eprintln!("Error during Pesa runtime shutdown: {:?}", e);
+                    let server = control.lock().await.take();
+                    if let Some(mut server) = server {
+                        if let Err(e) = server.shutdown().await {
+                            eprintln!("Error during Pesa runtime shutdown: {:?}", e);
+                            let mut runtime_guard = runtime.lock().await;
+                            let _ = runtime_guard.shutdown().await;
+                        }
+                    } else {
+                        let mut runtime_guard = runtime.lock().await;
+                        if let Err(e) = runtime_guard.shutdown().await {
+                            eprintln!("Error during Pesa runtime shutdown: {:?}", e);
+                        }
                     }
                     println!("Pesa runtime shutdown complete.");
                     app_handle.exit(0);
