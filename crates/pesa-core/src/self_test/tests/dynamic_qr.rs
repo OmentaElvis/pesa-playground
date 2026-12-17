@@ -4,10 +4,7 @@ use base64::Engine;
 
 use crate::{
     self_test::{
-        callback::CallbackManager,
-        context::TestContext,
-        runner::TestStep,
-        tests::get_access_token,
+        callback::CallbackManager, context::TestContext, runner::TestStep, tests::get_access_token,
     },
     server::api::dynamic_qr::{DynamicQrRequest, DynamicQrResponse, TrxCode},
 };
@@ -54,11 +51,7 @@ impl TestStep for DynamicQrTest {
     }
 }
 
-async fn happy_path(
-    context: &mut TestContext,
-    token: &str,
-    base_url: &str,
-) -> anyhow::Result<()> {
+async fn happy_path(context: &mut TestContext, token: &str, base_url: &str) -> anyhow::Result<()> {
     context.log("-- Running: Happy Path --").await;
 
     let request = DynamicQrRequest {
@@ -102,10 +95,7 @@ async fn happy_path(
         "Expected ResponseCode to start with 'AG_', got '{}'",
         res.response_code
     );
-    anyhow::ensure!(
-        !res.request_id.is_empty(),
-        "RequestID should not be empty"
-    );
+    anyhow::ensure!(!res.request_id.is_empty(), "RequestID should not be empty");
     anyhow::ensure!(
         res.response_description == "QR Code Successfully Generated.",
         "Expected 'QR Code Successfully Generated.', got '{}'",
@@ -121,7 +111,9 @@ async fn happy_path(
         "QRCode does not start with PNG magic bytes"
     );
 
-    context.log(">> QR Code generated successfully (valid PNG base64)").await;
+    context
+        .log(">> QR Code generated successfully (valid PNG base64)")
+        .await;
     Ok(())
 }
 
@@ -197,11 +189,7 @@ async fn empty_cpi_test(
         .context("Failed to send empty CPI request")?;
 
     let status = response.status();
-    anyhow::ensure!(
-        status == 400,
-        "Expected 400 for empty CPI, got {}",
-        status
-    );
+    anyhow::ensure!(status == 400, "Expected 400 for empty CPI, got {}", status);
 
     context.log(">> Correctly rejected empty CPI").await;
     Ok(())

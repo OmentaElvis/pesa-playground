@@ -9,8 +9,8 @@ use crate::{
     server::api::auth::AuthResponse,
 };
 
-pub mod balance_query;
 pub mod b2c;
+pub mod balance_query;
 pub mod c2b;
 pub mod create_project;
 pub mod dynamic_qr;

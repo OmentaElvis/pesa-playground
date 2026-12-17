@@ -86,7 +86,11 @@ enum DynamicQrError {
 fn build_payment_uri(req: &DynamicQrRequest) -> String {
     format!(
         "mpesa://pay?cpi={}&amount={}&ref={}&merchant={}&trx={}",
-        req.cpi, req.amount, req.ref_no, req.merchant_name, req.trx_code.description()
+        req.cpi,
+        req.amount,
+        req.ref_no,
+        req.merchant_name,
+        req.trx_code.description()
     )
 }
 
@@ -136,7 +140,10 @@ pub async fn generate_qr_code(
     }
 
     let qr_size: u32 = req.size.parse().map_err(|_| {
-        ApiError::new(MpesaError::InvalidAmount, DynamicQrError::InvalidSize.to_string())
+        ApiError::new(
+            MpesaError::InvalidAmount,
+            DynamicQrError::InvalidSize.to_string(),
+        )
     })?;
 
     let payment_uri = build_payment_uri(&req);

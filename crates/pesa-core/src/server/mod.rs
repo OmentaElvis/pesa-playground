@@ -8,9 +8,8 @@ use crate::{
         access_token::AccessToken,
         api::{
             auth::INVALID_ACCESS_TOKEN, b2c::task::B2C, balance_query::task::BalanceQuery,
-            c2b::register::registerurl,
-            dynamic_qr::generate_qr_code, reversal::task::Reversal, stkpush::task::Stkpush,
-            transaction_status::task::TransactionStatusQuery,
+            c2b::register::registerurl, dynamic_qr::generate_qr_code, reversal::task::Reversal,
+            stkpush::task::Stkpush, transaction_status::task::TransactionStatusQuery,
         },
         async_handler::handle_async_request,
     },

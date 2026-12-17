@@ -122,9 +122,7 @@ impl DomainEventDispatcher {
     fn dispatch(context: &AppContext, event: DomainEvent) -> anyhow::Result<()> {
         match event {
             DomainEvent::TransactionCreated(log) => {
-                context
-                    .events
-                    .emit(&AppEvent::TransactionCreated(log))?;
+                context.events.emit(&AppEvent::TransactionCreated(log))?;
             }
         }
         Ok(())

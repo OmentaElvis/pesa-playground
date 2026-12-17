@@ -15,8 +15,7 @@ use crate::{
         tests::get_access_token,
     },
     server::api::reversal::{ReversalCallbackResponse, ReversalRequest, ReversalResponse},
-    settings,
-    transaction_costs,
+    settings, transaction_costs,
     transactions::{Ledger, TransactionStatus, TransactionType, db as txn_db},
 };
 
@@ -264,13 +263,10 @@ impl TestStep for ReversalTest {
         // After the C2B, utility balance = 500_000 + 10_000 = 510_000.
         // Draining 500_000 (5,000 KES) leaves 4_300 after the 57 KES fee,
         // which is < 10_000 (the C2B amount), so reversal will fail.
-        let util = UtilityAccount::find_by_business_id(
-            &context.app_context.db,
-            business.id,
-        )
-        .await
-        .context("Failed to find utility account")?
-        .context("Utility account not found")?;
+        let util = UtilityAccount::find_by_business_id(&context.app_context.db, business.id)
+            .await
+            .context("Failed to find utility account")?
+            .context("Utility account not found")?;
 
         let util_balance = util.balance;
         let drain_amount = (util_balance - c2b_amount_2).max(0);

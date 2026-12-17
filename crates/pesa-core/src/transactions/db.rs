@@ -74,7 +74,9 @@ impl From<Model> for Transaction {
     }
 }
 
-#[derive(Debug, PartialEq, Serialize, Deserialize, Clone, DeriveActiveEnum, EnumIter, JsonSchema)]
+#[derive(
+    Debug, PartialEq, Serialize, Deserialize, Clone, DeriveActiveEnum, EnumIter, JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 #[sea_orm(
     rs_type = "String",
@@ -95,7 +97,9 @@ pub enum TransactionType {
     Disbursment,
 }
 
-#[derive(Debug, PartialEq, Serialize, Deserialize, Clone, DeriveActiveEnum, EnumIter, JsonSchema)]
+#[derive(
+    Debug, PartialEq, Serialize, Deserialize, Clone, DeriveActiveEnum, EnumIter, JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 #[sea_orm(
     rs_type = "String",

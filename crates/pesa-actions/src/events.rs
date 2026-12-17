@@ -52,7 +52,9 @@ pub fn describe_events() -> Vec<EventDescriptor> {
         EventDescriptor {
             name: EVENT_STK_PUSH_RESOLVED.to_string(),
             description: "A pending STK push prompt was resolved.".to_string(),
-            payload_schema: schema_for::<pesa_core::server::api::stkpush::ui::StkPromptResolvedPayload>(),
+            payload_schema: schema_for::<
+                pesa_core::server::api::stkpush::ui::StkPromptResolvedPayload,
+            >(),
         },
         EventDescriptor {
             name: EVENT_SANDBOX_STATUS_CHANGED.to_string(),

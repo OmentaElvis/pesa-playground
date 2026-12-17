@@ -1,7 +1,7 @@
-use schemars::JsonSchema;
 use chrono::{DateTime, Utc};
 pub use db::{TransactionStatus, TransactionType};
 use once_cell::sync::Lazy;
+use schemars::JsonSchema;
 use sea_orm::prelude::DateTimeUtc;
 use sea_orm::{
     ActiveModelTrait,

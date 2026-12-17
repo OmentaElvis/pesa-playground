@@ -18,7 +18,10 @@ pub struct TransactionCostData {
     pub fee_percentage: Option<f64>,
 }
 
-pub async fn create_transaction_cost(ctx: &AppContext, data: TransactionCostData) -> Result<TransactionCost> {
+pub async fn create_transaction_cost(
+    ctx: &AppContext,
+    data: TransactionCostData,
+) -> Result<TransactionCost> {
     let db = &ctx.db;
     let new_cost = db::ActiveModel {
         transaction_type: Set(data.transaction_type),
@@ -33,7 +36,12 @@ pub async fn create_transaction_cost(ctx: &AppContext, data: TransactionCostData
 
 pub async fn list_transaction_costs(ctx: &AppContext) -> Result<Vec<TransactionCost>> {
     let db = &ctx.db;
-    Ok(Entity::find().all(db).await?.into_iter().map(TransactionCost::from).collect())
+    Ok(Entity::find()
+        .all(db)
+        .await?
+        .into_iter()
+        .map(TransactionCost::from)
+        .collect())
 }
 
 pub async fn update_transaction_cost(

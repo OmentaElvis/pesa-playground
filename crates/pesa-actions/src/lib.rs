@@ -376,8 +376,7 @@ mod tests {
             decode_args("get_users", Value::Null).unwrap();
         let _ = args;
 
-        let args: __action_args::ActionGetUsersArgs =
-            decode_args("get_users", json!({})).unwrap();
+        let args: __action_args::ActionGetUsersArgs = decode_args("get_users", json!({})).unwrap();
         let _ = args;
     }
 
@@ -405,9 +404,8 @@ mod tests {
             ActionError::InvalidArgs { ref action, .. } if action == "create_account"
         ));
 
-        let err =
-            decode_args::<__action_args::ActionGetProjectArgs>("get_project", json!({}))
-                .unwrap_err();
+        let err = decode_args::<__action_args::ActionGetProjectArgs>("get_project", json!({}))
+            .unwrap_err();
         assert!(matches!(
             err,
             ActionError::InvalidArgs { ref action, .. } if action == "get_project"

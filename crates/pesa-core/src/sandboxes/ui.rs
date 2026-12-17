@@ -66,15 +66,14 @@ pub async fn start_sandbox(
 
     let addr = format!("{}:{}", host, port);
 
-    ctx.events.emit(&AppEvent::SandboxStatusChanged(
-        SandboxStatusPayload {
+    ctx.events
+        .emit(&AppEvent::SandboxStatusChanged(SandboxStatusPayload {
             project_id,
             port,
             host: host.clone(),
             status: "starting".to_string(),
             error: None,
-        },
-    ))?;
+        }))?;
 
     let (shutdown_tx, shutdown_rx) = oneshot::channel();
     let ctx_clone = ctx.clone();
@@ -130,15 +129,14 @@ pub async fn stop_sandbox(ctx: &AppContext, project_id: u32) -> Result<()> {
             .map_err(|_| anyhow!("Failed to send shutdown signal"))?;
     }
 
-    ctx.events.emit(&AppEvent::SandboxStatusChanged(
-        SandboxStatusPayload {
+    ctx.events
+        .emit(&AppEvent::SandboxStatusChanged(SandboxStatusPayload {
             project_id,
             port: rs.port,
             host: rs.host,
             status: "off".to_string(),
             error: None,
-        },
-    ))?;
+        }))?;
 
     Ok(())
 }

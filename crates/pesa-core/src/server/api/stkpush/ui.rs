@@ -156,8 +156,6 @@ pub async fn resolve_stk_prompt(
     ctx.stk_prompts.resolve(&checkout_id, result)
 }
 
-pub async fn list_pending_stk_prompts(
-    ctx: &AppContext,
-) -> anyhow::Result<Vec<PendingStkPrompt>> {
+pub async fn list_pending_stk_prompts(ctx: &AppContext) -> anyhow::Result<Vec<PendingStkPrompt>> {
     Ok(ctx.stk_prompts.list_pending())
 }

@@ -4,14 +4,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use pesa_actions::{ActionError, describe_actions, events::describe_events};
+use pesa_core::EventEmitter;
 use pesa_core::app::PesaApp;
 use pesa_core::events::{APP_EVENT_NAMES, APP_EVENT_VERSION, AppEvent};
-use pesa_core::server::api::stkpush::ui::{
-    PendingStkPrompt, StkPromptBroker, UserResponse,
-};
+use pesa_core::server::api::stkpush::ui::{PendingStkPrompt, StkPromptBroker, UserResponse};
 use pesa_core::settings::SettingsManager;
 use pesa_core::tests::TestDb;
-use pesa_core::EventEmitter;
 use serde_json::{Value, json};
 
 const EXPECTED_ACTION_COUNT: usize = 83;
@@ -133,11 +131,8 @@ fn event_descriptors_match_core_event_contract() {
 fn checked_in_contract_artifacts_are_fresh() {
     let root = workspace_root();
 
-    let expected_actions = serde_json::to_string_pretty(
-        &pesa_actions::schema::action_contract_json(),
-    )
-    .unwrap()
-        + "\n";
+    let expected_actions =
+        serde_json::to_string_pretty(&pesa_actions::schema::action_contract_json()).unwrap() + "\n";
     let actual_actions =
         fs::read_to_string(root.join("schema/actions.json")).expect("schema/actions.json");
     assert_eq!(
@@ -176,8 +171,7 @@ fn adapters_use_shared_dispatch_and_removed_scope_is_absent() {
 
     let axum = fs::read_to_string(root.join("crates/pesa-axum/src/lib.rs")).unwrap();
     let tauri = fs::read_to_string(root.join("crates/pesa-tauri/src/lib.rs")).unwrap();
-    let provider =
-        fs::read_to_string(root.join("web/src/lib/tauri/api-provider.ts")).unwrap();
+    let provider = fs::read_to_string(root.join("web/src/lib/tauri/api-provider.ts")).unwrap();
 
     assert!(
         axum.contains("pesa_actions::dispatch"),
@@ -203,8 +197,7 @@ fn adapters_use_shared_dispatch_and_removed_scope_is_absent() {
     }
 
     let api = fs::read_to_string(root.join("web/src/lib/api.ts")).unwrap();
-    let generated =
-        fs::read_to_string(root.join("web/src/lib/generated/contract.ts")).unwrap();
+    let generated = fs::read_to_string(root.join("web/src/lib/generated/contract.ts")).unwrap();
     assert!(api.contains("export * from './generated/contract'"));
     assert!(!generated.contains("createActionInvoker"));
     assert!(generated.contains("export const provideInvoke"));
@@ -263,19 +256,16 @@ async fn dispatch_round_trips_actions_and_reports_errors() {
     .await
     .expect("test app");
 
-    let expected = serde_json::to_value(
-        pesa_core::info::get_app_info().await.expect("app info"),
-    )
-    .unwrap();
+    let expected =
+        serde_json::to_value(pesa_core::info::get_app_info().await.expect("app info")).unwrap();
     let result = pesa_actions::dispatch(app.context.as_ref(), "get_app_info", Value::Null)
         .await
         .expect("dispatch get_app_info");
     assert_eq!(result, expected);
 
-    let generated =
-        pesa_actions::dispatch(app.context.as_ref(), "generate_user", json!({}))
-            .await
-            .expect("dispatch generate_user");
+    let generated = pesa_actions::dispatch(app.context.as_ref(), "generate_user", json!({}))
+        .await
+        .expect("dispatch generate_user");
     assert!(generated.get("phone").is_some());
     assert!(generated.get("name").is_some());
 

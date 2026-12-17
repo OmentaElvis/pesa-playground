@@ -1,8 +1,8 @@
-use schemars::JsonSchema;
 use anyhow::Context;
 use chrono::{DateTime, Duration, Utc};
 use fake::{Fake, faker::name::en::Name};
 use rand::{Rng, seq::SliceRandom};
+use schemars::JsonSchema;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, ConnectionTrait, DbErr, EntityTrait,
     FromQueryResult, QueryFilter, QuerySelect, RelationTrait, SelectColumns, prelude::DateTimeUtc,

@@ -1,4 +1,3 @@
-use schemars::JsonSchema;
 use crate::server::api::stkpush::ui::StkPromptBroker;
 use crate::{
     AppContext, EventEmitter, TransactionChannel, settings::SettingsManager,
@@ -6,6 +5,7 @@ use crate::{
 };
 use anyhow::Context;
 use futures::future::FutureExt;
+use schemars::JsonSchema;
 use sea_orm::DatabaseConnection;
 use serde::Serialize;
 use std::{

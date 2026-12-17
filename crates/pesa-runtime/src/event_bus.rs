@@ -152,10 +152,7 @@ impl RuntimeEventBus {
                     .collect()
             })
             .unwrap_or_default();
-        let last_seq = pending
-            .back()
-            .map(|event| event.seq)
-            .unwrap_or(after);
+        let last_seq = pending.back().map(|event| event.seq).unwrap_or(after);
 
         EventSubscription {
             pending,

@@ -1,5 +1,5 @@
-use schemars::JsonSchema;
 use chrono::{DateTime, Utc};
+use schemars::JsonSchema;
 
 use anyhow::Context;
 use sea_orm::prelude::DateTimeUtc;

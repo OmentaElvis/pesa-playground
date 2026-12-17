@@ -181,12 +181,8 @@ mod tests {
         assert!(runtime_descriptor_path(temp.path()).exists());
 
         assert!(
-            remove_runtime_descriptor_if_matches(
-                temp.path(),
-                &descriptor.url,
-                descriptor.pid
-            )
-            .unwrap()
+            remove_runtime_descriptor_if_matches(temp.path(), &descriptor.url, descriptor.pid)
+                .unwrap()
         );
         assert!(read_runtime_descriptor(temp.path()).unwrap().is_none());
     }

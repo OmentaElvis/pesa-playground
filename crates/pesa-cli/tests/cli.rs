@@ -14,14 +14,7 @@ impl TestServer {
     async fn start(extra_args: &[String]) -> Self {
         let mut command = Command::new(env!("CARGO_BIN_EXE_pesa"));
         command
-            .args([
-                "serve",
-                "--host",
-                "127.0.0.1",
-                "--port",
-                "0",
-                "--json",
-            ])
+            .args(["serve", "--host", "127.0.0.1", "--port", "0", "--json"])
             .args(extra_args)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
@@ -39,10 +32,7 @@ impl TestServer {
             serde_json::from_str(line.trim()).expect("server readiness must be JSON");
         assert_eq!(ready["ready"], true);
         assert_eq!(ready["type"], "ready");
-        let url = ready["url"]
-            .as_str()
-            .expect("readiness url")
-            .to_string();
+        let url = ready["url"].as_str().expect("readiness url").to_string();
 
         tokio::spawn(async move {
             let mut line = String::new();
@@ -126,8 +116,7 @@ async fn headless_server_action_event_and_stk_flow() {
     assert_eq!(actions.len(), 83);
     assert!(actions.iter().any(|action| action["name"] == "create_user"));
 
-    let schema_output =
-        run_pesa(&["--json", "actions", "schema", "get_app_info"]).await;
+    let schema_output = run_pesa(&["--json", "actions", "schema", "get_app_info"]).await;
     let schema = parse_json_output(&schema_output);
     assert_eq!(schema["name"], "get_app_info");
     assert!(schema["args_schema"].is_object());
@@ -136,8 +125,7 @@ async fn headless_server_action_event_and_stk_flow() {
     assert!(human_list.status.success());
     let human_list_text = String::from_utf8_lossy(&human_list.stdout);
     assert!(
-        human_list_text
-            .contains("create_user <name> <phone> <balance> <pin>\t"),
+        human_list_text.contains("create_user <name> <phone> <balance> <pin>\t"),
         "unexpected actions list output: {human_list_text}"
     );
 
@@ -299,13 +287,7 @@ async fn headless_server_action_event_and_stk_flow() {
 
     let timeout_output = run_attached(
         &url,
-        &[
-            "events",
-            "wait",
-            "settings_updated",
-            "--timeout-ms",
-            "100",
-        ],
+        &["events", "wait", "settings_updated", "--timeout-ms", "100"],
     )
     .await;
     assert_eq!(timeout_output.status.code(), Some(4));
@@ -347,16 +329,7 @@ async fn file_server_persists_across_restarts() {
 
     let restarted = TestServer::start(&args).await;
     let url = restarted.url.clone();
-    let account = json_attached(
-        &url,
-        &[
-            "call",
-            "get_account",
-            "--args",
-            r#"{"id":1}"#,
-        ],
-    )
-    .await;
+    let account = json_attached(&url, &["call", "get_account", "--args", r#"{"id":1}"#]).await;
     assert_eq!(account["balance"], 1234);
     restarted.shutdown().await;
 }
@@ -460,25 +433,19 @@ async fn live_runtime_commands_fail_cleanly_when_no_runtime_is_active() {
 
     let spawn_event = run_pesa(&["--spawn", "--memory", "--json", "events", "list"]).await;
     assert_eq!(spawn_event.status.code(), Some(1));
-    let spawn_err: Value =
-        serde_json::from_slice(&spawn_event.stderr).expect("structured error");
+    let spawn_err: Value = serde_json::from_slice(&spawn_event.stderr).expect("structured error");
     assert_eq!(spawn_err["error"]["kind"], "no_runtime");
-    assert!(spawn_err["error"]["message"]
-        .as_str()
-        .unwrap()
-        .contains("cannot use one-shot --spawn"));
+    assert!(
+        spawn_err["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("cannot use one-shot --spawn")
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn spawned_runtime_runs_one_shot_command() {
-    let output = run_pesa(&[
-        "--spawn",
-        "--memory",
-        "--json",
-        "call",
-        "get_app_info",
-    ])
-    .await;
+    let output = run_pesa(&["--spawn", "--memory", "--json", "call", "get_app_info"]).await;
     let info = parse_json_output(&output);
     assert_eq!(info["name"], "pesa-core");
 }
@@ -503,15 +470,7 @@ async fn self_test_command_reports_structured_result() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn invalid_action_args_exit_with_structured_error() {
-    let output = run_pesa(&[
-        "--memory",
-        "--json",
-        "call",
-        "get_project",
-        "--args",
-        "{}",
-    ])
-    .await;
+    let output = run_pesa(&["--memory", "--json", "call", "get_project", "--args", "{}"]).await;
     assert_eq!(output.status.code(), Some(2));
     let err: Value = serde_json::from_slice(&output.stderr).expect("structured error");
     assert_eq!(err["error"]["kind"], "invalid_args");

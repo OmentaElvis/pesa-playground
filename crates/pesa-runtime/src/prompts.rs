@@ -102,10 +102,7 @@ impl StkPromptBroker for RuntimeStkPromptBroker {
                 return Err(anyhow!("STK prompt already pending: {checkout_id}"));
             }
             Entry::Vacant(slot) => {
-                slot.insert(PendingEntry {
-                    prompt,
-                    sender: tx,
-                });
+                slot.insert(PendingEntry { prompt, sender: tx });
             }
         }
 

@@ -13,7 +13,9 @@ pub struct Model {
     pub new_balance: i64,
 }
 
-#[derive(Debug, Clone, PartialEq, EnumIter, DeriveActiveEnum, Serialize, Deserialize, JsonSchema)]
+#[derive(
+    Debug, Clone, PartialEq, EnumIter, DeriveActiveEnum, Serialize, Deserialize, JsonSchema,
+)]
 #[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "direction")]
 pub enum Direction {
     #[sea_orm(string_value = "OUTFLOW")]

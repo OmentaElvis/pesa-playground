@@ -18,7 +18,8 @@ mod test {
         SELF_TEST_FINISH, SELF_TEST_PLAN, SELF_TEST_START, SELF_TEST_STEP_UPDATE,
     };
     use crate::{
-        EventEmitter, events::AppEvent,
+        EventEmitter,
+        events::AppEvent,
         self_test::{context::SELF_TEST_PROGRESS_LOG, runner::TestRunner},
     };
 

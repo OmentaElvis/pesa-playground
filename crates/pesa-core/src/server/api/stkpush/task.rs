@@ -309,10 +309,7 @@ impl PpgAsyncRequest for Stkpush {
             Ok(rx) => rx,
             Err(_) => {
                 // another task is handling the user, stop moving too fast
-                return Ok(self.create_body(
-                    StkPushResultCode::UnableToObtainSubscriberLock,
-                    None,
-                ));
+                return Ok(self.create_body(StkPushResultCode::UnableToObtainSubscriberLock, None));
             }
         };
 

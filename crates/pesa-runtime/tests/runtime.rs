@@ -7,9 +7,7 @@ use pesa_core::{
     server::api::stkpush::ui::{PendingStkPrompt, StkPromptBroker, UserResponse},
     settings::models::AppSettings,
 };
-use pesa_runtime::{
-    AutoStkResponse, Runtime, RuntimeConfig, RuntimeEventBus, StkPromptPolicy,
-};
+use pesa_runtime::{AutoStkResponse, Runtime, RuntimeConfig, RuntimeEventBus, StkPromptPolicy};
 use serde_json::json;
 
 fn sample_prompt(checkout_id: &str) -> PendingStkPrompt {
@@ -172,8 +170,16 @@ async fn runtime_prompts_resolve_first_wins_and_emit_event() {
 
     let broker = runtime.prompt_broker();
     assert_eq!(broker.timeout(), Duration::from_secs(5));
-    assert!(broker.try_register(sample_prompt("checkout-duplicate")).is_ok());
-    assert!(broker.try_register(sample_prompt("checkout-duplicate")).is_err());
+    assert!(
+        broker
+            .try_register(sample_prompt("checkout-duplicate"))
+            .is_ok()
+    );
+    assert!(
+        broker
+            .try_register(sample_prompt("checkout-duplicate"))
+            .is_err()
+    );
 
     let rx = broker
         .try_register(sample_prompt("checkout-race"))
@@ -335,7 +341,11 @@ async fn runtime_sandbox_flows_emit_events_and_shutdown_cleans_up() {
 
     let stopping_event = runtime
         .events()
-        .wait_for_event("sandbox_status", Some(starting_event.seq), Duration::from_secs(1))
+        .wait_for_event(
+            "sandbox_status",
+            Some(starting_event.seq),
+            Duration::from_secs(1),
+        )
         .await
         .expect("sandbox off event");
     assert_eq!(stopping_event.payload["status"], "off");

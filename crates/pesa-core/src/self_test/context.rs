@@ -1,4 +1,3 @@
-use schemars::JsonSchema;
 use crate::{
     AppContext,
     app::PesaApp,
@@ -7,6 +6,7 @@ use crate::{
 };
 use anyhow::{Context, anyhow};
 use dashmap::DashMap;
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use std::{
@@ -60,7 +60,10 @@ impl StkPromptBroker for TestStkPromptBroker {
     }
 
     fn list_pending(&self) -> Vec<PendingStkPrompt> {
-        self.pending.iter().map(|entry| entry.value().0.clone()).collect()
+        self.pending
+            .iter()
+            .map(|entry| entry.value().0.clone())
+            .collect()
     }
 
     fn timeout(&self) -> Duration {
