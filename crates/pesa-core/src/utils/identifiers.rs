@@ -12,7 +12,7 @@ pub struct Identifiers {
     pub conversation_id: String,
     /// Transaction engine id: MJW2SDY6ZL
     pub transaction_id: String,
-    /// Pesa playground sandbox request id
+    /// Pesa Playground sandbox request id
     pub request_id: String,
     /// If this request id is being tracked on the db
     pub is_tracked: bool,

@@ -35,7 +35,7 @@ impl std::fmt::Display for RuntimeKind {
     }
 }
 
-/// Location shared by all Pesa processes that use persistent file storage.
+/// Location shared by all Pesa Playground processes that use persistent file storage.
 pub fn default_data_dir() -> PathBuf {
     if let Some(mut dir) = dirs::data_dir() {
         dir.push(APP_IDENTIFIER);

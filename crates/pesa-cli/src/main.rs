@@ -24,7 +24,7 @@ use error::CliError;
     name = "pesa",
     version,
     about = "Pesa Playground CLI",
-    long_about = "Control Pesa Playground from the terminal.\n\nManage businesses, projects, users, sandboxes, STK prompts, transactions, logs, events, and self-tests from a terminal, scripts, or AI agents. Pesa runs its own local runtime when needed, or attaches automatically to an active Pesa runtime (desktop app, CLI server, or axum control server) using the shared data directory.\n\nActions can be invoked directly as top-level commands (`pesa create_user ...`) or through `pesa call create_user ...`. Discover actions with `pesa actions list` and inspect arguments with `pesa actions schema <ACTION>`. Run `pesa mcp` for an MCP stdio server or `pesa serve --mcp` to expose MCP over HTTP.",
+    long_about = "Control Pesa Playground from the terminal.\n\nManage businesses, projects, users, sandboxes, STK prompts, transactions, logs, events, and self-tests from a terminal, scripts, or AI agents. Pesa Playground runs its own local runtime when needed, or attaches automatically to an active Pesa Playground runtime (desktop app, CLI server, or axum control server) using the shared data directory.\n\nActions can be invoked directly as top-level commands (`pesa create_user ...`) or through `pesa call create_user ...`. Discover actions with `pesa actions list` and inspect arguments with `pesa actions schema <ACTION>`. Run `pesa mcp` for an MCP stdio server or `pesa serve --mcp` to expose MCP over HTTP.",
     after_help = "Examples:\n  pesa actions list\n  pesa actions schema create_user\n  pesa create_user name=Alice phone=254700000111 balance=100 pin=1234\n  pesa create_user --name Alice --phone 254700000111 --balance 100 --pin 1234\n  pesa get_app_info --json\n  pesa --memory self-test\n  pesa serve --memory --port 0 --json\n  pesa serve --memory --port 0 --mcp\n  pesa --memory mcp"
 )]
 struct Cli {
@@ -443,7 +443,7 @@ impl Output {
             );
         } else {
             let url = value.get("url").and_then(Value::as_str).unwrap_or("");
-            println!("Pesa control server ready at {url}");
+            println!("Pesa Playground control server ready at {url}");
             match value.get("storage").and_then(Value::as_str) {
                 Some("memory") => println!("Storage: memory"),
                 Some("file") => {
@@ -1265,7 +1265,7 @@ async fn build_connection(
     if options.spawn {
         if require_active_runtime {
             return Err(CliError::NoRuntime(
-                "This command needs an active Pesa runtime and cannot use one-shot --spawn. Start a runtime with `pesa serve` or open the Pesa desktop app, then run the command again; the CLI attaches automatically without --url.".to_string(),
+                "This command needs an active Pesa Playground runtime and cannot use one-shot --spawn. Start a runtime with `pesa serve` or open the Pesa Playground desktop app, then run the command again; the CLI attaches automatically without --url.".to_string(),
             ));
         }
         return RuntimeConnection::spawn(storage).await;
@@ -1288,7 +1288,7 @@ async fn build_connection(
             StorageSelection::Memory => String::new(),
         };
         return Err(CliError::NoRuntime(format!(
-            "No active Pesa runtime found{location}. This command needs a running runtime; start one with `pesa serve` or open the Pesa desktop app, then run the command again. The CLI attaches automatically without --url."
+            "No active Pesa Playground runtime found{location}. This command needs a running runtime; start one with `pesa serve` or open the Pesa Playground desktop app, then run the command again. The CLI attaches automatically without --url."
         )));
     }
 

@@ -48,7 +48,7 @@ async fn mcp_status(state: State<'_, TauriAppState>) -> Result<McpStatus, String
     let control = state.control.lock().await;
     let server = control
         .as_ref()
-        .ok_or_else(|| "Pesa control server is not running".to_string())?;
+        .ok_or_else(|| "Pesa Playground control server is not running".to_string())?;
     server.mcp_gate().set_enabled(enabled);
     Ok(server.mcp_status())
 }
@@ -75,7 +75,7 @@ pub fn run() {
                         config.port = 0;
                         start_control_server(config)
                             .await
-                            .expect("Failed to start Pesa runtime")
+                            .expect("Failed to start Pesa Playground runtime")
                     }
                 };
 
@@ -145,21 +145,21 @@ pub fn run() {
                 api.prevent_close();
 
                 tauri::async_runtime::spawn(async move {
-                    println!("Shutting down Pesa runtime...");
+                    println!("Shutting down Pesa Playground runtime...");
                     let server = control.lock().await.take();
                     if let Some(mut server) = server {
                         if let Err(e) = server.shutdown().await {
-                            eprintln!("Error during Pesa runtime shutdown: {:?}", e);
+                            eprintln!("Error during Pesa Playground runtime shutdown: {:?}", e);
                             let mut runtime_guard = runtime.lock().await;
                             let _ = runtime_guard.shutdown().await;
                         }
                     } else {
                         let mut runtime_guard = runtime.lock().await;
                         if let Err(e) = runtime_guard.shutdown().await {
-                            eprintln!("Error during Pesa runtime shutdown: {:?}", e);
+                            eprintln!("Error during Pesa Playground runtime shutdown: {:?}", e);
                         }
                     }
-                    println!("Pesa runtime shutdown complete.");
+                    println!("Pesa Playground runtime shutdown complete.");
                     app_handle.exit(0);
                 });
             }

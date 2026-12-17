@@ -296,7 +296,7 @@ async fn ensure_data_dir_available(data_dir: &Path) -> anyhow::Result<()> {
 
         if live {
             anyhow::bail!(
-                "A {} runtime is already active for {} at {} (pid {}). Pesa commands attach to it automatically without --url; use a different --data-dir or --memory to start an isolated runtime",
+                "A {} runtime is already active for {} at {} (pid {}). Pesa Playground commands attach to it automatically without --url; use a different --data-dir or --memory to start an isolated runtime",
                 existing.kind,
                 data_dir.display(),
                 existing.url,
@@ -331,7 +331,7 @@ pub async fn start_control_server(config: ControlServerConfig) -> anyhow::Result
 
     let runtime = Runtime::start(config.runtime)
         .await
-        .context("Failed to start Pesa runtime")?;
+        .context("Failed to start Pesa Playground runtime")?;
     let runtime_arc = Arc::new(Mutex::new(runtime));
     let (context, events) = {
         let guard = runtime_arc.lock().await;

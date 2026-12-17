@@ -2,7 +2,7 @@
 name = "pesa-tauri"
 version.workspace = true
 edition.workspace = true
-description = "Pesa playground Tauri app."
+description = "Pesa Playground Tauri app."
 authors = ["omenta"]
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html

@@ -75,7 +75,7 @@ impl Default for RuntimeConfig {
     }
 }
 
-/// Owns one complete Pesa runtime instance: storage, app lifecycle, events, and prompts.
+/// Owns one complete Pesa Playground runtime instance: storage, app lifecycle, events, and prompts.
 pub struct Runtime {
     app: PesaApp,
     context: Arc<AppContext>,
