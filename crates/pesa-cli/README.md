@@ -1,10 +1,11 @@
-# Pesa CLI (`pesa`)
+# Pesa Playground CLI (`pesa`)
 
 `pesa` is the command-line interface for Pesa Playground. It can run its own
 local runtime or attach to an active one, including the desktop app or a
 headless server, to control businesses, projects, users, sandboxes, STK prompts,
-transactions, logs, events, and self-tests. Its actions and events come from the
-same versioned contract used across Pesa clients.
+transactions, logs, events, and self-tests, or expose them to AI clients through
+MCP. Its actions and events come from the same versioned contract used across
+Pesa Playground clients.
 
 Build it from the repository root:
 
@@ -105,8 +106,15 @@ attach automatically without `--url`.
 
 The runtime descriptor records its kind (`desktop`, `cli`, or `axum`), and the
 `/health` endpoint and `pesa health` output include `runtime_kind` so you can
-identify which runtime is active. `pesa serve --json` readiness output also
-includes `"runtime_kind":"cli"`.
+identify which runtime is active, plus `mcp_enabled`, `mcp_url`, `mcp_profile`,
+and `mcp_read_only`. `pesa serve --json` readiness output also includes
+`"runtime_kind":"cli"` and the same MCP fields.
+
+`pesa mcp` is long-lived instead of one-shot: in default file mode it attaches
+to a healthy discovered runtime, or starts its own runtime, hosts the normal
+control server, and publishes `runtime.json` for the lifetime of the stdio
+session. When the MCP client closes stdin, that owned runtime shuts down and
+removes its descriptor; attached sessions leave the existing runtime running.
 
 `--url` conflicts with `--data-dir` and `--memory`, while `--spawn` conflicts with
 `--url`. An explicit `--url` takes precedence over `PESA_CONTROL_URL`.
@@ -137,22 +145,88 @@ Options:
 - `--host <HOST>`: bind address, default `127.0.0.1`
 - `--port <PORT>`: bind port, default `3000`; `0` allocates an available port
 - `--webroot <PATH>`: optional static web root to serve, including SPA fallback
+- `--mcp`: expose the MCP Streamable HTTP endpoint at `/mcp` (off by default)
+- `--mcp-profile <PROFILE>`: `core` (default) or `full`
+- `--mcp-read-only`: expose and allow only read-only actions through MCP
 
 With `--json`, stdout is a newline-delimited JSON stream. The first line is a
 compact readiness object:
 
 ```json
-{"type":"ready","ready":true,"url":"http://127.0.0.1:43609","host":"127.0.0.1","port":43609,"runtime_kind":"cli","storage":"memory","data_dir":null,"version":"1.4.1","health_url":"http://127.0.0.1:43609/health","rpc_url":"http://127.0.0.1:43609/rpc","events_url":"http://127.0.0.1:43609/events","events_wait_url":"http://127.0.0.1:43609/events/wait","websocket_url":"ws://127.0.0.1:43609/ws"}
+{"type":"ready","ready":true,"url":"http://127.0.0.1:43609","host":"127.0.0.1","port":43609,"runtime_kind":"cli","storage":"memory","data_dir":null,"version":"1.4.1","health_url":"http://127.0.0.1:43609/health","rpc_url":"http://127.0.0.1:43609/rpc","events_url":"http://127.0.0.1:43609/events","events_wait_url":"http://127.0.0.1:43609/events/wait","websocket_url":"ws://127.0.0.1:43609/ws","mcp_enabled":false,"mcp_url":null,"mcp_profile":"core","mcp_read_only":false}
 ```
 
 Subsequent stdout lines are NDJSON `sandbox_status` events. Logs are written to
 stderr. Without `--json`, readiness is printed as readable text.
 
+### `pesa mcp`
+
+Run an MCP server over stdio for AI clients. Stdout carries only MCP JSON-RPC
+messages; logs and errors go to stderr. `--json` and `--spawn` are rejected for
+this command.
+
+```bash
+# Ephemeral runtime owned by the MCP process
+pesa --memory mcp
+
+# Attach to an active runtime discovered in the data directory, or own one
+pesa --data-dir ./pesa-data mcp
+
+# Attach explicitly and leave that runtime running after stdin closes
+pesa --url http://127.0.0.1:3000 mcp
+
+# Expose every MCP-exposed action, or restrict to read-only actions
+pesa --memory mcp --profile full
+pesa --memory mcp --read-only
+```
+
+The default `core` profile exposes 25 tools on the first page: priority-ordered
+meta-tools (`runtime_health`, `actions_search`, `actions_describe`,
+`actions_call`, `events_list`, `events_wait`) followed by the common setup,
+sandbox, STK, transaction, and log actions. `--profile full` exposes all
+MCP-exposed contract actions with cursor pagination. Tool descriptions stay
+concise; use `actions_describe` for schemas. Results are compact JSON with
+bounded list, log, and event limits.
+
+MCP resources cover runtime info, businesses, projects with credentials, users,
+sandboxes, pending STK prompts, transactions, API logs, and events. Workflow
+prompts cover sandbox setup, STK completion, and failed transaction inspection.
+
+Example stdio client configuration:
+
+```json
+{
+  "mcpServers": {
+    "pesa-playground": {
+      "command": "pesa",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Example Streamable HTTP client configuration when `pesa serve --mcp` or the
+desktop MCP toggle is enabled:
+
+```json
+{
+  "mcpServers": {
+    "pesa-playground": {
+      "url": "http://127.0.0.1:3000/mcp"
+    }
+  }
+}
+```
+
+The HTTP endpoint accepts loopback hosts only and rejects browser `Origin`
+headers. Enabling the desktop MCP toggle in Settings takes effect without
+restarting the runtime and displays the live endpoint URL and copyable config.
+
 ### `pesa health`
 
 Read control server readiness, active runtime kind (`desktop`, `cli`, `axum`, or
-`embedded` for local one-shot mode), storage mode, event cursor, and event buffer
-size.
+`embedded` for local one-shot mode), storage mode, event cursor, event buffer
+size, and MCP endpoint metadata.
 
 ```bash
 pesa --url http://127.0.0.1:3000 health
@@ -359,6 +433,7 @@ directory:
 - `GET /events?cursor=<seq>`
 - `POST /events/wait` with `{"event":"sandbox_status","cursor":0,"timeout_ms":5000}`
 - `GET /ws?cursor=<seq>` for live events; with a cursor it replays buffered events and then streams live without duplicates
+- `/mcp` for MCP Streamable HTTP when enabled by `pesa serve --mcp`, `pesa-axum --mcp`, or the desktop Settings toggle
 
 RPC methods `reboot` and `shutdown` gracefully stop the runtime and server and
 can be called with `pesa --url http://127.0.0.1:3000 call shutdown`. RPC errors
@@ -368,4 +443,6 @@ and `serialization`.
 The desktop app and the web build use the same runtime/contract too. When the
 desktop app is running on the shared data directory, a `pesa` command attaches
 to its control server automatically; actions from the CLI update the desktop UI
-and desktop actions are visible to CLI waits and event streams.
+and desktop actions are visible to CLI waits and event streams. MCP clients
+connected through `pesa mcp` or the enabled desktop `/mcp` endpoint use that
+same runtime and event stream.

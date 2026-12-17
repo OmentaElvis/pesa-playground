@@ -2,14 +2,11 @@ use std::path::PathBuf;
 use std::process::Stdio;
 use std::time::Duration;
 
-use futures_util::StreamExt;
-use pesa_runtime::{Runtime, RuntimeConfig};
+use pesa_runtime::{ControlClient, Runtime, RuntimeConfig};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::{Child, Command};
-use tokio_tungstenite::tungstenite::Message;
 
-use crate::client::ControlClient;
 use crate::error::CliError;
 
 #[derive(Debug, Clone)]
@@ -66,8 +63,9 @@ impl RuntimeConnection {
     }
 
     pub async fn spawn(storage: StorageSelection) -> Result<Self, CliError> {
-        let exe = std::env::current_exe()
-            .map_err(|err| CliError::Runtime(format!("failed to resolve current executable: {err}")))?;
+        let exe = std::env::current_exe().map_err(|err| {
+            CliError::Runtime(format!("failed to resolve current executable: {err}"))
+        })?;
         let mut command = Command::new(exe);
         command
             .arg("serve")
@@ -133,10 +131,9 @@ impl RuntimeConnection {
                 line.trim()
             ))
         })?;
-        let url = ready
-            .get("url")
-            .and_then(Value::as_str)
-            .ok_or_else(|| CliError::Runtime("spawned readiness did not include url".to_string()))?;
+        let url = ready.get("url").and_then(Value::as_str).ok_or_else(|| {
+            CliError::Runtime("spawned readiness did not include url".to_string())
+        })?;
         let client = ControlClient::new(url);
 
         tokio::spawn(async move {
@@ -154,15 +151,20 @@ impl RuntimeConnection {
 
     pub async fn call(&self, action: &str, params: Value) -> Result<Value, CliError> {
         match self {
-            Self::Remote(client) => client.call(action, params).await,
-            Self::Local { runtime, .. } => runtime.dispatch(action, params).await.map_err(CliError::from),
-            Self::Spawned { client, .. } => client.call(action, params).await,
+            Self::Remote(client) => client.call(action, params).await.map_err(CliError::from),
+            Self::Local { runtime, .. } => runtime
+                .dispatch(action, params)
+                .await
+                .map_err(CliError::from),
+            Self::Spawned { client, .. } => {
+                client.call(action, params).await.map_err(CliError::from)
+            }
         }
     }
 
     pub async fn health(&self) -> Result<Value, CliError> {
         match self {
-            Self::Remote(client) => client.health().await,
+            Self::Remote(client) => client.health().await.map_err(CliError::from),
             Self::Local { runtime, storage } => Ok(json!({
                 "status": "ok",
                 "service": "pesa-control",
@@ -172,18 +174,20 @@ impl RuntimeConnection {
                 "data_dir": storage.data_dir(),
                 "event_cursor": runtime.events().cursor(),
             })),
-            Self::Spawned { client, .. } => client.health().await,
+            Self::Spawned { client, .. } => client.health().await.map_err(CliError::from),
         }
     }
 
     pub async fn events_since(&self, cursor: Option<u64>) -> Result<Value, CliError> {
         match self {
-            Self::Remote(client) => client.events_since(cursor).await,
+            Self::Remote(client) => client.events_since(cursor).await.map_err(CliError::from),
             Self::Local { runtime, .. } => Ok(json!({
                 "cursor": runtime.events().cursor(),
                 "events": runtime.events().history_since(cursor),
             })),
-            Self::Spawned { client, .. } => client.events_since(cursor).await,
+            Self::Spawned { client, .. } => {
+                client.events_since(cursor).await.map_err(CliError::from)
+            }
         }
     }
 
@@ -194,7 +198,10 @@ impl RuntimeConnection {
         timeout: Duration,
     ) -> Result<Value, CliError> {
         match self {
-            Self::Remote(client) => client.wait_for_event(event, cursor, timeout).await,
+            Self::Remote(client) => client
+                .wait_for_event(event, cursor, timeout)
+                .await
+                .map_err(CliError::from),
             Self::Local { runtime, .. } => {
                 let runtime_event = runtime
                     .events()
@@ -210,20 +217,29 @@ impl RuntimeConnection {
                 serde_json::to_value(runtime_event)
                     .map_err(|err| CliError::Serialization(err.to_string()))
             }
-            Self::Spawned { client, .. } => client.wait_for_event(event, cursor, timeout).await,
+            Self::Spawned { client, .. } => client
+                .wait_for_event(event, cursor, timeout)
+                .await
+                .map_err(CliError::from),
         }
     }
 
     pub async fn cursor(&self) -> Result<u64, CliError> {
         match self {
             Self::Remote(client) => {
-                let health = client.health().await?;
-                Ok(health.get("event_cursor").and_then(Value::as_u64).unwrap_or(0))
+                let health = client.health().await.map_err(CliError::from)?;
+                Ok(health
+                    .get("event_cursor")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(0))
             }
             Self::Local { runtime, .. } => Ok(runtime.events().cursor()),
             Self::Spawned { client, .. } => {
-                let health = client.health().await?;
-                Ok(health.get("event_cursor").and_then(Value::as_u64).unwrap_or(0))
+                let health = client.health().await.map_err(CliError::from)?;
+                Ok(health
+                    .get("event_cursor")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(0))
             }
         }
     }
@@ -261,9 +277,10 @@ impl RuntimeConnection {
         F: FnMut(&Value),
     {
         match self {
-            Self::Remote(client) => {
-                tail_remote(client, cursor, max_events, on_event).await
-            }
+            Self::Remote(client) => client
+                .tail_events(cursor, max_events, on_event)
+                .await
+                .map_err(CliError::from),
             Self::Local { runtime, .. } => {
                 let start = cursor.unwrap_or_else(|| runtime.events().cursor());
                 let mut subscription = runtime.events().subscribe_from(Some(start));
@@ -279,9 +296,10 @@ impl RuntimeConnection {
                 }
                 Ok(())
             }
-            Self::Spawned { client, .. } => {
-                tail_remote(client, cursor, max_events, on_event).await
-            }
+            Self::Spawned { client, .. } => client
+                .tail_events(cursor, max_events, on_event)
+                .await
+                .map_err(CliError::from),
         }
     }
 
@@ -314,45 +332,4 @@ impl RuntimeConnection {
             }
         }
     }
-}
-
-async fn tail_remote<F>(
-    client: &ControlClient,
-    cursor: Option<u64>,
-    max_events: Option<usize>,
-    on_event: &mut F,
-) -> Result<(), CliError>
-where
-    F: FnMut(&Value),
-{
-    let mut url = format!("{}/ws", client.websocket_base_url());
-    if let Some(cursor) = cursor {
-        url.push_str(&format!("?cursor={cursor}"));
-    }
-
-    let (mut stream, _) = tokio_tungstenite::connect_async(&url)
-        .await
-        .map_err(|err| CliError::Transport(format!("failed to connect event stream {url}: {err}")))?;
-
-    let mut count = 0usize;
-    while let Some(message) = stream.next().await {
-        let message = message
-            .map_err(|err| CliError::Transport(format!("event stream error: {err}")))?;
-        match message {
-            Message::Text(text) => {
-                let value: Value = serde_json::from_str(text.as_str()).map_err(|err| {
-                    CliError::Serialization(format!("invalid event payload: {err}"))
-                })?;
-                on_event(&value);
-                count += 1;
-                if max_events.is_some_and(|max| count >= max) {
-                    break;
-                }
-            }
-            Message::Close(_) => break,
-            _ => {}
-        }
-    }
-
-    Ok(())
 }

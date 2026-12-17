@@ -6,7 +6,8 @@ import { toast } from 'svelte-sonner';
 export const defaultAppSettings: AppSettings = {
 	theme: Theme.Dark,
 	server_log_level: LogLevel.Info,
-	custom_keymaps: null
+	custom_keymaps: null,
+	mcp_enabled: false
 };
 
 type SettingsStore = Writable<AppSettings> & {

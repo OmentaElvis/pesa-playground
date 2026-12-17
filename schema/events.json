@@ -383,6 +383,10 @@
               }
             ]
           },
+          "mcp_enabled": {
+            "default": false,
+            "type": "boolean"
+          },
           "server_log_level": {
             "$ref": "#/$defs/LogLevel",
             "default": "Info"

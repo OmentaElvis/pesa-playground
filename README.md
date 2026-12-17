@@ -1,4 +1,4 @@
-<h1 align="center">Pesa playground</h1>
+<h1 align="center">Pesa Playground</h1>
 <p align="center">
   <i>
   A local M-Pesa ecosystem simulator built for developers who need reliable, controllable test environments.
@@ -57,7 +57,7 @@ You run the app, point your backend to the local endpoints, and test complete pa
 
 - **Transfer and Payment Flows**
   Send money between users, tills, and paybills using familiar API patterns and inbuilt Sim Toolkit.
-  Pesa playground uses a unified transaction ledger that allows emulation of MPesa transaction engine. So everything is designed to be interactible.
+  Pesa Playground uses a unified transaction ledger that allows emulation of MPesa transaction engine. So everything is designed to be interactible.
   Users can send money between each other, user to business and business to business. The system sees everything as an account that money can be transferred between.
 
 - **Interactive STK Push**
@@ -150,7 +150,7 @@ Available formats include:
 ## 🖥️ Headless CLI
 
 `pesa` is the command-line interface for Pesa Playground. Use it to run and
-control a local Pesa runtime from a terminal, script, or AI agent without a UI
+control Pesa Playground from a terminal, script, or AI agent without a UI
 or display.
 
 It can start its own persistent or in-memory runtime, auto-attach to a running
@@ -180,6 +180,16 @@ pesa --memory self-test
 See [`crates/pesa-cli/README.md`](crates/pesa-cli/README.md) for runtime modes,
 runtime discovery, all commands, headless scripted workflows, output formats,
 and exit codes.
+
+### MCP for AI clients
+
+Pesa Playground exposes one MCP implementation from the same runtime and action contract:
+
+- **Desktop:** open Settings and enable the MCP server toggle. The endpoint listens on loopback, is disabled by default, and the Settings card shows the live URL and copyable client configuration.
+- **CLI stdio:** run `pesa mcp` for an MCP client that launches a command. It auto-attaches to an active runtime or owns a headless runtime, and supports `--memory`, `--data-dir`, `--url`, `--profile core|full`, and `--read-only`.
+- **Headless HTTP:** run `pesa serve --mcp` to expose `http://127.0.0.1:<port>/mcp`.
+
+The default `core` profile exposes the most common workflow tools plus action search, describe, and call meta-tools, with common tools ordered first and paginated. Use `--profile full` for every MCP-exposed action. See the MCP section in [`crates/pesa-cli/README.md`](crates/pesa-cli/README.md) for configuration examples.
 
 ## 📝 Feature To-Do List
 

@@ -25,6 +25,8 @@ pub struct ActionDescriptor {
     pub destructive: bool,
     pub ui_only: bool,
     pub exposures: ActionExposures,
+    pub mcp_core: bool,
+    pub mcp_priority: u16,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -80,23 +82,37 @@ pub fn decode_args<T: serde::de::DeserializeOwned>(
 
 pesa_macros::declare_actions! {
     /// Start a sandbox HTTP server for a project and return its base URL.
+    #[mcp_core]
+    #[mcp_priority(20)]
     start_sandbox(project_id: u32, host: Option<String>) -> String => pesa_core::sandboxes::ui::start_sandbox,
     /// Stop a running project sandbox.
+    #[mcp_core]
+    #[mcp_priority(21)]
     stop_sandbox(project_id: u32) -> () => pesa_core::sandboxes::ui::stop_sandbox,
     /// Read the live status of a project sandbox.
     #[read_only]
+    #[mcp_core]
+    #[mcp_priority(19)]
     sandbox_status(project_id: u32) -> pesa_core::sandboxes::SandboxStatusResult => pesa_core::sandboxes::ui::sandbox_status,
     /// List all sandboxes known to the runtime.
     #[read_only]
+    #[mcp_core]
+    #[mcp_priority(18)]
     list_running_sandboxes() -> Vec<pesa_core::sandboxes::Status> => pesa_core::sandboxes::ui::list_running_sandboxes,
 
     /// Create a project under a business.
+    #[mcp_core]
+    #[mcp_priority(15)]
     create_project(input: pesa_core::projects::CreateProject) -> pesa_core::projects::ProjectDetails => pesa_core::projects::ui::create_project,
     /// Get a project with its credentials.
     #[read_only]
+    #[mcp_core]
+    #[mcp_priority(14)]
     get_project(id: u32) -> pesa_core::projects::ProjectDetails => pesa_core::projects::ui::get_project,
     /// List all projects.
     #[read_only]
+    #[mcp_core]
+    #[mcp_priority(13)]
     get_projects() -> Vec<pesa_core::projects::ProjectSummary> => pesa_core::projects::ui::get_projects,
     /// List projects belonging to a business.
     #[read_only]
@@ -108,12 +124,18 @@ pesa_macros::declare_actions! {
     delete_project(id: u32) -> bool => pesa_core::projects::ui::delete_project,
 
     /// Create a business.
+    #[mcp_core]
+    #[mcp_priority(12)]
     create_business(input: pesa_core::business::CreateBusiness) -> pesa_core::business::Business => pesa_core::business::ui::create_business,
     /// Get a business summary.
     #[read_only]
+    #[mcp_core]
+    #[mcp_priority(11)]
     get_business(id: u32) -> pesa_core::business::BusinessSummary => pesa_core::business::ui::get_business,
     /// List all businesses.
     #[read_only]
+    #[mcp_core]
+    #[mcp_priority(10)]
     get_businesses() -> Vec<pesa_core::business::Business> => pesa_core::business::ui::get_businesses,
     /// Update a business.
     update_business(id: u32, input: pesa_core::business::UpdateBusiness) -> Option<pesa_core::business::Business> => pesa_core::business::ui::update_business,
@@ -132,8 +154,12 @@ pesa_macros::declare_actions! {
 
     /// List sandbox users.
     #[read_only]
+    #[mcp_core]
+    #[mcp_priority(16)]
     get_users() -> Vec<pesa_core::accounts::user_profiles::User> => pesa_core::accounts::user_profiles::ui::get_users,
     /// Create a sandbox user.
+    #[mcp_core]
+    #[mcp_priority(17)]
     create_user(name: String, phone: String, balance: f64, pin: String) -> pesa_core::accounts::user_profiles::User => pesa_core::accounts::user_profiles::ui::create_user,
     /// Disable a sandbox user.
     #[destructive]
@@ -191,9 +217,13 @@ pesa_macros::declare_actions! {
 
     /// Get a transaction by ID.
     #[read_only]
+    #[mcp_core]
+    #[mcp_priority(26)]
     get_transaction(transaction_id: String) -> Option<pesa_core::transactions::Transaction> => pesa_core::transactions::ui::get_transaction,
     /// List transactions matching a filter.
     #[read_only]
+    #[mcp_core]
+    #[mcp_priority(25)]
     list_transactions(filter: pesa_core::transactions::TransactionFilter) -> Vec<pesa_core::transactions::Transaction> => pesa_core::transactions::ui::list_transactions,
     /// List system transactions.
     #[read_only]
@@ -209,6 +239,8 @@ pesa_macros::declare_actions! {
     get_user_transactions(user_id: u32, limit: Option<u64>, offset: Option<u64>) -> Vec<pesa_core::transactions::Transaction> => pesa_core::transactions::ui::get_user_transactions,
     /// List the most recent transactions.
     #[read_only]
+    #[mcp_core]
+    #[mcp_priority(24)]
     get_recent_transactions(limit: Option<u64>) -> Vec<pesa_core::transactions::Transaction> => pesa_core::transactions::ui::get_recent_transactions,
     /// Get aggregate transaction statistics.
     #[read_only]
@@ -250,12 +282,16 @@ pesa_macros::declare_actions! {
     delete_api_log(log_id: String) -> bool => pesa_core::api_logs::ui::delete_api_log,
     /// List API logs matching a filter.
     #[read_only]
+    #[mcp_core]
+    #[mcp_priority(27)]
     list_api_logs(filter: pesa_core::api_logs::ui::ApiLogFilter) -> Vec<pesa_core::api_logs::ApiLog> => pesa_core::api_logs::ui::list_api_logs,
     /// Count API logs matching filters.
     #[read_only]
     count_api_logs(project_id: Option<i64>, method: Option<String>, path: Option<String>, status_code: Option<i32>) -> usize => pesa_core::api_logs::ui::count_api_logs,
     /// List API logs for a project.
     #[read_only]
+    #[mcp_core]
+    #[mcp_priority(28)]
     get_project_api_logs(project_id: u32, filter: pesa_core::api_logs::ui::ApiLogFilter) -> Vec<pesa_core::api_logs::ApiLog> => pesa_core::api_logs::ui::get_project_api_logs,
     /// List API logs for a project filtered by HTTP method.
     #[read_only]
@@ -276,9 +312,13 @@ pesa_macros::declare_actions! {
     calculate_transaction_fee(txn_type: pesa_core::transactions::TransactionType, amount: i64) -> i64 => pesa_core::transaction_costs::ui::calculate_transaction_fee,
 
     /// Resolve a pending STK push prompt.
+    #[mcp_core]
+    #[mcp_priority(23)]
     resolve_stk_prompt(checkout_id: String, result: pesa_core::server::api::stkpush::ui::UserResponse) -> bool => pesa_core::server::api::stkpush::ui::resolve_stk_prompt,
     /// List STK push prompts that are still waiting for a response.
     #[read_only]
+    #[mcp_core]
+    #[mcp_priority(22)]
     list_pending_stk_prompts() -> Vec<pesa_core::server::api::stkpush::ui::PendingStkPrompt> => pesa_core::server::api::stkpush::ui::list_pending_stk_prompts,
     /// Get static application metadata.
     #[no_context]

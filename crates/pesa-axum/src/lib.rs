@@ -28,6 +28,13 @@ use tokio::task::JoinHandle;
 use tower_http::cors::CorsLayer;
 use tower_http::services::{ServeDir, ServeFile};
 
+pub mod mcp;
+
+use mcp::{
+    McpBackend, McpGate, McpHostConfig, McpOptions, McpRuntimeInfo, McpStatus, PesaMcpServer,
+    build_http_router,
+};
+
 #[derive(Debug, Clone)]
 pub struct ControlServerConfig {
     pub runtime: RuntimeConfig,
@@ -35,6 +42,7 @@ pub struct ControlServerConfig {
     pub host: String,
     pub port: u16,
     pub webroot: Option<PathBuf>,
+    pub mcp: McpHostConfig,
 }
 
 impl ControlServerConfig {
@@ -45,6 +53,7 @@ impl ControlServerConfig {
             host: "127.0.0.1".to_string(),
             port: 3000,
             webroot: None,
+            mcp: McpHostConfig::disabled(),
         }
     }
 
@@ -55,7 +64,22 @@ impl ControlServerConfig {
             host: "127.0.0.1".to_string(),
             port: 3000,
             webroot: None,
+            mcp: McpHostConfig::disabled(),
         }
+    }
+
+    pub fn with_mcp(mut self, mcp: McpHostConfig) -> Self {
+        self.mcp = mcp;
+        self
+    }
+
+    pub fn with_mcp_enabled(mut self, enabled: bool, options: McpOptions) -> Self {
+        self.mcp = McpHostConfig {
+            enabled,
+            follow_settings: false,
+            options,
+        };
+        self
     }
 
     pub fn with_kind(mut self, kind: RuntimeKind) -> Self {
@@ -119,6 +143,8 @@ pub struct ControlServerState {
     local_addr: SocketAddr,
     storage: StorageDescription,
     kind: RuntimeKind,
+    mcp_gate: McpGate,
+    mcp_router: Router,
 }
 
 impl ControlServerState {
@@ -137,6 +163,10 @@ impl ControlServerState {
     pub fn control_url(&self) -> String {
         format!("http://{}", self.local_addr)
     }
+
+    pub fn mcp_status(&self) -> McpStatus {
+        self.mcp_gate.status(&self.control_url())
+    }
 }
 
 pub struct ControlServer {
@@ -150,6 +180,7 @@ pub struct ControlServer {
     shutdown_tx: watch::Sender<bool>,
     done_tx: watch::Sender<bool>,
     task: JoinHandle<anyhow::Result<()>>,
+    mcp_gate: McpGate,
 }
 
 impl ControlServer {
@@ -179,6 +210,14 @@ impl ControlServer {
 
     pub fn runtime_kind(&self) -> RuntimeKind {
         self.kind
+    }
+
+    pub fn mcp_gate(&self) -> McpGate {
+        self.mcp_gate.clone()
+    }
+
+    pub fn mcp_status(&self) -> McpStatus {
+        self.mcp_gate.status(&self.url())
     }
 
     pub fn data_dir(&self) -> Option<String> {
@@ -271,9 +310,7 @@ async fn ensure_data_dir_available(data_dir: &Path) -> anyhow::Result<()> {
     Ok(())
 }
 
-pub async fn start_control_server(
-    config: ControlServerConfig,
-) -> anyhow::Result<ControlServer> {
+pub async fn start_control_server(config: ControlServerConfig) -> anyhow::Result<ControlServer> {
     let storage = StorageDescription::from_config(&config.runtime);
     if let StorageDescription::File { data_dir } = &storage {
         ensure_data_dir_available(data_dir).await?;
@@ -281,8 +318,15 @@ pub async fn start_control_server(
 
     let listener = TcpListener::bind((config.host.as_str(), config.port))
         .await
-        .with_context(|| format!("Failed to bind control server on {}:{}", config.host, config.port))?;
-    let local_addr = listener.local_addr().context("Failed to read bound address")?;
+        .with_context(|| {
+            format!(
+                "Failed to bind control server on {}:{}",
+                config.host, config.port
+            )
+        })?;
+    let local_addr = listener
+        .local_addr()
+        .context("Failed to read bound address")?;
     let advertised = advertised_addr(local_addr);
 
     let runtime = Runtime::start(config.runtime)
@@ -293,6 +337,50 @@ pub async fn start_control_server(
         let guard = runtime_arc.lock().await;
         (guard.context().clone(), guard.events().clone())
     };
+
+    let initial_mcp_enabled = if config.mcp.follow_settings {
+        context.settings.get().await.mcp_enabled
+    } else {
+        config.mcp.enabled
+    };
+    let mcp_gate = McpGate::new(initial_mcp_enabled, config.mcp.options);
+    let mcp_cancel = tokio_util::sync::CancellationToken::new();
+    let mcp_server = PesaMcpServer::new(
+        McpBackend::runtime(
+            context.clone(),
+            events.clone(),
+            McpRuntimeInfo::new(
+                config.kind.as_str(),
+                storage.kind(),
+                storage.data_dir(),
+                format!("http://{advertised}"),
+            ),
+        ),
+        config.mcp.options,
+    );
+    let mcp_router = build_http_router(mcp_server, mcp_gate.clone(), mcp_cancel.clone());
+    if config.mcp.follow_settings {
+        let gate = mcp_gate.clone();
+        let mut receiver = events.subscribe_live();
+        let cancel = mcp_cancel.clone();
+        tokio::spawn(async move {
+            loop {
+                tokio::select! {
+                    _ = cancel.cancelled() => break,
+                    message = receiver.recv() => match message {
+                        Ok(event) if event.event == "settings_updated" => {
+                            if let Some(enabled) = event.payload.get("mcp_enabled").and_then(Value::as_bool) {
+                                gate.set_enabled(enabled);
+                            }
+                        }
+                        Ok(_) => {}
+                        Err(broadcast::error::RecvError::Lagged(_)) => {}
+                        Err(broadcast::error::RecvError::Closed) => break,
+                    }
+                }
+            }
+        });
+    }
 
     let advertised_url = format!("http://{advertised}");
     let descriptor = match &storage {
@@ -325,6 +413,8 @@ pub async fn start_control_server(
         local_addr: advertised,
         storage: storage.clone(),
         kind: config.kind,
+        mcp_gate: mcp_gate.clone(),
+        mcp_router,
     };
 
     let app = build_router(state.clone(), config.webroot);
@@ -341,6 +431,7 @@ pub async fn start_control_server(
                     break;
                 }
             }
+            mcp_cancel.cancel();
         };
 
         let serve_result = axum::serve(listener, app.into_make_service())
@@ -375,10 +466,12 @@ pub async fn start_control_server(
         shutdown_tx,
         done_tx,
         task,
+        mcp_gate,
     })
 }
 
 pub fn build_router(state: ControlServerState, webroot: Option<PathBuf>) -> Router {
+    let mcp_router = state.mcp_router.clone();
     let mut app = Router::new()
         .route("/health", get(health_handler))
         .route("/rpc", post(rpc_handler))
@@ -388,6 +481,8 @@ pub fn build_router(state: ControlServerState, webroot: Option<PathBuf>) -> Rout
         .with_state(state)
         .layer(middleware::from_fn(log_requests))
         .layer(CorsLayer::permissive());
+
+    app = app.merge(mcp_router);
 
     if let Some(webroot) = webroot {
         app = app.fallback_service(
@@ -400,6 +495,7 @@ pub fn build_router(state: ControlServerState, webroot: Option<PathBuf>) -> Rout
 }
 
 async fn health_handler(State(state): State<ControlServerState>) -> Json<Value> {
+    let mcp = state.mcp_status();
     Json(json!({
         "status": "ok",
         "service": "pesa-control",
@@ -410,6 +506,10 @@ async fn health_handler(State(state): State<ControlServerState>) -> Json<Value> 
         "control_url": state.control_url(),
         "event_cursor": state.events.cursor(),
         "events": state.events.capacity(),
+        "mcp_enabled": mcp.enabled,
+        "mcp_url": mcp.url,
+        "mcp_profile": mcp.profile,
+        "mcp_read_only": mcp.read_only,
     }))
 }
 
@@ -500,7 +600,7 @@ async fn handle_socket(socket: WebSocket, subscription: WsSubscription) {
             WsSubscription::Live(mut receiver) => {
                 while let Ok(event) = receiver.recv().await {
                     if ws_sender
-                        .send(Message::Text(event.envelope().to_string()))
+                        .send(Message::Text(event.envelope().to_string().into()))
                         .await
                         .is_err()
                     {
@@ -511,7 +611,7 @@ async fn handle_socket(socket: WebSocket, subscription: WsSubscription) {
             WsSubscription::Cursor(mut subscription) => {
                 while let Ok(event) = subscription.next().await {
                     if ws_sender
-                        .send(Message::Text(event.envelope().to_string()))
+                        .send(Message::Text(event.envelope().to_string().into()))
                         .await
                         .is_err()
                     {

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import * as Tabs from '$lib/components/ui/tabs';
 	import TransactionCostsTab from '$lib/components/settings/TransactionCostsTab.svelte';
+	import McpSettings from '$lib/components/settings/McpSettings.svelte';
 	import DangerAction from '$lib/components/shared/DangerAction.svelte';
 	import * as Card from '$lib/components/ui/card';
 	import { toast } from 'svelte-sonner';
@@ -144,6 +145,8 @@
 						</Item.Actions>
 						<Item.Actions />
 					</Item.Root>
+					<!-- MCP server -->
+					<McpSettings />
 					<hr class="my-4" />
 					<div>
 						<h3 class="mb-2 text-lg font-semibold">Danger Zone</h3>

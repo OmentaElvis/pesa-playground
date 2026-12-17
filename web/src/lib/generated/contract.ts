@@ -471,6 +471,7 @@ export interface AppInfo {
 export interface AppSettings {
 	custom_keymaps?: Record<string, string> | null;
 	encryption_keys?: EncryptionKeys | null;
+	mcp_enabled?: boolean;
 	server_log_level?: LogLevel;
 	theme?: Theme;
 }

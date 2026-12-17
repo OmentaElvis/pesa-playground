@@ -10,13 +10,13 @@ The backend is designed with a clean separation of concerns, decoupling the core
 
 -   **`pesa-actions`**: The single action/event contract crate. It defines every control action and event once, exports JSON schemas and the generated TypeScript contract, and generates adapter dispatch.
 
--   **`pesa-runtime`**: Owns runtime lifecycle and state: persistent file or ephemeral in-memory storage, the runtime event bus with cursor replay and waits, the per-instance STK prompt broker, and the data-directory runtime descriptor used by clients for discovery and attachment.
+-   **`pesa-runtime`**: Owns runtime lifecycle and state: persistent file or ephemeral in-memory storage, the runtime event bus with cursor replay and waits, the per-instance STK prompt broker, the data-directory runtime descriptor used by clients for discovery and attachment, and the shared control HTTP/event/discovery client.
 
--   **`pesa-axum`**: Exposes the runtime over a loopback control server (`/health`, `/rpc`, `/events`, `/events/wait`, `/ws`) and optionally serves the built static web UI.
+-   **`pesa-axum`**: Exposes the runtime over a loopback control server (`/health`, `/rpc`, `/events`, `/events/wait`, `/ws`) and optionally serves the built static web UI. It also owns the MCP implementation (`pesa_axum::mcp`): registry-derived tools, resources, prompts, stdio and Streamable HTTP transports, and the optional `/mcp` endpoint.
 
--   **`pesa-cli`**: The `pesa` command-line client for running and controlling Pesa Playground. It can run its own runtime, auto-attach to a discovered active runtime (including the desktop app), or attach explicitly. See [`pesa-cli/README.md`](pesa-cli/README.md) for usage and discovery commands.
+-   **`pesa-cli`**: The `pesa` command-line client for running and controlling Pesa Playground, including `pesa serve`, `pesa mcp` stdio, direct action commands, and scripted workflows. It can run its own runtime, auto-attach to a discovered active runtime (including the desktop app), or attach explicitly. See [`pesa-cli/README.md`](pesa-cli/README.md) for usage, MCP, and discovery commands.
 
--   **`pesa-tauri`**: The desktop client for Pesa Playground. It embeds a persistent runtime, hosts a loopback control server and discovery descriptor so other clients such as `pesa` can attach to the same runtime, and exposes actions over Tauri IPC to the Svelte frontend.
+-   **`pesa-tauri`**: The desktop client for Pesa Playground. It embeds a persistent runtime, hosts a loopback control server and discovery descriptor so other clients such as `pesa` can attach to the same runtime, exposes actions over Tauri IPC to the Svelte frontend, and provides the Settings MCP toggle.
 
 -   **`pesa-macros`**: A utility crate that defines procedural macros used by `pesa-actions` and the adapters for declarative action declarations, dispatch generation, and schema export.
 

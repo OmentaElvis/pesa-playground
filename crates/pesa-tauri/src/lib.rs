@@ -1,3 +1,4 @@
+use pesa_axum::mcp::{McpHostConfig, McpOptions, McpStatus};
 use pesa_axum::{ControlServer, ControlServerConfig, start_control_server};
 use pesa_core::AppContext;
 use pesa_runtime::{RuntimeConfig, RuntimeKind, SharedRuntime, default_data_dir};
@@ -41,6 +42,17 @@ async fn reboot(app_handle: AppHandle) {
     app_handle.restart();
 }
 
+#[tauri::command]
+async fn mcp_status(state: State<'_, TauriAppState>) -> Result<McpStatus, String> {
+    let enabled = state.context.settings.get().await.mcp_enabled;
+    let control = state.control.lock().await;
+    let server = control
+        .as_ref()
+        .ok_or_else(|| "Pesa control server is not running".to_string())?;
+    server.mcp_gate().set_enabled(enabled);
+    Ok(server.mcp_status())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
@@ -49,15 +61,23 @@ pub fn run() {
             let data_dir = default_data_dir();
 
             tauri::async_runtime::block_on(async move {
-                let server = start_control_server(ControlServerConfig {
+                let mut config = ControlServerConfig {
                     runtime: RuntimeConfig::file(data_dir),
                     kind: RuntimeKind::Desktop,
                     host: "127.0.0.1".to_string(),
-                    port: 0,
+                    port: 3737,
                     webroot: None,
-                })
-                .await
-                .expect("Failed to start Pesa runtime");
+                    mcp: McpHostConfig::follow_settings(McpOptions::default()),
+                };
+                let server = match start_control_server(config.clone()).await {
+                    Ok(server) => server,
+                    Err(_) => {
+                        config.port = 0;
+                        start_control_server(config)
+                            .await
+                            .expect("Failed to start Pesa runtime")
+                    }
+                };
 
                 let runtime = server.runtime();
                 let context_clone = server.context();
@@ -148,7 +168,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             close_splashscreen,
             reboot,
-            action
+            action,
+            mcp_status
         ]);
 
     app.run(tauri::generate_context!())

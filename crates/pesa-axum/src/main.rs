@@ -1,8 +1,14 @@
 use clap::Parser;
 use log::error;
+use pesa_axum::mcp::{McpHostConfig, McpOptions, McpProfile};
 use pesa_axum::{ControlServerConfig, run_control_server};
 use pesa_runtime::{RuntimeConfig, RuntimeKind, default_data_dir};
 use std::path::PathBuf;
+use std::str::FromStr;
+
+fn parse_mcp_profile(value: &str) -> Result<McpProfile, String> {
+    McpProfile::from_str(value)
+}
 
 #[derive(Parser, Debug)]
 #[command(author, version, about, long_about = None)]
@@ -26,6 +32,18 @@ struct CliArgs {
     /// Use an ephemeral in-memory runtime
     #[arg(long, conflicts_with = "data_dir")]
     memory: bool,
+
+    /// Expose the MCP Streamable HTTP endpoint at /mcp
+    #[arg(long)]
+    mcp: bool,
+
+    /// MCP tool profile: core or full
+    #[arg(long, default_value = "core", value_parser = parse_mcp_profile)]
+    mcp_profile: McpProfile,
+
+    /// Restrict MCP to read-only actions
+    #[arg(long)]
+    mcp_read_only: bool,
 }
 
 #[tokio::main]
@@ -44,12 +62,22 @@ async fn main() {
         RuntimeConfig::file(data_dir)
     };
 
+    let options = McpOptions {
+        profile: cli_args.mcp_profile,
+        read_only: cli_args.mcp_read_only,
+    };
+    let mcp = if cli_args.mcp {
+        McpHostConfig::enabled(options)
+    } else {
+        McpHostConfig::disabled()
+    };
     let config = ControlServerConfig {
         runtime: runtime_config,
         kind: RuntimeKind::Axum,
         host: cli_args.address,
         port: cli_args.port,
         webroot: Some(cli_args.webroot),
+        mcp,
     };
 
     if let Err(err) = run_control_server(config).await {

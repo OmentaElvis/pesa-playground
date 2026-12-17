@@ -151,6 +151,7 @@ mod tests {
             server_log_level: LogLevel::Debug,
             encryption_keys: None,
             custom_keymaps: None,
+            mcp_enabled: true,
         };
         let content = serde_json::to_string_pretty(&custom_settings).unwrap();
         tokio::fs::write(&path, content).await.unwrap();
@@ -198,6 +199,7 @@ mod tests {
             server_log_level: LogLevel::Warn,
             encryption_keys: None,
             custom_keymaps: None,
+            mcp_enabled: false,
         };
 
         manager.set(new_settings.clone()).await.unwrap();

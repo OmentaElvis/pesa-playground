@@ -84,9 +84,9 @@ impl From<pesa_actions::ActionError> for CliError {
     fn from(err: pesa_actions::ActionError) -> Self {
         match err {
             pesa_actions::ActionError::UnknownAction(message) => Self::UnknownAction(message),
-            pesa_actions::ActionError::InvalidArgs { action, message } => {
-                Self::InvalidArgs(format!("invalid arguments for action '{action}': {message}"))
-            }
+            pesa_actions::ActionError::InvalidArgs { action, message } => Self::InvalidArgs(
+                format!("invalid arguments for action '{action}': {message}"),
+            ),
             pesa_actions::ActionError::Handler { action, source } => Self::Handler {
                 action,
                 message: source.to_string(),
@@ -94,6 +94,22 @@ impl From<pesa_actions::ActionError> for CliError {
             pesa_actions::ActionError::Serialization { action, message } => Self::Serialization(
                 format!("failed to serialize result of action '{action}': {message}"),
             ),
+        }
+    }
+}
+
+impl From<pesa_runtime::ControlError> for CliError {
+    fn from(err: pesa_runtime::ControlError) -> Self {
+        match err {
+            pesa_runtime::ControlError::UnknownAction(message) => Self::UnknownAction(message),
+            pesa_runtime::ControlError::InvalidArgs(message) => Self::InvalidArgs(message),
+            pesa_runtime::ControlError::Timeout(message) => Self::Timeout(message),
+            pesa_runtime::ControlError::Transport(message) => Self::Transport(message),
+            pesa_runtime::ControlError::Handler { action, message } => {
+                Self::Handler { action, message }
+            }
+            pesa_runtime::ControlError::Serialization(message) => Self::Serialization(message),
+            pesa_runtime::ControlError::Runtime(message) => Self::Runtime(message),
         }
     }
 }

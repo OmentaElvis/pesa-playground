@@ -98,6 +98,17 @@ fn has_flag(attrs: &[Attribute], flag: &str) -> bool {
     attrs.iter().any(|attr| attr.path().is_ident(flag))
 }
 
+fn mcp_priority(attrs: &[Attribute]) -> Option<u16> {
+    attrs.iter().find_map(|attr| {
+        if !attr.path().is_ident("mcp_priority") {
+            return None;
+        }
+        attr.parse_args::<syn::LitInt>()
+            .ok()
+            .and_then(|lit| lit.base10_parse::<u16>().ok())
+    })
+}
+
 #[proc_macro]
 pub fn declare_actions(input: TokenStream) -> TokenStream {
     let Actions { actions } = parse_macro_input!(input as Actions);
@@ -159,6 +170,8 @@ pub fn declare_actions(input: TokenStream) -> TokenStream {
         let expose_ui = !has_flag(&action.attrs, "no_ui");
         let expose_cli = !has_flag(&action.attrs, "no_cli");
         let expose_mcp = !has_flag(&action.attrs, "no_mcp");
+        let mcp_core = has_flag(&action.attrs, "mcp_core");
+        let mcp_priority = mcp_priority(&action.attrs).unwrap_or(if mcp_core { 100 } else { 1000 });
 
         descriptors.push(quote! {
             crate::ActionDescriptor {
@@ -181,6 +194,8 @@ pub fn declare_actions(input: TokenStream) -> TokenStream {
                     cli: #expose_cli,
                     mcp: #expose_mcp,
                 },
+                mcp_core: #mcp_core,
+                mcp_priority: #mcp_priority,
             }
         });
     }

@@ -35,6 +35,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": true,
+      "mcp_priority": 20,
       "name": "start_sandbox",
       "read_only": false,
       "result_schema": {
@@ -72,6 +74,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": true,
+      "mcp_priority": 21,
       "name": "stop_sandbox",
       "read_only": false,
       "result_schema": {
@@ -109,6 +113,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": true,
+      "mcp_priority": 19,
       "name": "sandbox_status",
       "read_only": true,
       "result_schema": {
@@ -155,6 +161,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": true,
+      "mcp_priority": 18,
       "name": "list_running_sandboxes",
       "read_only": true,
       "result_schema": {
@@ -281,6 +289,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": true,
+      "mcp_priority": 15,
       "name": "create_project",
       "read_only": false,
       "result_schema": {
@@ -394,6 +404,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": true,
+      "mcp_priority": 14,
       "name": "get_project",
       "read_only": true,
       "result_schema": {
@@ -495,6 +507,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": true,
+      "mcp_priority": 13,
       "name": "get_projects",
       "read_only": true,
       "result_schema": {
@@ -577,6 +591,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "get_projects_by_business_id",
       "read_only": true,
       "result_schema": {
@@ -724,6 +740,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "update_project",
       "read_only": false,
       "result_schema": {
@@ -829,6 +847,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "delete_project",
       "read_only": false,
       "result_schema": {
@@ -891,6 +911,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": true,
+      "mcp_priority": 12,
       "name": "create_business",
       "read_only": false,
       "result_schema": {
@@ -951,6 +973,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": true,
+      "mcp_priority": 11,
       "name": "get_business",
       "read_only": true,
       "result_schema": {
@@ -1075,6 +1099,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": true,
+      "mcp_priority": 10,
       "name": "get_businesses",
       "read_only": true,
       "result_schema": {
@@ -1167,6 +1193,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "update_business",
       "read_only": false,
       "result_schema": {
@@ -1239,6 +1267,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "delete_business",
       "read_only": false,
       "result_schema": {
@@ -1297,6 +1327,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "create_operator",
       "read_only": false,
       "result_schema": {
@@ -1358,6 +1390,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "get_operators_by_business",
       "read_only": true,
       "result_schema": {
@@ -1427,6 +1461,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "delete_operator",
       "read_only": false,
       "result_schema": {
@@ -1452,6 +1488,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": true,
+      "mcp_priority": 16,
       "name": "get_users",
       "read_only": true,
       "result_schema": {
@@ -1563,6 +1601,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": true,
+      "mcp_priority": 17,
       "name": "create_user",
       "read_only": false,
       "result_schema": {
@@ -1652,6 +1692,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "remove_user",
       "read_only": false,
       "result_schema": {
@@ -1689,6 +1731,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "get_user",
       "read_only": true,
       "result_schema": {
@@ -1778,6 +1822,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "generate_user",
       "read_only": true,
       "result_schema": {
@@ -1867,6 +1913,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "generate_users",
       "read_only": true,
       "result_schema": {
@@ -1962,6 +2010,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "get_user_by_phone",
       "read_only": true,
       "result_schema": {
@@ -2084,6 +2134,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "update_user",
       "read_only": false,
       "result_schema": {
@@ -2169,6 +2221,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "create_paybill_account",
       "read_only": false,
       "result_schema": {
@@ -2259,6 +2313,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "get_paybill_account",
       "read_only": true,
       "result_schema": {
@@ -2329,6 +2385,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "get_paybill_accounts",
       "read_only": true,
       "result_schema": {
@@ -2419,6 +2477,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "get_paybill_accounts_by_business_id",
       "read_only": true,
       "result_schema": {
@@ -2566,6 +2626,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "update_paybill_account",
       "read_only": false,
       "result_schema": {
@@ -2666,6 +2728,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "delete_paybill_account",
       "read_only": false,
       "result_schema": {
@@ -2757,6 +2821,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "create_till_account",
       "read_only": false,
       "result_schema": {
@@ -2858,6 +2924,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "get_till_account",
       "read_only": true,
       "result_schema": {
@@ -2947,6 +3015,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "get_till_accounts",
       "read_only": true,
       "result_schema": {
@@ -3054,6 +3124,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "get_till_accounts_by_business_id",
       "read_only": true,
       "result_schema": {
@@ -3224,6 +3296,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "update_till_account",
       "read_only": false,
       "result_schema": {
@@ -3335,6 +3409,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "delete_till_account",
       "read_only": false,
       "result_schema": {
@@ -3370,6 +3446,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": true,
+      "mcp_priority": 26,
       "name": "get_transaction",
       "read_only": true,
       "result_schema": {
@@ -3746,6 +3824,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": true,
+      "mcp_priority": 25,
       "name": "list_transactions",
       "read_only": true,
       "result_schema": {
@@ -4045,6 +4125,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "list_system_transactions",
       "read_only": true,
       "result_schema": {
@@ -4417,6 +4499,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "count_transactions",
       "read_only": true,
       "result_schema": {
@@ -4454,6 +4538,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "get_transaction_by_checkout_request",
       "read_only": true,
       "result_schema": {
@@ -4766,6 +4852,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "get_user_transactions",
       "read_only": true,
       "result_schema": {
@@ -5056,6 +5144,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": true,
+      "mcp_priority": 24,
       "name": "get_recent_transactions",
       "read_only": true,
       "result_schema": {
@@ -5334,6 +5424,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "get_transaction_stats",
       "read_only": true,
       "result_schema": {
@@ -5541,6 +5633,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "get_transaction_history",
       "read_only": true,
       "result_schema": {
@@ -6033,6 +6127,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "transfer",
       "read_only": false,
       "result_schema": {
@@ -6315,6 +6411,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "reverse",
       "read_only": false,
       "result_schema": {
@@ -6638,6 +6736,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "lipa",
       "read_only": false,
       "result_schema": {
@@ -6675,6 +6775,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "get_transaction_log",
       "read_only": true,
       "result_schema": {
@@ -6760,6 +6862,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "get_full_transaction_log",
       "read_only": true,
       "result_schema": {
@@ -7078,6 +7182,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "list_full_transaction_logs",
       "read_only": true,
       "result_schema": {
@@ -7396,6 +7502,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "list_accounts_full_transaction_logs",
       "read_only": true,
       "result_schema": {
@@ -7696,6 +7804,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "count_transaction_logs",
       "read_only": true,
       "result_schema": {
@@ -7733,6 +7843,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "get_api_log",
       "read_only": true,
       "result_schema": {
@@ -7883,6 +7995,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "update_api_log",
       "read_only": false,
       "result_schema": {
@@ -7994,6 +8108,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "delete_api_log",
       "read_only": false,
       "result_schema": {
@@ -8081,6 +8197,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": true,
+      "mcp_priority": 27,
       "name": "list_api_logs",
       "read_only": true,
       "result_schema": {
@@ -8211,6 +8329,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "count_api_logs",
       "read_only": true,
       "result_schema": {
@@ -8307,6 +8427,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": true,
+      "mcp_priority": 28,
       "name": "get_project_api_logs",
       "read_only": true,
       "result_schema": {
@@ -8430,6 +8552,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "get_api_logs_by_method",
       "read_only": true,
       "result_schema": {
@@ -8590,6 +8714,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "create_transaction_cost",
       "read_only": false,
       "result_schema": {
@@ -8670,6 +8796,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "list_transaction_costs",
       "read_only": true,
       "result_schema": {
@@ -8825,6 +8953,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "update_transaction_cost",
       "read_only": false,
       "result_schema": {
@@ -8916,6 +9046,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "delete_transaction_cost",
       "read_only": false,
       "result_schema": {
@@ -8975,6 +9107,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "calculate_transaction_fee",
       "read_only": true,
       "result_schema": {
@@ -9062,6 +9196,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": true,
+      "mcp_priority": 23,
       "name": "resolve_stk_prompt",
       "read_only": false,
       "result_schema": {
@@ -9087,6 +9223,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": true,
+      "mcp_priority": 22,
       "name": "list_pending_stk_prompts",
       "read_only": true,
       "result_schema": {
@@ -9152,6 +9290,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "get_app_info",
       "read_only": true,
       "result_schema": {
@@ -9197,6 +9337,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "get_settings",
       "read_only": true,
       "result_schema": {
@@ -9255,6 +9397,10 @@
               }
             ]
           },
+          "mcp_enabled": {
+            "default": false,
+            "type": "boolean"
+          },
           "server_log_level": {
             "$ref": "#/$defs/LogLevel",
             "default": "Info"
@@ -9295,6 +9441,10 @@
                     "type": "null"
                   }
                 ]
+              },
+              "mcp_enabled": {
+                "default": false,
+                "type": "boolean"
               },
               "server_log_level": {
                 "$ref": "#/$defs/LogLevel",
@@ -9361,6 +9511,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "set_settings",
       "read_only": false,
       "result_schema": {
@@ -9396,6 +9548,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "generate_security_credential",
       "read_only": false,
       "result_schema": {
@@ -9433,6 +9587,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "get_account",
       "read_only": true,
       "result_schema": {
@@ -9524,6 +9680,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "create_account",
       "read_only": false,
       "result_schema": {
@@ -9551,6 +9709,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "clear_all_data",
       "read_only": false,
       "result_schema": {
@@ -9588,6 +9748,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "get_utility_account",
       "read_only": true,
       "result_schema": {
@@ -9667,6 +9829,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "get_utility_account_by_business_id",
       "read_only": true,
       "result_schema": {
@@ -9746,6 +9910,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "get_mmf_account",
       "read_only": true,
       "result_schema": {
@@ -9825,6 +9991,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "get_mmf_account_by_business_id",
       "read_only": true,
       "result_schema": {
@@ -9904,6 +10072,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "revenue_settlement",
       "read_only": false,
       "result_schema": {
@@ -9929,6 +10099,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "get_transaction_manager_stats",
       "read_only": true,
       "result_schema": {
@@ -10017,6 +10189,8 @@
         "rpc": true,
         "ui": true
       },
+      "mcp_core": false,
+      "mcp_priority": 1000,
       "name": "run_self_tests",
       "read_only": false,
       "result_schema": {

@@ -1,3 +1,4 @@
+mod client;
 mod discovery;
 mod event_bus;
 mod prompts;
@@ -8,15 +9,13 @@ use std::sync::Arc;
 use anyhow::Context;
 use pesa_actions::ActionError;
 use pesa_core::{
-    AppContext,
-    app::PesaApp,
-    db::Database,
-    server::api::stkpush::ui::StkPromptBroker,
+    AppContext, app::PesaApp, db::Database, server::api::stkpush::ui::StkPromptBroker,
     settings::SettingsManager,
 };
 use serde_json::Value;
 use tokio::sync::Mutex;
 
+pub use client::{ControlClient, ControlError, discover_active_runtime};
 pub use discovery::{
     APP_IDENTIFIER, CONTROL_SERVICE_NAME, RUNTIME_DESCRIPTOR_FILE, RUNTIME_DESCRIPTOR_VERSION,
     RuntimeDescriptor, RuntimeKind, default_data_dir, read_runtime_descriptor,

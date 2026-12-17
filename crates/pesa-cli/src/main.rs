@@ -1,4 +1,3 @@
-mod client;
 mod connection;
 mod error;
 
@@ -9,9 +8,13 @@ use std::time::Duration;
 use clap::{
     Arg, ArgAction, ArgMatches, Args, CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum,
 };
+use pesa_axum::mcp::{
+    McpBackend, McpHostConfig, McpOptions, McpProfile, McpRuntimeInfo, PesaMcpServer,
+};
 use pesa_axum::{ControlServerConfig, start_control_server, wait_for_shutdown_signal};
-use pesa_runtime::RuntimeKind;
+use pesa_runtime::{ControlClient, Runtime, RuntimeConfig, RuntimeKind, discover_active_runtime};
 use serde_json::{Value, json};
+use std::str::FromStr;
 
 use connection::{RuntimeConnection, StorageSelection};
 use error::CliError;
@@ -21,8 +24,8 @@ use error::CliError;
     name = "pesa",
     version,
     about = "Pesa Playground CLI",
-    long_about = "Control Pesa Playground from the terminal.\n\nManage businesses, projects, users, sandboxes, STK prompts, transactions, logs, events, and self-tests from a terminal, scripts, or AI agents. Pesa runs its own local runtime when needed, or attaches automatically to an active Pesa runtime (desktop app, CLI server, or axum control server) using the shared data directory.\n\nActions can be invoked directly as top-level commands (`pesa create_user ...`) or through `pesa call create_user ...`. Discover actions with `pesa actions list` and inspect arguments with `pesa actions schema <ACTION>`.",
-    after_help = "Examples:\n  pesa actions list\n  pesa actions schema create_user\n  pesa create_user name=Alice phone=254700000111 balance=100 pin=1234\n  pesa create_user --name Alice --phone 254700000111 --balance 100 --pin 1234\n  pesa get_app_info --json\n  pesa --memory self-test\n  pesa serve --memory --port 0 --json"
+    long_about = "Control Pesa Playground from the terminal.\n\nManage businesses, projects, users, sandboxes, STK prompts, transactions, logs, events, and self-tests from a terminal, scripts, or AI agents. Pesa runs its own local runtime when needed, or attaches automatically to an active Pesa runtime (desktop app, CLI server, or axum control server) using the shared data directory.\n\nActions can be invoked directly as top-level commands (`pesa create_user ...`) or through `pesa call create_user ...`. Discover actions with `pesa actions list` and inspect arguments with `pesa actions schema <ACTION>`. Run `pesa mcp` for an MCP stdio server or `pesa serve --mcp` to expose MCP over HTTP.",
+    after_help = "Examples:\n  pesa actions list\n  pesa actions schema create_user\n  pesa create_user name=Alice phone=254700000111 balance=100 pin=1234\n  pesa create_user --name Alice --phone 254700000111 --balance 100 --pin 1234\n  pesa get_app_info --json\n  pesa --memory self-test\n  pesa serve --memory --port 0 --json\n  pesa serve --memory --port 0 --mcp\n  pesa --memory mcp"
 )]
 struct Cli {
     /// Attach to an existing control server URL
@@ -58,6 +61,8 @@ struct Cli {
 enum Command {
     /// Start a headless control server
     Serve(ServeArgs),
+    /// Run an MCP server over stdio for AI clients
+    Mcp(McpArgs),
     /// Read control server health and readiness state
     Health,
     /// Call any action from the generated contract
@@ -99,6 +104,33 @@ struct ServeArgs {
     /// Optional static web root to serve
     #[arg(long, value_name = "PATH")]
     webroot: Option<PathBuf>,
+
+    /// Expose the MCP Streamable HTTP endpoint at /mcp
+    #[arg(long)]
+    mcp: bool,
+
+    /// MCP tool profile: core or full
+    #[arg(long, default_value = "core", value_parser = parse_mcp_profile)]
+    mcp_profile: McpProfile,
+
+    /// Restrict MCP to read-only actions
+    #[arg(long)]
+    mcp_read_only: bool,
+}
+
+fn parse_mcp_profile(value: &str) -> Result<McpProfile, String> {
+    McpProfile::from_str(value)
+}
+
+#[derive(Args, Debug)]
+struct McpArgs {
+    /// MCP tool profile: core or full
+    #[arg(long, default_value = "core", value_parser = parse_mcp_profile)]
+    profile: McpProfile,
+
+    /// Restrict MCP to read-only actions
+    #[arg(long)]
+    read_only: bool,
 }
 
 #[derive(Args, Debug)]
@@ -358,9 +390,11 @@ impl CliOptions {
     }
 
     fn attach_url(&self) -> Option<String> {
-        self.url
-            .clone()
-            .or_else(|| std::env::var("PESA_CONTROL_URL").ok().filter(|url| !url.is_empty()))
+        self.url.clone().or_else(|| {
+            std::env::var("PESA_CONTROL_URL")
+                .ok()
+                .filter(|url| !url.is_empty())
+        })
     }
 }
 
@@ -390,7 +424,10 @@ impl Output {
             }
         } else {
             let seq = event.get("seq").and_then(Value::as_u64).unwrap_or(0);
-            let name = event.get("event").and_then(Value::as_str).unwrap_or("event");
+            let name = event
+                .get("event")
+                .and_then(Value::as_str)
+                .unwrap_or("event");
             let payload = event.get("payload").cloned().unwrap_or(Value::Null);
             println!("[{seq}] {name} {payload}");
         }
@@ -420,6 +457,11 @@ impl Output {
             }
             if let Some(health) = value.get("health_url").and_then(Value::as_str) {
                 println!("Health: {health}");
+            }
+            if value.get("mcp_enabled").and_then(Value::as_bool) == Some(true)
+                && let Some(mcp_url) = value.get("mcp_url").and_then(Value::as_str)
+            {
+                println!("MCP: {mcp_url}");
             }
         }
         std::io::stdout()
@@ -521,9 +563,7 @@ fn parse_call_params(action: &str, args: &CallArgs) -> Result<Value, CliError> {
         })?;
         for item in &args.arg {
             let (key, raw_value) = item.split_once('=').ok_or_else(|| {
-                CliError::InvalidArgs(format!(
-                    "invalid --arg '{item}': expected KEY=VALUE"
-                ))
+                CliError::InvalidArgs(format!("invalid --arg '{item}': expected KEY=VALUE"))
             })?;
             if key.is_empty() {
                 return Err(CliError::InvalidArgs(
@@ -565,9 +605,8 @@ fn build_stk_response(
     }
 
     if accept {
-        let pin = pin.ok_or_else(|| {
-            CliError::Usage("--accept requires --pin <PIN>".to_string())
-        })?;
+        let pin =
+            pin.ok_or_else(|| CliError::Usage("--accept requires --pin <PIN>".to_string()))?;
         return Ok(json!({ "accepted": { "pin": pin } }));
     }
     if pin.is_some() {
@@ -621,10 +660,7 @@ fn resolve_schema<'a>(root: &'a Value, schema: &'a Value) -> &'a Value {
     if let Some(reference) = schema.get("$ref").and_then(Value::as_str) {
         let name = reference.rsplit('/').next().unwrap_or(reference);
         for defs_key in ["$defs", "definitions"] {
-            if let Some(resolved) = root
-                .get(defs_key)
-                .and_then(|defs| defs.get(name))
-            {
+            if let Some(resolved) = root.get(defs_key).and_then(|defs| defs.get(name)) {
                 return resolved;
             }
         }
@@ -868,6 +904,9 @@ fn print_action_reference(descriptor: &pesa_actions::ActionDescriptor) {
         println!();
         println!("Flags: {}", flags.join(", "));
     }
+    if descriptor.mcp_core {
+        println!("MCP core tool: yes (priority {})", descriptor.mcp_priority);
+    }
 
     println!();
     println!("Arguments:");
@@ -880,8 +919,16 @@ fn print_action_reference(descriptor: &pesa_actions::ActionDescriptor) {
             .get("properties")
             .and_then(Value::as_object);
         for (wire_name, is_required, property_schema) in wire_args {
-            let schema = property_schema.or_else(|| properties.and_then(|props| props.get(&wire_name)));
-            print_schema_property(&descriptor.args_schema, &wire_name, is_required, schema, 2, 0);
+            let schema =
+                property_schema.or_else(|| properties.and_then(|props| props.get(&wire_name)));
+            print_schema_property(
+                &descriptor.args_schema,
+                &wire_name,
+                is_required,
+                schema,
+                2,
+                0,
+            );
         }
     }
 
@@ -933,9 +980,9 @@ fn run_actions_command(args: ActionsArgs, out: Output) -> Result<(), CliError> {
                     Some(filter) => {
                         action.name.to_lowercase().contains(filter)
                             || action.description.to_lowercase().contains(filter)
-                            || action_wire_args(action).iter().any(|(wire_name, _, _)| {
-                                wire_name.to_lowercase().contains(filter)
-                            })
+                            || action_wire_args(action)
+                                .iter()
+                                .any(|(wire_name, _, _)| wire_name.to_lowercase().contains(filter))
                     }
                 })
                 .collect();
@@ -1005,12 +1052,22 @@ async fn run_serve(options: &CliOptions, args: ServeArgs, out: Output) -> Result
     }
 
     let storage = options.storage();
+    let mcp_options = McpOptions {
+        profile: args.mcp_profile,
+        read_only: args.mcp_read_only,
+    };
+    let mcp = if args.mcp {
+        McpHostConfig::enabled(mcp_options)
+    } else {
+        McpHostConfig::disabled()
+    };
     let config = ControlServerConfig {
         runtime: storage.runtime_config(),
         kind: RuntimeKind::Cli,
         host: args.host,
         port: args.port,
         webroot: args.webroot,
+        mcp,
     };
     let mut server = start_control_server(config)
         .await
@@ -1024,6 +1081,7 @@ async fn run_serve(options: &CliOptions, args: ServeArgs, out: Output) -> Result
     } else {
         format!("{url}/ws")
     };
+    let mcp_status = server.mcp_status();
 
     let ready = json!({
         "type": "ready",
@@ -1040,6 +1098,10 @@ async fn run_serve(options: &CliOptions, args: ServeArgs, out: Output) -> Result
         "events_url": format!("{url}/events"),
         "events_wait_url": format!("{url}/events/wait"),
         "websocket_url": ws_url,
+        "mcp_enabled": mcp_status.enabled,
+        "mcp_url": mcp_status.url,
+        "mcp_profile": mcp_status.profile,
+        "mcp_read_only": mcp_status.read_only,
     });
     out.ready_line(&ready)?;
 
@@ -1073,9 +1135,7 @@ async fn run_serve(options: &CliOptions, args: ServeArgs, out: Output) -> Result
                         .unwrap_or(0);
                     let host = payload.get("host").and_then(Value::as_str).unwrap_or("");
                     let port = payload.get("port").and_then(Value::as_u64).unwrap_or(0);
-                    println!(
-                        "Sandbox project {project_id} at http://{host}:{port} ({status})"
-                    );
+                    println!("Sandbox project {project_id} at http://{host}:{port} ({status})");
                     let _ = std::io::stdout().flush();
                 }
             }
@@ -1098,6 +1158,105 @@ async fn run_serve(options: &CliOptions, args: ServeArgs, out: Output) -> Result
         .map_err(|err| CliError::Runtime(err.to_string()))
 }
 
+async fn run_mcp(options: &CliOptions, args: McpArgs) -> Result<(), CliError> {
+    if options.spawn {
+        return Err(CliError::Usage(
+            "--spawn cannot be used with mcp".to_string(),
+        ));
+    }
+    if options.json {
+        return Err(CliError::Usage(
+            "--json cannot be used with mcp; stdout is reserved for MCP protocol messages"
+                .to_string(),
+        ));
+    }
+
+    let mcp_options = McpOptions {
+        profile: args.profile,
+        read_only: args.read_only,
+    };
+    let storage = options.storage();
+
+    if let Some(url) = options.attach_url() {
+        let server = PesaMcpServer::new(McpBackend::remote(ControlClient::new(&url)), mcp_options);
+        return server
+            .serve_stdio()
+            .await
+            .map_err(|err| CliError::Runtime(format!("MCP stdio server failed: {err}")));
+    }
+
+    if let StorageSelection::File(data_dir) = &storage {
+        if let Some(descriptor) = discover_active_runtime(data_dir).await {
+            let server = PesaMcpServer::new(
+                McpBackend::remote(ControlClient::new(&descriptor.url)),
+                mcp_options,
+            );
+            return server
+                .serve_stdio()
+                .await
+                .map_err(|err| CliError::Runtime(format!("MCP stdio server failed: {err}")));
+        }
+
+        let mut control = start_control_server(ControlServerConfig {
+            runtime: storage.runtime_config(),
+            kind: RuntimeKind::Cli,
+            host: "127.0.0.1".to_string(),
+            port: 0,
+            webroot: None,
+            mcp: McpHostConfig::disabled(),
+        })
+        .await
+        .map_err(|err| CliError::Runtime(err.to_string()))?;
+
+        let backend = McpBackend::runtime(
+            control.context(),
+            control.events().clone(),
+            McpRuntimeInfo::new(
+                control.runtime_kind().as_str(),
+                control.storage_kind(),
+                control.data_dir(),
+                control.url(),
+            ),
+        );
+        let mcp_server = PesaMcpServer::new(backend, mcp_options);
+        let stdio_result = tokio::select! {
+            result = mcp_server.serve_stdio() => Some(result),
+            result = control.wait() => {
+                result.map_err(|err| CliError::Runtime(format!(
+                    "runtime stopped while MCP was active: {err}"
+                )))?;
+                return Err(CliError::Runtime(
+                    "runtime stopped while MCP was active".to_string(),
+                ));
+            }
+        };
+
+        control
+            .shutdown()
+            .await
+            .map_err(|err| CliError::Runtime(format!("runtime shutdown failed: {err}")))?;
+        return stdio_result
+            .expect("stdio branch produces a result")
+            .map_err(|err| CliError::Runtime(format!("MCP stdio server failed: {err}")));
+    }
+
+    let mut runtime = Runtime::start(RuntimeConfig::memory())
+        .await
+        .map_err(|err| CliError::Runtime(format!("failed to start embedded runtime: {err}")))?;
+    let backend = McpBackend::runtime(
+        runtime.context().clone(),
+        runtime.events().clone(),
+        McpRuntimeInfo::new("cli", "memory", None, "stdio"),
+    );
+    let mcp_server = PesaMcpServer::new(backend, mcp_options);
+    let stdio_result = mcp_server.serve_stdio().await;
+    runtime
+        .shutdown()
+        .await
+        .map_err(|err| CliError::Runtime(format!("runtime shutdown failed: {err}")))?;
+    stdio_result.map_err(|err| CliError::Runtime(format!("MCP stdio server failed: {err}")))
+}
+
 async fn build_connection(
     options: &CliOptions,
     require_active_runtime: bool,
@@ -1116,24 +1275,8 @@ async fn build_connection(
     }
 
     if let StorageSelection::File(data_dir) = &storage {
-        let descriptor = match pesa_runtime::read_runtime_descriptor(data_dir) {
-            Ok(descriptor) => descriptor,
-            Err(_) => {
-                let _ = std::fs::remove_file(pesa_runtime::runtime_descriptor_path(data_dir));
-                None
-            }
-        };
-
-        if let Some(descriptor) = descriptor {
-            let candidate = RuntimeConnection::remote(&descriptor.url);
-            if candidate.health().await.is_ok() {
-                return Ok(candidate);
-            }
-            let _ = pesa_runtime::remove_runtime_descriptor_if_matches(
-                data_dir,
-                &descriptor.url,
-                descriptor.pid,
-            );
+        if let Some(descriptor) = discover_active_runtime(data_dir).await {
+            return Ok(RuntimeConnection::remote(&descriptor.url));
         }
     }
 
@@ -1258,9 +1401,9 @@ async fn run_with_connection(
     out: Output,
 ) -> Result<(), CliError> {
     match command {
-        Command::Serve(_) | Command::Actions(_) => {
-            Err(CliError::Usage("command does not use a runtime connection".to_string()))
-        }
+        Command::Serve(_) | Command::Actions(_) | Command::Mcp(_) => Err(CliError::Usage(
+            "command does not use a runtime connection".to_string(),
+        )),
         Command::Health => {
             let health = connection.health().await?;
             out.value(&health)
@@ -1513,6 +1656,7 @@ async fn run(cli: Cli) -> Result<(), CliError> {
 
     match command {
         Command::Serve(args) => run_serve(&options, args, out).await,
+        Command::Mcp(args) => run_mcp(&options, args).await,
         Command::Actions(args) => run_actions_command(args, out),
         other => {
             if let Command::Call(args) = &other
@@ -1550,7 +1694,9 @@ fn shortcut_named_arg_id(wire_name: &str) -> String {
 }
 
 fn build_action_subcommand(descriptor: &pesa_actions::ActionDescriptor) -> clap::Command {
-    let reserved_flags = ["arg", "args", "url", "data-dir", "memory", "spawn", "json", "help", "version"];
+    let reserved_flags = [
+        "arg", "args", "url", "data-dir", "memory", "spawn", "json", "help", "version",
+    ];
     let mut command = clap::Command::new(descriptor.name.clone())
         .about(descriptor.description.clone())
         .long_about(format!(
@@ -1649,9 +1795,7 @@ fn params_from_action_matches(
     if let Some(pairs) = matches.get_many::<String>("pairs") {
         for pair in pairs {
             let (key, raw_value) = pair.split_once('=').ok_or_else(|| {
-                CliError::InvalidArgs(format!(
-                    "invalid argument '{pair}': expected KEY=VALUE"
-                ))
+                CliError::InvalidArgs(format!("invalid argument '{pair}': expected KEY=VALUE"))
             })?;
             if key.is_empty() {
                 return Err(CliError::InvalidArgs(
@@ -1668,9 +1812,7 @@ fn params_from_action_matches(
     if let Some(arg_values) = matches.get_many::<String>("arg") {
         for item in arg_values {
             let (key, raw_value) = item.split_once('=').ok_or_else(|| {
-                CliError::InvalidArgs(format!(
-                    "invalid --arg '{item}': expected KEY=VALUE"
-                ))
+                CliError::InvalidArgs(format!("invalid --arg '{item}': expected KEY=VALUE"))
             })?;
             if key.is_empty() {
                 return Err(CliError::InvalidArgs(
@@ -1715,8 +1857,7 @@ fn parse_cli() -> Result<Cli, (bool, CliError)> {
     let spawn = matches.get_flag("spawn") || sub_matches.get_flag("spawn");
     let json = matches.get_flag("json") || sub_matches.get_flag("json");
 
-    let params =
-        params_from_action_matches(&descriptor, sub_matches).map_err(|err| (json, err))?;
+    let params = params_from_action_matches(&descriptor, sub_matches).map_err(|err| (json, err))?;
     let serialized = serde_json::to_string(&params)
         .map_err(|err| (json, CliError::Serialization(err.to_string())))?;
     let command = Command::Call(CallArgs {
@@ -1751,10 +1892,8 @@ fn report_and_exit_error(err: &CliError, json_output: bool) -> ! {
 
 #[tokio::main]
 async fn main() {
-    env_logger::Builder::from_env(
-        env_logger::Env::default().default_filter_or("warn,sqlx=warn"),
-    )
-    .init();
+    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn,sqlx=warn"))
+        .init();
 
     let cli = match parse_cli() {
         Ok(cli) => cli,

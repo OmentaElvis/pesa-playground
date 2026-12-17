@@ -71,6 +71,18 @@ fn action_descriptors_are_unique_and_well_formed() {
             "action '{}' is not exposed through both RPC and UI adapters",
             action.name
         );
+        if action.mcp_core {
+            assert!(
+                action.exposures.mcp,
+                "core MCP action '{}' must also be MCP exposed",
+                action.name
+            );
+            assert!(
+                action.mcp_priority < 1000,
+                "core MCP action '{}' must have a priority below non-core tools",
+                action.name
+            );
+        }
     }
 
     assert_eq!(

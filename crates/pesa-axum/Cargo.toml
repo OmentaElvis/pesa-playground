@@ -5,13 +5,13 @@ edition.workspace = true
 authors = ["omenta"]
 
 [dependencies]
-axum = { version = "0.7", features = ["ws"] }
+axum = { version = "0.8.4", features = ["ws"] }
 tokio = { version = "1.36", features = ["full"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 anyhow = "1.0"
 clap = { version = "4.0", features = ["derive"] }
-tower-http = { version = "0.5", features = ["fs", "cors"] }
+tower-http = { version = "0.6", features = ["fs", "cors"] }
 log = "0.4"
 env_logger = "0.10"
 pesa-core = { path = "../pesa-core" }
@@ -19,4 +19,10 @@ pesa-actions = { path = "../pesa-actions" }
 pesa-runtime = { path = "../pesa-runtime" }
 futures-util = "0.3.31"
 dirs = "5.0"
+rmcp = { version = "3.15.0", default-features = false, features = ["server", "transport-io", "transport-streamable-http-server"] }
+tokio-util = "0.7"
+
+[dev-dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["json"] }
+tempfile = "3.24.0"
 bytes = "1.0"

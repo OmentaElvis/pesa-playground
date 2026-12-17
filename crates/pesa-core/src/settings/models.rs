@@ -1,7 +1,7 @@
-use schemars::JsonSchema;
 use anyhow::Context;
 use rsa::RsaPrivateKey;
 use rsa::pkcs8::{EncodePrivateKey, EncodePublicKey};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -19,6 +19,8 @@ pub struct AppSettings {
     pub server_log_level: LogLevel,
     pub encryption_keys: Option<EncryptionKeys>,
     pub custom_keymaps: Option<HashMap<String, String>>,
+    #[serde(default)]
+    pub mcp_enabled: bool,
 }
 
 fn default_theme() -> Theme {
@@ -32,6 +34,7 @@ impl Default for AppSettings {
             server_log_level: LogLevel::Info,
             encryption_keys: None,
             custom_keymaps: None,
+            mcp_enabled: false,
         }
     }
 }
