@@ -1,0 +1,139 @@
+name: Build npm packages
+
+on:
+  workflow_call:
+    inputs:
+      tag_name:
+        required: true
+        type: string
+      version:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: Git tag or ref to build from
+        required: true
+        type: string
+      version:
+        description: Package version to embed in package metadata
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  wrapper:
+    name: Pack test client
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag_name }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+          run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install client dependencies
+        run: pnpm install --filter @pesa-playground/test --frozen-lockfile --ignore-scripts
+
+      - name: Build test client
+        run: pnpm --dir packages/client build
+
+      - name: Pack wrapper tarball
+        run: node scripts/prepare-npm-packages.mjs wrapper --version "${{ inputs.version }}" --output dist-npm
+
+      - name: Upload wrapper tarball
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-wrapper
+          path: dist-npm/*.tgz
+          if-no-files-found: error
+
+  platform:
+    name: Pack runtime (${{ matrix.platform }})
+    needs: wrapper
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            platform: linux-x64
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            platform: linux-arm64
+          - os: macos-13
+            target: x86_64-apple-darwin
+            platform: darwin-x64
+          - os: macos-14
+            target: aarch64-apple-darwin
+            platform: darwin-arm64
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            platform: win32-x64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag_name }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build pesa-test-runtime
+        run: cargo build --locked --profile runtime-release -p pesa-cli --no-default-features --features test-runtime --bin pesa-test-runtime --target ${{ matrix.target }}
+
+      - name: Pack runtime tarball
+        shell: bash
+        run: |
+          binary="target/${{ matrix.target }}/runtime-release/pesa-test-runtime"
+          if [ -f "${binary}.exe" ]; then
+            binary="${binary}.exe"
+          fi
+          if [ ! -f "$binary" ]; then
+            echo "Runtime binary not found: $binary"
+            exit 1
+          fi
+          node scripts/prepare-npm-packages.mjs platform \
+            --version "${{ inputs.version }}" \
+            --platform "${{ matrix.platform }}" \
+            --binary "$binary" \
+            --output dist-npm
+
+      - name: Download wrapper tarball
+        uses: actions/download-artifact@v4
+        with:
+          name: npm-wrapper
+          path: wrapper-dist
+
+      - name: Smoke test packed wrapper and platform packages
+        run: node scripts/smoke-test-packed-packages.mjs wrapper-dist dist-npm
+
+      - name: Upload runtime tarball
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-platform-${{ matrix.platform }}
+          path: dist-npm/*.tgz
+          if-no-files-found: error

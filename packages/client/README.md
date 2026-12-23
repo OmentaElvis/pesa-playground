@@ -80,6 +80,6 @@ const projects = await pesa.call("get_projects", {});
 - `sandbox`: `{ host?, port? }` for the sandbox HTTP server.
 - `business`: defaults for the auto-provisioned business.
 - `project`: defaults for the auto-provisioned project.
-- `pesaBin`: path to the Pesa Playground test runtime binary. Falls back to `PESA_BIN` or `pesa-test-runtime` on `PATH`.
+- `pesaBin`: path to the Pesa Playground test runtime binary. Development override for `PESA_BIN`. Otherwise the matching `@pesa-playground/test-runtime-*` platform package is resolved.
 - `env`: environment passed to the runtime process.
 - `readyTimeoutMs`: startup readiness timeout.

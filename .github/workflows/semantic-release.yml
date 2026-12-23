@@ -10,6 +10,7 @@ permissions:
   issues: write
   pull-requests: write
   packages: write
+  id-token: write
 
 jobs:
   release:
@@ -87,3 +88,15 @@ jobs:
     with:
       tag_name: ${{ needs.release.outputs.release_tag }}
     secrets: inherit
+
+  call-stage-npm-packages:
+    name: Build and stage npm packages
+    needs: release
+    if: needs.release.outputs.release_tag
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/publish-npm.yml
+    with:
+      tag_name: ${{ needs.release.outputs.release_tag }}
+      version: ${{ needs.release.outputs.release_version }}

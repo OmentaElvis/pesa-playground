@@ -1,8 +1,12 @@
 {
   "name": "@pesa-playground/test",
-  "version": "0.0.1",
-  "private": true,
+  "version": "1.4.1",
   "description": "Test helpers for running Pesa Playground against Vitest, Playwright, or other Node test runners.",
+  "license": "BSD-2-Clause",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/OmentaElvis/pesa-playground.git"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -26,6 +30,16 @@
   },
   "engines": {
     "node": ">=20"
+  },
+  "optionalDependencies": {
+    "@pesa-playground/test-runtime-darwin-arm64": "1.4.1",
+    "@pesa-playground/test-runtime-darwin-x64": "1.4.1",
+    "@pesa-playground/test-runtime-linux-arm64": "1.4.1",
+    "@pesa-playground/test-runtime-linux-x64": "1.4.1",
+    "@pesa-playground/test-runtime-win32-x64": "1.4.1"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "devDependencies": {
     "@types/node": "^24.10.2",

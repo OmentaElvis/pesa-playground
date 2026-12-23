@@ -1,0 +1,60 @@
+name: Stage npm packages
+
+on:
+  workflow_call:
+    inputs:
+      tag_name:
+        required: true
+        type: string
+      version:
+        required: true
+        type: string
+
+# Configure npm Trusted Publishing for each @pesa-playground package with:
+# - workflow filename: semantic-release.yml (the calling workflow)
+# - repository: this repository
+# - no long-lived npm token is stored in GitHub
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  build:
+    name: Build tarballs
+    uses: ./.github/workflows/build-npm-packages.yml
+    with:
+      tag_name: ${{ inputs.tag_name }}
+      version: ${{ inputs.version }}
+
+  stage:
+    name: Stage packages for approval
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag_name }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Verify npm supports staged publishing
+        run: |
+          npm --version
+          npm stage --help > /dev/null
+
+      - name: Download package tarballs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: npm-*
+          path: dist-npm
+          merge-multiple: true
+
+      - name: Stage packages
+        run: node scripts/stage-npm-packages.mjs dist-npm

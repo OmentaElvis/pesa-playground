@@ -1,7 +1,7 @@
-import {
-  spawn,
-  type ChildProcessWithoutNullStreams,
-} from "node:child_process";
+import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { existsSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 
 import {
@@ -606,8 +606,42 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function resolveRuntimeBinary(explicitBinary?: string): string {
+  const override = explicitBinary ?? process.env.PESA_BIN?.trim();
+  if (override) {
+    return override;
+  }
+
+  const platform = process.platform;
+  const arch = process.arch;
+  const supportedPlatforms = new Set(["linux", "darwin", "win32"]);
+  const supportedArchitectures = new Set(["x64", "arm64"]);
+  if (!supportedPlatforms.has(platform) || !supportedArchitectures.has(arch)) {
+    throw new Error(
+      `Pesa Playground test runtime does not support ${platform}-${arch}. Set PESA_BIN or pass pesaBin.`,
+    );
+  }
+
+  const packageName = `@pesa-playground/test-runtime-${platform}-${arch}`;
+  const executable = platform === "win32" ? "pesa-test-runtime.exe" : "pesa-test-runtime";
+  try {
+    const require = createRequire(import.meta.url);
+    const manifestPath = require.resolve(`${packageName}/package.json`);
+    const binaryPath = join(dirname(manifestPath), "bin", executable);
+    if (existsSync(binaryPath)) {
+      return binaryPath;
+    }
+  } catch {
+    // Fall through to the actionable missing-package error below.
+  }
+
+  throw new Error(
+    `Could not find the Pesa Playground test runtime package '${packageName}'. Install it with @pesa-playground/test or set PESA_BIN / pesaBin.`,
+  );
+}
+
 export async function startPesa(options: StartPesaOptions = {}): Promise<Pesa> {
-  const bin = options.pesaBin ?? process.env.PESA_BIN ?? "pesa-test-runtime";
+  const bin = resolveRuntimeBinary(options.pesaBin);
   const readyTimeoutMs = options.readyTimeoutMs ?? 30_000;
   const runtime = await connectRuntime(bin, options.env ?? process.env, readyTimeoutMs);
 
