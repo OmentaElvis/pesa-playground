@@ -452,39 +452,6 @@ fn action_args_ts(action: &ActionDescriptor, named: &BTreeMap<String, Value>) ->
     }
 }
 
-fn emit_action_metadata(actions: &[ActionDescriptor]) -> String {
-    let mut out = String::new();
-    out.push_str("export interface ActionMetadata {\n");
-    out.push_str("\tdescription: string;\n");
-    out.push_str("\treadOnly: boolean;\n");
-    out.push_str("\tdestructive: boolean;\n");
-    out.push_str("\tuiOnly: boolean;\n");
-    out.push_str("\tcontextRequired: boolean;\n");
-    out.push_str("\texposures: { rpc: boolean; ui: boolean; cli: boolean; mcp: boolean };\n");
-    out.push_str("}\n\n");
-    out.push_str("export const ACTION_METADATA: Record<ActionName, ActionMetadata> = {\n");
-    for action in actions {
-        let description = serde_json::to_string(&action.description)
-            .expect("failed to serialize action description");
-        out.push_str(&format!("\t{}: {{\n", property_key(&action.name)));
-        out.push_str(&format!("\t\tdescription: {description},\n"));
-        out.push_str(&format!("\t\treadOnly: {},\n", action.read_only));
-        out.push_str(&format!("\t\tdestructive: {},\n", action.destructive));
-        out.push_str(&format!("\t\tuiOnly: {},\n", action.ui_only));
-        out.push_str(&format!(
-            "\t\tcontextRequired: {},\n",
-            action.context_required
-        ));
-        out.push_str(&format!(
-            "\t\texposures: {{ rpc: {}, ui: {}, cli: {}, mcp: {} }},\n",
-            action.exposures.rpc, action.exposures.ui, action.exposures.cli, action.exposures.mcp
-        ));
-        out.push_str("\t},\n");
-    }
-    out.push_str("};\n");
-    out
-}
-
 pub fn generate_typescript() -> String {
     let actions = describe_actions();
     let events = describe_events();
@@ -563,9 +530,6 @@ pub fn generate_typescript() -> String {
         ));
     }
     out.push_str("}\n\n");
-
-    out.push_str(&emit_action_metadata(&actions));
-    out.push('\n');
 
     out.push_str("export type ActionArgs<K extends ActionName> = ActionArgsMap[K];\n");
     out.push_str("export type ActionResult<K extends ActionName> = ActionResultMap[K];\n");

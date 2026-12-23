@@ -9,9 +9,6 @@ import {
 	getUser,
 	invoke,
 	type BusinessSummary,
-	type Business,
-	type CreateBusiness,
-	type UpdateBusiness,
 	type CreatePaybillAccount,
 	type UpdatePaybillAccount,
 	type CreateTillAccount,
@@ -19,12 +16,6 @@ import {
 	type CreateProject,
 	type UpdateProject,
 	type TillAccount,
-	type ResponseType,
-	type TestPlanPayload,
-	type TestStepUpdatePayload,
-	type TestProgressLogPayload,
-	type TestFinishPayload,
-	type TestStartPayload,
 	type EventName,
 	type TransactionHistoryEntry
 } from './generated/contract';
@@ -56,27 +47,13 @@ export const provideListen = (implementation: Listen) => {
 export const listen: Listen = (...args) => listenImpl(...args);
 
 // Compatibility aliases for the pre-contract type names used by the UI.
-export type BusinessData = CreateBusiness;
-export type UpdateBusinessData = UpdateBusiness;
 export type BusinessDetails = BusinessSummary;
-export type BusinessListItem = Business;
 export type CreatePaybillAccountData = CreatePaybillAccount;
 export type UpdatePaybillAccountData = UpdatePaybillAccount;
 export type CreateTillAccountData = CreateTillAccount;
 export type UpdateTillAccountData = UpdateTillAccount;
 export type TillAccountDetails = TillAccount;
-export type ProjectData = CreateProject;
 export type UpdateProjectData = UpdateProject;
-export const C2BResponseType = {
-	Canceled: 'Cancelled',
-	Completed: 'Completed'
-} as const;
-export type C2BResponseType = ResponseType;
-export type TestStartEvent = TestStartPayload;
-export type TestPlanEvent = TestPlanPayload;
-export type TestStepUpdateEvent = TestStepUpdatePayload;
-export type TestProgressLogEvent = TestProgressLogPayload;
-export type TestFinishEvent = TestFinishPayload;
 
 export function formatTransactionAmount(amount: number): string {
 	return formatAmount(amount / 100);

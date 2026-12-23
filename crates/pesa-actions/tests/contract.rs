@@ -205,6 +205,7 @@ fn adapters_use_shared_dispatch_and_removed_scope_is_absent() {
     let generated = fs::read_to_string(root.join("web/src/lib/generated/contract.ts")).unwrap();
     assert!(api.contains("export * from './generated/contract'"));
     assert!(!generated.contains("createActionInvoker"));
+    assert!(!generated.contains("ACTION_METADATA"));
     assert!(generated.contains("export const provideInvoke"));
     assert!(generated.contains("export async function getAccount("));
     assert!(generated.contains("export async function transfer("));
