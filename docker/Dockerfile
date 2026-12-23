@@ -5,10 +5,12 @@ WORKDIR /app
 COPY pnpm-workspace.yaml .
 COPY package.json .
 COPY web/package.json ./web/
+COPY packages/client/package.json ./packages/client/
 COPY pnpm-lock.yaml .
-RUN pnpm install --frozen-lockfile --ignore-scripts
+RUN pnpm install --filter pesa-playground --frozen-lockfile --ignore-scripts
 COPY web/ ./web/
-RUN cd web && pnpm run build:web
+# Contract output is checked in and verified by CI, so the Node-only build does not invoke Cargo.
+RUN cd web && pnpm exec vite build --mode web
 
 FROM rust:1.89 AS builder
 WORKDIR /app
@@ -31,7 +33,7 @@ RUN mkdir -p crates/pesa-core/src && echo "pub fn lib() {}" > crates/pesa-core/s
 RUN mkdir -p crates/pesa-actions/src && touch crates/pesa-actions/src/lib.rs
 RUN mkdir -p crates/pesa-macros/src && touch crates/pesa-macros/src/lib.rs
 RUN mkdir -p crates/pesa-runtime/src && echo "pub fn lib() {}" > crates/pesa-runtime/src/lib.rs
-RUN mkdir -p crates/pesa-cli/src && echo "fn main() {}" > crates/pesa-cli/src/main.rs
+RUN mkdir -p crates/pesa-cli/src && echo "fn main() {}" > crates/pesa-cli/src/main.rs && mkdir -p crates/pesa-cli/src/bin && echo "fn main() {}" > crates/pesa-cli/src/bin/pesa_test_runtime.rs
 RUN mkdir -p crates/pesa-tauri/src && echo "fn main() {}" > crates/pesa-tauri/src/main.rs && echo "pub fn lib() {}" > crates/pesa-tauri/src/lib.rs
 
 # Build dependencies for ONLY the pesa-axum binary.
@@ -51,7 +53,7 @@ RUN touch crates/pesa-core/src/lib.rs crates/pesa-actions/src/lib.rs crates/pesa
 FROM debian:12-slim
 WORKDIR /app
 
-RUN apt-get update && apt-get install -y libssl3 zlib1g libzstd1 && rm -rf /var/lib/apt/lists/* \
+RUN apt-get update && apt-get install -y --no-install-recommends libssl3 zlib1g libzstd1 && rm -rf /var/lib/apt/lists/* \
     && useradd -ms /bin/bash appuser
 
 USER appuser

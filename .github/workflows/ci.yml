@@ -1,0 +1,162 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - master
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Workspace checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+          run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install Tauri Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
+
+      - name: Install Node dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
+
+      - name: Check Rust workspace
+        run: cargo check --workspace --locked
+
+      - name: Test action/event contract
+        run: cargo test --locked -p pesa-actions --test contract
+
+      - name: Test runtime crate
+        run: cargo test --locked -p pesa-runtime
+
+      - name: Test core crate
+        run: cargo test --locked -p pesa-core
+
+      - name: Test axum control server
+        run: cargo test --locked -p pesa-axum --lib
+
+      - name: Test CLI integration
+        run: cargo test --locked -p pesa-cli --test cli
+
+      - name: Test MCP integration
+        run: cargo test --locked -p pesa-cli --test mcp -- --test-threads=1
+
+      - name: Build dedicated test runtime
+        run: cargo build --locked -p pesa-cli --no-default-features --features test-runtime --bin pesa-test-runtime
+
+      - name: Check web application
+        run: pnpm --dir web check
+
+      - name: Typecheck test client
+        run: pnpm --dir packages/client typecheck
+
+      - name: Test test client
+        env:
+          PESA_BIN: ${{ github.workspace }}/target/debug/pesa-test-runtime
+        run: pnpm --dir packages/client test
+
+  runtime-matrix:
+    name: Test runtime (${{ matrix.platform }})
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            platform: linux-x64
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            platform: linux-arm64
+          - os: macos-13
+            target: x86_64-apple-darwin
+            platform: darwin-x64
+          - os: macos-14
+            target: aarch64-apple-darwin
+            platform: darwin-arm64
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            platform: win32-x64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build pesa-test-runtime
+        run: cargo build --locked --profile runtime-release -p pesa-cli --no-default-features --features test-runtime --bin pesa-test-runtime --target ${{ matrix.target }}
+
+      - name: Verify binary and record size
+        id: binary
+        shell: bash
+        run: |
+          binary="target/${{ matrix.target }}/runtime-release/pesa-test-runtime"
+          if [ -f "${binary}.exe" ]; then
+            binary="${binary}.exe"
+          fi
+          if [ ! -f "$binary" ]; then
+            echo "Runtime binary not found: $binary"
+            exit 1
+          fi
+          size="$(wc -c < "$binary" | tr -d ' ')"
+          echo "pesa-test-runtime (${{ matrix.platform }}): ${size} bytes"
+          echo "- pesa-test-runtime (${{ matrix.platform }}): ${size} bytes" >> "$GITHUB_STEP_SUMMARY"
+          echo "path=${binary}" >> "$GITHUB_OUTPUT"
+
+      - name: Smoke test runtime protocol
+        run: node scripts/smoke-test-runtime.mjs "${{ steps.binary.outputs.path }}"
+
+      - name: Upload runtime binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: pesa-test-runtime-${{ matrix.platform }}
+          path: ${{ steps.binary.outputs.path }}
+          if-no-files-found: error

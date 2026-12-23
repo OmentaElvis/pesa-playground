@@ -7,7 +7,7 @@
     [
       "@semantic-release/exec",
       {
-        "verifyConditionsCmd": "cargo check --workspace && pnpm check"
+        "verifyConditionsCmd": "cargo check --workspace --locked && pnpm check"
       }
     ],
     [

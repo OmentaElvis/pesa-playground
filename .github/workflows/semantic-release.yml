@@ -30,10 +30,13 @@ jobs:
           node-version: '24'
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v3
+        uses: pnpm/action-setup@v4
         with:
-          version: 8
-          run_install: true
+          version: 10
+          run_install: false
+
+      - name: Install Node dependencies
+        run: pnpm install --frozen-lockfile
 
       - name: Install Tauri prerequisites (Linux)
         run: |
@@ -53,8 +56,8 @@ jobs:
             VERSION=$(jq -r .version release.json)
             GIT_TAG=$(jq -r .gitTag release.json)
             if [ "$VERSION" != "null" ] && [ "$GIT_TAG" != "null" ]; then
-              echo "::set-output name=version::$VERSION"
-              echo "::set-output name=git_tag::$GIT_TAG"
+              echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+              echo "git_tag=$GIT_TAG" >> "$GITHUB_OUTPUT"
             fi
           fi
 
