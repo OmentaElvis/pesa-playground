@@ -7,22 +7,21 @@
 	import { RadioGroup, RadioGroupItem } from '$lib/components/ui/radio-group';
 	import { Phone, CheckCircle, XCircle, WifiOff, Timer, X, Smartphone } from 'lucide-svelte';
 	import { formatAmount, formatPhoneNumber } from '$lib/utils';
-	import type { Project, User } from '$lib/api';
+	import type { PendingStkPrompt, User } from '$lib/api';
 
-	interface StkPushData {
-		checkout_id: string;
-		project: Project;
-		user: User;
-		business_name: string;
-		amount: number;
-	}
-
-	export let dialogData: StkPushData;
+	export let prompt: PendingStkPrompt | null = null;
+	export let user: User | null = null;
 	export let open = false;
 
 	const dispatch = createEventDispatcher();
 
 	let selectedAction = 'correct_pin';
+	let selectedCheckoutId: string | null = null;
+
+	$: if (prompt && prompt.checkout_id !== selectedCheckoutId) {
+		selectedCheckoutId = prompt.checkout_id;
+		selectedAction = 'correct_pin';
+	}
 
 	const actionOptions = [
 		{
@@ -63,26 +62,22 @@
 	];
 
 	function handleSubmit() {
-		if (dialogData) {
+		if (prompt) {
 			dispatch('action', {
 				action: selectedAction,
-				checkout_id: dialogData.checkout_id
+				checkout_id: prompt.checkout_id
 			});
 		}
-		open = false;
 	}
 
 	function handleCancel() {
-		if (dialogData) {
+		if (prompt) {
 			dispatch('action', {
-				action: selectedAction,
-				checkout_id: dialogData.checkout_id
+				action: 'cancel',
+				checkout_id: prompt.checkout_id
 			});
 		}
-		open = false;
 	}
-
-	$: user = dialogData?.user;
 </script>
 
 <Dialog bind:open>
@@ -93,10 +88,10 @@
 					<div class="flex gap-2">
 						<Smartphone class="h-5 w-5 text-primary" />
 						STK Push: Pay
-						<span class="text-md text-orange-500">{formatAmount(dialogData?.amount)}</span>
+						<span class="text-md text-orange-500">{formatAmount(prompt?.amount ?? 0)}</span>
 					</div>
 					<div class="bg-muted px-2">
-						<code class="font-mono text-xs font-light">{dialogData?.checkout_id}</code>
+						<code class="font-mono text-xs font-light">{prompt?.checkout_id}</code>
 					</div>
 				</div>
 			</DialogTitle>
@@ -107,22 +102,24 @@
 			<div class="grid grid-cols-1 gap-4 p-4 md:grid-cols-2">
 				<div class="space-y-2">
 					<Label class="text-sm font-medium text-muted-foreground">Name</Label>
-					<p class="font-semibold">{user?.name}</p>
+					<p class="font-semibold">{user?.name ?? 'Loading...'}</p>
 				</div>
 				<div class="space-y-2">
 					<Label class="text-sm font-medium text-muted-foreground">Phone Number</Label>
 					<div class="flex items-center gap-2">
 						<Phone class="h-4 w-4 text-green-600" />
-						<span class="font-semibold">{formatPhoneNumber(user?.phone)}</span>
+						<span class="font-semibold"
+							>{formatPhoneNumber(user?.phone ?? prompt?.user_phone ?? '')}</span
+						>
 					</div>
 				</div>
 				<div class="space-y-2">
 					<Label class="text-sm font-medium text-muted-foreground">M-Pesa Balance</Label>
-					<p class="font-semibold text-green-600">{formatAmount(user?.balance / 100)}</p>
+					<p class="font-semibold text-green-600">{formatAmount((user?.balance ?? 0) / 100)}</p>
 				</div>
 				<div class="space-y-2">
 					<Label class="text-sm font-medium text-muted-foreground">Sending to</Label>
-					<Badge variant="default" class="capitalize">{dialogData?.business_name}</Badge>
+					<Badge variant="default" class="capitalize">{prompt?.business_name}</Badge>
 				</div>
 			</div>
 

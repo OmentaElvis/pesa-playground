@@ -7,12 +7,15 @@ import type {
 	PendingStkPrompt,
 	ProjectSummary,
 	Status,
+	StkPromptResolvedPayload,
+	StkpushEvent,
 	User
 } from '$lib/generated/contract';
 import { connectionStore } from '$lib/stores/connectionStore';
 import { settings } from '$lib/stores/settings';
 import { hydrateSandboxes } from '$lib/stores/sandboxStatus';
 import { apiLogStore } from '$lib/stores/apiLogStore';
+import { pendingStkPrompts } from '$lib/stores/pendingStkPrompts';
 
 export interface RuntimeEventEnvelope {
 	event: string;
@@ -85,9 +88,15 @@ function hydrateSnapshot(snapshot: RuntimeSnapshot) {
 	settings.update(() => snapshot.settings);
 	hydrateSandboxes(snapshot.sandboxes, snapshot.projects);
 	apiLogStore.hydrate(snapshot.api_logs);
+	pendingStkPrompts.hydrate(snapshot.pending_stk_prompts);
 }
 
 function dispatchEvent(event: RuntimeEventEnvelope) {
+	if (event.event === 'stk_push') {
+		pendingStkPrompts.upsert(event.payload as StkpushEvent, event.emitted_at);
+	} else if (event.event === 'stk_push_resolved') {
+		pendingStkPrompts.remove((event.payload as StkPromptResolvedPayload).checkout_id);
+	}
 	for (const key of [event.event, '*']) {
 		const entries = listeners.get(key);
 		if (!entries) continue;

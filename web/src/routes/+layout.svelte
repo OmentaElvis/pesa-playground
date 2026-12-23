@@ -10,7 +10,7 @@
 	import { title } from '$lib/stores/title';
 	import AppSidebar from '$lib/components/AppSidebar.svelte';
 	import StkPushDialog from '$lib/components/StkPushDialog.svelte';
-	import { listen, Theme, type UnlistenFn } from '$lib/api';
+	import { Theme } from '$lib/api';
 	import { onMount } from 'svelte';
 	import { resolveStkPrompt } from '$lib/api';
 	import { Toaster } from 'svelte-sonner';
@@ -24,7 +24,7 @@
 	import { cubicOut } from 'svelte/easing';
 	import { footerWidgetStore } from '$lib/stores/footerWidgetStore';
 	import SplashScreen from '$lib/components/SplashScreen.svelte';
-	import { closeSplashscreen, isApiReady } from '$lib/api';
+	import { closeSplashscreen, isApiReady, getUserByPhone, type UserResponse } from '$lib/api';
 	import { createKeymapManager, type KeymapManager } from '$lib/keymap';
 	import {
 		generateProjectSandboxKeymaps,
@@ -36,6 +36,7 @@
 	import TransactionsNotification from '$lib/components/TransactionsNotification.svelte';
 	import { initSandboxStatus } from '$lib/stores/sandboxStatus';
 	import { waitForRuntimeReady } from '$lib/runtime/sync';
+	import { activePendingStkPrompt, pendingStkPrompts } from '$lib/stores/pendingStkPrompts';
 	import { get } from 'svelte/store';
 
 	const keymapManager: KeymapManager = createKeymapManager();
@@ -65,12 +66,12 @@
 
 	let { children } = $props();
 
-	let stkPush: any = $state(null);
 	let stkPushOpened: boolean = $state(false);
+	let activeStkPrompt = $derived($activePendingStkPrompt);
+	let activeStkUser = $state<Awaited<ReturnType<typeof getUserByPhone>>>(null);
 	let titlebar: HTMLDivElement | null = $state(null);
 	let rightPane: Pane | undefined = $state();
 
-	const unlistenFunctions: UnlistenFn[] = [];
 	let showSplash = $state(true); // State for splash screen visibility
 
 	onMount(async () => {
@@ -103,17 +104,29 @@
 		setTimeout(() => {
 			sidebarStore.resolvePending();
 		}, 500);
+	});
 
-		listen('stk_push', (e) => {
-			stkPush = e.payload;
-			stkPushOpened = true;
-		})
-			.then((un) => {
-				unlistenFunctions.push(un);
+	$effect(() => {
+		if (!activeStkPrompt) {
+			stkPushOpened = false;
+			activeStkUser = null;
+			return;
+		}
+		stkPushOpened = true;
+		activeStkUser = null;
+		let cancelled = false;
+		getUserByPhone(activeStkPrompt.user_phone)
+			.then((user) => {
+				if (!cancelled) {
+					activeStkUser = user;
+				}
 			})
 			.catch((err) => {
-				console.log(err);
+				console.error('Failed to load STK prompt user:', err);
 			});
+		return () => {
+			cancelled = true;
+		};
 	});
 
 	const { isCollapsed, activeWidget } = sidebarStore;
@@ -164,21 +177,34 @@
 
 	async function stkPushAction(e: CustomEvent) {
 		let detail: { action: string; checkout_id: string } = e.detail;
-		let action: string = detail.action;
-		let checkout_id: string = detail.checkout_id;
-
-		let pin = stkPush.user.pin;
-		if (action === 'correct_pin') {
-			resolveStkPrompt(checkout_id, { accepted: { pin } });
-		} else if (action === 'wrong_pin') {
-			resolveStkPrompt(checkout_id, { accepted: { pin: pin + 'gg' } });
-		} else if (action === 'user_online') {
-			resolveStkPrompt(checkout_id, 'offline');
-		} else if (action === 'timeout') {
-			resolveStkPrompt(checkout_id, 'timeout');
-		} else {
-			resolveStkPrompt(checkout_id, 'cancelled');
+		const prompt = get(pendingStkPrompts).find(
+			(entry) => entry.checkout_id === detail.checkout_id
+		);
+		if (!prompt) {
+			return;
 		}
+
+		let resolution: UserResponse;
+		if (detail.action === 'correct_pin' || detail.action === 'wrong_pin') {
+			const user =
+				activeStkUser?.phone === prompt.user_phone
+					? activeStkUser
+					: await getUserByPhone(prompt.user_phone);
+			if (!user) {
+				return;
+			}
+			resolution = {
+				accepted: { pin: detail.action === 'correct_pin' ? user.pin : `${user.pin}gg` }
+			};
+		} else if (detail.action === 'user_online') {
+			resolution = 'offline';
+		} else if (detail.action === 'timeout') {
+			resolution = 'timeout';
+		} else {
+			resolution = 'cancelled';
+		}
+
+		await resolveStkPrompt(prompt.checkout_id, resolution);
 	}
 
 	function toggleMode() {
@@ -267,7 +293,7 @@
 			</div>
 		</div>
 	</Sidebar.Provider>
-	<StkPushDialog bind:open={stkPushOpened} dialogData={stkPush} on:action={stkPushAction} />
+	<StkPushDialog bind:open={stkPushOpened} prompt={activeStkPrompt} user={activeStkUser} on:action={stkPushAction} />
 	<Toaster position="top-right" richColors offset="40px" />
 {/if}
 
