@@ -4,7 +4,7 @@ import http from "node:http";
 import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { startPesa } from "../dist/index.js";
+import { PesaControlError, startPesa } from "../dist/index.js";
 
 const defaultBinary = fileURLToPath(
   new URL(
@@ -169,12 +169,12 @@ describe("Pesa Playground test client", () => {
         name: "Bob",
         phone: "254700000102",
         balance: 500,
-        pin: "1234",
+        pin: "4321",
       });
 
       const promptReceived = new Promise((resolve) => {
         pesa.stk.onPrompt(async (prompt) => {
-          await prompt.accept("1234");
+          await prompt.accept();
           resolve(prompt);
         });
       });
@@ -225,7 +225,7 @@ describe("Pesa Playground test client", () => {
         name: "Carol",
         phone: "254700000103",
         balance: 500,
-        pin: "1234",
+        pin: "4321",
       });
       const stk = await sendStkPush({
         sandboxUrl: pesa.url,
@@ -247,6 +247,27 @@ describe("Pesa Playground test client", () => {
       assert.equal(resolved, true);
       await waitForValue(async () => (await pesa.stk.pending()).length === 0);
 
+      const acceptedStk = await sendStkPush({
+        sandboxUrl: pesa.url,
+        credentials: pesa.credentials,
+        phone: user.phone,
+        amount: 40,
+        callbackUrl: callback.url,
+      });
+      assert.equal(acceptedStk.status, 200);
+      const acceptedPrompt = await waitForValue(async () => {
+        const pending = await pesa.stk.pending();
+        return pending.find((entry) => entry.amount === 40);
+      });
+      assert.equal(await pesa.stk.accept(acceptedPrompt.checkoutId), true);
+      const acceptedTransaction = await pesa.transactions.waitFor({
+        amount: 40,
+        phone: user.phone,
+        timeoutMs: 10_000,
+      });
+      assert.equal(acceptedTransaction.status, "completed");
+
+      await pesa.waitForIdle({ timeoutMs: 5_000 });
       await pesa.reset();
       assert.equal((await pesa.users.list()).length, 0);
       assert.equal(pesa.credentials.shortCode, "600000");
@@ -254,6 +275,238 @@ describe("Pesa Playground test client", () => {
     } finally {
       await pesa.stop();
       await callback.close();
+    }
+  });
+
+  test("waits for background work and reports idle snapshots", async () => {
+    const callback = await startCallbackServer();
+    const pesa = await startPesa({
+      pesaBin: runtimeBinary,
+      project: { callbackUrl: callback.url },
+    });
+    try {
+      const initial = await pesa.idle();
+      assert.equal(initial.idle, true);
+      assert.equal(initial.pendingActions, 0);
+      assert.equal(initial.activeJobs, 0);
+      assert.equal(initial.pendingStkPrompts, 0);
+      assert.equal(initial.pendingTransactionJobs, 0);
+
+      const user = await pesa.createUser({
+        name: "Dina",
+        phone: "254700000105",
+        balance: 500,
+        pin: "1234",
+      });
+      const stk = await sendStkPush({
+        sandboxUrl: pesa.url,
+        credentials: pesa.credentials,
+        phone: user.phone,
+        amount: 75,
+        callbackUrl: callback.url,
+      });
+      assert.equal(stk.status, 200);
+
+      const pendingPrompt = await waitForValue(async () => {
+        const pending = await pesa.stk.pending();
+        return pending[0];
+      });
+      assert.equal(pendingPrompt.amount, 75);
+
+      const busy = await pesa.idle();
+      assert.equal(busy.idle, false);
+      assert.ok(busy.pendingStkPrompts >= 1);
+      assert.ok(busy.activeJobs >= 1);
+
+      await assert.rejects(
+        () => pesa.waitForIdle({ timeoutMs: 100, pollMs: 10 }),
+        (error) => error instanceof PesaControlError && error.kind === "timeout",
+      );
+
+      assert.equal(await pendingPrompt.accept(), true);
+      const settled = await pesa.waitForIdle({ timeoutMs: 5_000, pollMs: 10 });
+      assert.equal(settled.idle, true);
+      assert.equal(settled.pendingActions, 0);
+      assert.equal(settled.activeJobs, 0);
+      assert.equal(settled.pendingStkPrompts, 0);
+      assert.equal(settled.pendingTransactionJobs, 0);
+      assert.ok(callback.requests.length > 0);
+      const transaction = await pesa.transactions.waitFor({
+        amount: 75,
+        phone: user.phone,
+        timeoutMs: 1_000,
+      });
+      assert.equal(transaction.status, "completed");
+    } finally {
+      await pesa.stop();
+      await callback.close();
+    }
+  });
+
+  test("supports default STK responses and clears them on reset", async () => {
+    const callback = await startCallbackServer();
+    const pesa = await startPesa({
+      pesaBin: runtimeBinary,
+      project: { callbackUrl: callback.url },
+    });
+    try {
+      const user = await pesa.createUser({
+        name: "Frank",
+        phone: "254700000108",
+        balance: 500,
+        pin: "4321",
+      });
+
+      pesa.stk.setDefaultResponse("accept");
+      let stk = await sendStkPush({
+        sandboxUrl: pesa.url,
+        credentials: pesa.credentials,
+        phone: user.phone,
+        amount: 55,
+        callbackUrl: callback.url,
+      });
+      assert.equal(stk.status, 200);
+      const accepted = await pesa.transactions.waitFor({
+        amount: 55,
+        phone: user.phone,
+        timeoutMs: 10_000,
+      });
+      assert.equal(accepted.status, "completed");
+
+      pesa.stk.setDefaultResponse({ type: "fail", message: "Declined by user" });
+      const callbackCount = callback.requests.length;
+      stk = await sendStkPush({
+        sandboxUrl: pesa.url,
+        credentials: pesa.credentials,
+        phone: user.phone,
+        amount: 60,
+        callbackUrl: callback.url,
+      });
+      assert.equal(stk.status, 200);
+      await pesa.waitForIdle({ timeoutMs: 5_000 });
+      await waitForValue(() => callback.requests.length > callbackCount);
+      assert.ok(!(await pesa.transactions.recent(50)).some((entry) => entry.amount === 60));
+
+      let handlerCalled = false;
+      const unsubscribe = pesa.stk.onPrompt(async (prompt) => {
+        handlerCalled = true;
+        await prompt.accept();
+      });
+      stk = await sendStkPush({
+        sandboxUrl: pesa.url,
+        credentials: pesa.credentials,
+        phone: user.phone,
+        amount: 65,
+        callbackUrl: callback.url,
+      });
+      assert.equal(stk.status, 200);
+      const handled = await pesa.transactions.waitFor({
+        amount: 65,
+        phone: user.phone,
+        timeoutMs: 10_000,
+      });
+      assert.equal(handled.status, "completed");
+      assert.equal(handlerCalled, true);
+      unsubscribe();
+
+      pesa.stk.setDefaultResponse("timeout");
+      const leftover = pesa.stk.onPrompt(() => {});
+      await pesa.waitForIdle({ timeoutMs: 5_000 });
+      await pesa.reset();
+      leftover();
+
+      const freshUser = await pesa.createUser({
+        name: "Grace",
+        phone: "254700000109",
+        balance: 500,
+        pin: "1234",
+      });
+      stk = await sendStkPush({
+        sandboxUrl: pesa.url,
+        credentials: pesa.credentials,
+        phone: freshUser.phone,
+        amount: 70,
+        callbackUrl: callback.url,
+      });
+      assert.equal(stk.status, 200);
+      const pending = await waitForValue(async () => {
+        const prompts = await pesa.stk.pending();
+        return prompts.find((entry) => entry.amount === 70);
+      });
+      await sleep(100);
+      assert.ok(
+        (await pesa.stk.pending()).some((entry) => entry.checkoutId === pending.checkoutId),
+      );
+      assert.equal(await pesa.stk.fail(pending.checkoutId, "Cleanup"), true);
+      await pesa.waitForIdle({ timeoutMs: 5_000 });
+    } finally {
+      await pesa.stop();
+      await callback.close();
+    }
+  });
+
+  test("reuses a runtime across lifecycle callbacks and resets state", async () => {
+    const pesa = await startPesa({ pesaBin: runtimeBinary });
+    try {
+      await pesa.createUser({
+        name: "Eve",
+        phone: "254700000106",
+        balance: 200,
+        pin: "1234",
+      });
+      assert.equal((await pesa.users.list()).length, 1);
+
+      await pesa.reset();
+      assert.equal((await pesa.users.list()).length, 0);
+      await pesa.createUser({
+        name: "Reseated",
+        phone: "254700000107",
+        balance: 100,
+        pin: "1234",
+      });
+      assert.equal((await pesa.users.list()).length, 1);
+      assert.equal((await pesa.idle()).idle, true);
+    } finally {
+      await pesa.stop();
+    }
+
+    const restarted = await startPesa({ pesaBin: runtimeBinary });
+    try {
+      assert.equal((await restarted.users.list()).length, 0);
+    } finally {
+      await restarted.stop();
+    }
+  });
+
+  test("resolves the runtime from explicit, env, and error paths", async () => {
+    const previous = process.env.PESA_BIN;
+    try {
+      process.env.PESA_BIN = runtimeBinary;
+      const fromEnv = await startPesa();
+      try {
+        assert.equal((await fromEnv.health()).runtime_kind, "test-runtime");
+      } finally {
+        await fromEnv.stop();
+      }
+
+      process.env.PESA_BIN = "/nonexistent/pesa-test-runtime";
+      const explicit = await startPesa({ pesaBin: runtimeBinary });
+      try {
+        assert.equal((await explicit.health()).runtime_kind, "test-runtime");
+      } finally {
+        await explicit.stop();
+      }
+
+      await assert.rejects(
+        () => startPesa({ pesaBin: "/nonexistent/pesa-test-runtime" }),
+        /Could not find the Pesa Playground test runtime/,
+      );
+    } finally {
+      if (previous === undefined) {
+        delete process.env.PESA_BIN;
+      } else {
+        process.env.PESA_BIN = previous;
+      }
     }
   });
 

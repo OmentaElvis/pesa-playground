@@ -354,24 +354,31 @@ pub async fn c2b_lipa_logic(ctx: &AppContext, args: LipaArgs) -> Result<()> {
         bail!(TransactionEngineError::InsufficientFunds);
     }
 
-    tokio::spawn(process_lipa(
-        conn.clone(),
-        ProcessLipaArgs {
-            user,
-            source,
-            destination,
-            amount: args.amount,
-            confirmation_url,
-            validation_url,
-            response_type,
-            payment_type: args.payment_type,
-            bill_ref_number: args.account_number,
-            business_id,
-            notes,
-            business,
-        },
-        ctx.clone(),
-    ));
+    let conn = conn.clone();
+    let ctx: AppContext = ctx.clone();
+    let activity = ctx.activity.begin();
+    tokio::spawn(async move {
+        let _activity = activity;
+        process_lipa(
+            conn,
+            ProcessLipaArgs {
+                user,
+                source,
+                destination,
+                amount: args.amount,
+                confirmation_url,
+                validation_url,
+                response_type,
+                payment_type: args.payment_type,
+                bill_ref_number: args.account_number,
+                business_id,
+                notes,
+                business,
+            },
+            ctx,
+        )
+        .await;
+    });
 
     Ok(())
 }

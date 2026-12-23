@@ -272,6 +272,37 @@ async fn runtime_prompt_auto_policy_resolves_prompt() {
 }
 
 #[tokio::test]
+async fn runtime_idle_status_tracks_activity_and_prompts() {
+    let mut runtime = Runtime::start(RuntimeConfig::memory())
+        .await
+        .expect("start runtime");
+
+    let initial = runtime.idle_status().await.expect("idle status");
+    assert!(initial.idle);
+    assert_eq!(initial.active_jobs, 0);
+    assert_eq!(initial.pending_stk_prompts, 0);
+    assert_eq!(initial.pending_transaction_jobs, 0);
+
+    let guard = runtime.context().activity.begin();
+    let active = runtime.idle_status().await.expect("active status");
+    assert!(!active.idle);
+    assert_eq!(active.active_jobs, 1);
+    drop(guard);
+
+    runtime
+        .prompt_broker()
+        .try_register(sample_prompt("idle-prompt"))
+        .expect("register prompt");
+    let with_prompt = runtime.idle_status().await.expect("prompt status");
+    assert!(!with_prompt.idle);
+    assert_eq!(with_prompt.pending_stk_prompts, 1);
+
+    runtime.prompts().clear_pending();
+    assert!(runtime.idle_status().await.expect("settled status").idle);
+    runtime.shutdown().await.expect("clean shutdown");
+}
+
+#[tokio::test]
 async fn runtime_sandbox_flows_emit_events_and_shutdown_cleans_up() {
     let mut runtime = Runtime::start(RuntimeConfig::memory())
         .await

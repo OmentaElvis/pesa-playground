@@ -83,7 +83,9 @@ where
 
 /// Spawns a background Tokio task to run the `execute` step on the job object.
 fn spawn_async_job<T: PpgAsyncRequest>(state: ApiState, identifiers: Identifiers, mut job: T) {
+    let activity = state.context.activity.begin();
     task::spawn(async move {
+        let _activity = activity;
         tracing::trace!(
             "Starting async job for {} on project {}. Conversation Id: {}",
             T::api_name(),

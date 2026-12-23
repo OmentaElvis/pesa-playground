@@ -182,6 +182,33 @@ async fn main() -> Result<()> {
                 )
                 .await?;
             }
+            "status" => match runtime.idle_status().await {
+                Ok(status) => {
+                    send_frame(
+                        &writer,
+                        json!({
+                            "type": "response",
+                            "id": request.id,
+                            "result": status,
+                        }),
+                    )
+                    .await?;
+                }
+                Err(err) => {
+                    send_frame(
+                        &writer,
+                        json!({
+                            "type": "error",
+                            "id": request.id,
+                            "error": {
+                                "kind": "runtime",
+                                "message": err.to_string(),
+                            }
+                        }),
+                    )
+                    .await?;
+                }
+            },
             "shutdown" => {
                 send_frame(
                     &writer,

@@ -14,6 +14,7 @@ use pesa_core::{
     AppContext, app::PesaApp, db::Database, server::api::stkpush::ui::StkPromptBroker,
     settings::SettingsManager,
 };
+use serde::Serialize;
 use serde_json::Value;
 use tokio::sync::Mutex;
 
@@ -77,6 +78,14 @@ impl Default for RuntimeConfig {
             event_buffer_capacity: 1024,
         }
     }
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct IdleStatus {
+    pub idle: bool,
+    pub active_jobs: usize,
+    pub pending_stk_prompts: usize,
+    pub pending_transaction_jobs: usize,
 }
 
 /// Owns one complete Pesa Playground runtime instance: storage, app lifecycle, events, and prompts.
@@ -176,6 +185,22 @@ impl Runtime {
 
     pub async fn dispatch(&self, action: &str, params: Value) -> Result<Value, ActionError> {
         pesa_actions::dispatch(self.context.as_ref(), action, params).await
+    }
+
+    /// Report whether background runtime work has settled.
+    pub async fn idle_status(&self) -> anyhow::Result<IdleStatus> {
+        let stats = self.app.get_transaction_manager_stats().await;
+        let active_jobs = self.context.activity.active();
+        let pending_stk_prompts = self.prompts.list_pending().len();
+        let pending_transaction_jobs = stats.pending_jobs_count;
+        Ok(IdleStatus {
+            idle: active_jobs == 0
+                && pending_stk_prompts == 0
+                && pending_transaction_jobs == 0,
+            active_jobs,
+            pending_stk_prompts,
+            pending_transaction_jobs,
+        })
     }
 
     pub async fn shutdown(&mut self) -> anyhow::Result<()> {

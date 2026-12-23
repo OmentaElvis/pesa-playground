@@ -177,6 +177,18 @@ export interface StkPrompt {
   fail(message: string): Promise<boolean>;
 }
 
+export type StkDefaultResponse =
+  | "accept"
+  | "cancel"
+  | "timeout"
+  | "offline"
+  | "fail"
+  | { type: "accept"; pin?: string }
+  | { type: "cancel" }
+  | { type: "timeout" }
+  | { type: "offline" }
+  | { type: "fail"; message?: string };
+
 export interface StkResource {
   pending(): Promise<StkPrompt[]>;
   accept(checkoutId: string, pin?: string): Promise<boolean>;
@@ -184,6 +196,7 @@ export interface StkResource {
   timeout(checkoutId: string): Promise<boolean>;
   offline(checkoutId: string): Promise<boolean>;
   fail(checkoutId: string, message: string): Promise<boolean>;
+  setDefaultResponse(response: StkDefaultResponse | null): void;
   onPrompt(handler: (prompt: StkPrompt) => void | Promise<void>): () => void;
 }
 
@@ -233,6 +246,19 @@ export interface HealthResponse {
   events: number;
 }
 
+export interface IdleWaitOptions {
+  timeoutMs?: number;
+  pollMs?: number;
+}
+
+export interface IdleStatus {
+  idle: boolean;
+  pendingActions: number;
+  activeJobs: number;
+  pendingStkPrompts: number;
+  pendingTransactionJobs: number;
+}
+
 type PesaOverrides = {
   readonly url: string;
   readonly credentials: PesaCredentials;
@@ -252,6 +278,8 @@ type PesaOverrides = {
   startSandbox(projectId: number, options?: { host?: string; port?: number }): Promise<string>;
   stopSandbox(projectId: number): Promise<void>;
   createProject(input: CreateProject): Promise<ProjectDetails>;
+  idle(): Promise<IdleStatus>;
+  waitForIdle(options?: IdleWaitOptions): Promise<IdleStatus>;
   reset(): Promise<void>;
   stop(): Promise<void>;
 };
@@ -296,6 +324,13 @@ interface ErrorFrame {
 
 interface EventFrame extends EventEnvelope {
   type: "event";
+}
+
+interface WireIdleStatus {
+  idle: boolean;
+  active_jobs: number;
+  pending_stk_prompts: number;
+  pending_transaction_jobs: number;
 }
 
 interface RuntimeProtocol {
@@ -606,6 +641,8 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+const packageRuntimeBinaries = new Map<string, string>();
+
 function resolveRuntimeBinary(explicitBinary?: string): string {
   const override = explicitBinary ?? process.env.PESA_BIN?.trim();
   if (override) {
@@ -622,13 +659,21 @@ function resolveRuntimeBinary(explicitBinary?: string): string {
     );
   }
 
-  const packageName = `@pesa-playground/test-runtime-${platform}-${arch}`;
+  const platformKey = `${platform}-${arch}`;
+  const cached = packageRuntimeBinaries.get(platformKey);
+  if (cached && existsSync(cached)) {
+    return cached;
+  }
+  packageRuntimeBinaries.delete(platformKey);
+
+  const packageName = `@pesa-playground/test-runtime-${platformKey}`;
   const executable = platform === "win32" ? "pesa-test-runtime.exe" : "pesa-test-runtime";
   try {
     const require = createRequire(import.meta.url);
     const manifestPath = require.resolve(`${packageName}/package.json`);
     const binaryPath = join(dirname(manifestPath), "bin", executable);
     if (existsSync(binaryPath)) {
+      packageRuntimeBinaries.set(platformKey, binaryPath);
       return binaryPath;
     }
   } catch {
@@ -660,6 +705,10 @@ export async function startPesa(options: StartPesaOptions = {}): Promise<Pesa> {
   let phoneCounter = 1;
   let stopping = false;
   let stopped = false;
+  let inFlightActions = 0;
+  let defaultStkResponse: StkDefaultResponse | null = null;
+  let promptHandlerCount = 0;
+  let handleDefaultStkResponse: ((envelope: EventEnvelope) => void) | undefined;
   const eventHistory: EventEnvelope[] = [];
   let lastSeq = 0;
   const listeners = new Map<string, Set<EventHandler>>();
@@ -671,6 +720,9 @@ export async function startPesa(options: StartPesaOptions = {}): Promise<Pesa> {
     eventHistory.push(envelope);
     if (eventHistory.length > 1024) {
       eventHistory.shift();
+    }
+    if (envelope.event === "stk_push") {
+      handleDefaultStkResponse?.(envelope);
     }
     for (const key of [envelope.event, "*"]) {
       const entries = listeners.get(key);
@@ -699,7 +751,12 @@ export async function startPesa(options: StartPesaOptions = {}): Promise<Pesa> {
     if (stopping || stopped) {
       throw new PesaControlError("Pesa Playground test runtime is stopping", "runtime");
     }
-    return runtime.request<T>("action", { action, params: params ?? {} });
+    inFlightActions += 1;
+    try {
+      return await runtime.request<T>("action", { action, params: params ?? {} });
+    } finally {
+      inFlightActions -= 1;
+    }
   };
 
   const actions = createContractActions(((action: string, params?: unknown) =>
@@ -714,6 +771,19 @@ export async function startPesa(options: StartPesaOptions = {}): Promise<Pesa> {
   const resolveStk = async (checkoutId: string, result: UserResponse): Promise<boolean> =>
     actions.resolveStkPrompt(checkoutId, result);
 
+  const resolveAccepted = async (
+    checkoutId: string,
+    userPhone: string | undefined,
+    pin?: string,
+  ): Promise<boolean> => {
+    let acceptedPin = pin;
+    if (acceptedPin === undefined && userPhone) {
+      const user = await actions.getUserByPhone(userPhone);
+      acceptedPin = user?.pin ?? "1234";
+    }
+    return resolveStk(checkoutId, { accepted: { pin: acceptedPin ?? "1234" } });
+  };
+
   const makePrompt = (info: {
     checkoutId: string;
     projectId: number;
@@ -723,7 +793,7 @@ export async function startPesa(options: StartPesaOptions = {}): Promise<Pesa> {
     requestedAt: string;
   }): StkPrompt => ({
     ...info,
-    accept: (pin = "1234") => resolveStk(info.checkoutId, { accepted: { pin } }),
+    accept: (pin?: string) => resolveAccepted(info.checkoutId, info.userPhone, pin),
     cancel: () => resolveStk(info.checkoutId, "cancelled"),
     timeout: () => resolveStk(info.checkoutId, "timeout"),
     offline: () => resolveStk(info.checkoutId, "offline"),
@@ -739,6 +809,29 @@ export async function startPesa(options: StartPesaOptions = {}): Promise<Pesa> {
       amount: raw.amount,
       requestedAt: raw.requested_at,
     });
+
+  const applyDefaultResponse = (
+    prompt: StkPrompt,
+    response: StkDefaultResponse,
+  ): Promise<boolean> => {
+    const normalized = typeof response === "string" ? { type: response } : response;
+    switch (normalized.type) {
+      case "accept":
+        return prompt.accept("pin" in normalized ? normalized.pin : undefined);
+      case "cancel":
+        return prompt.cancel();
+      case "timeout":
+        return prompt.timeout();
+      case "offline":
+        return prompt.offline();
+      case "fail":
+        return prompt.fail(
+          "message" in normalized && normalized.message
+            ? normalized.message
+            : "Payment failed",
+        );
+    }
+  };
 
   const createUserInternal = async (userOptions: UserOptions = {}): Promise<User> => {
     const name = userOptions.name ?? "Test User";
@@ -865,8 +958,13 @@ export async function startPesa(options: StartPesaOptions = {}): Promise<Pesa> {
       const raw = await actions.listPendingStkPrompts();
       return raw.map(mapPendingPrompt);
     },
-    accept(checkoutId, pin = "1234") {
-      return resolveStk(checkoutId, { accepted: { pin } });
+    async accept(checkoutId, pin) {
+      let userPhone: string | undefined;
+      if (pin === undefined) {
+        const pending = await actions.listPendingStkPrompts();
+        userPhone = pending.find((entry) => entry.checkout_id === checkoutId)?.user_phone;
+      }
+      return resolveAccepted(checkoutId, userPhone, pin);
     },
     cancel(checkoutId) {
       return resolveStk(checkoutId, "cancelled");
@@ -880,8 +978,12 @@ export async function startPesa(options: StartPesaOptions = {}): Promise<Pesa> {
     fail(checkoutId, message) {
       return resolveStk(checkoutId, { failed: message });
     },
+    setDefaultResponse(response) {
+      defaultStkResponse = response;
+    },
     onPrompt(handler) {
-      return events.on("stk_push", async (envelope) => {
+      promptHandlerCount += 1;
+      const unsubscribe = events.on("stk_push", async (envelope) => {
         const payload: StkpushEvent = envelope.payload;
         const prompt = makePrompt({
           checkoutId: payload.checkout_id,
@@ -893,7 +995,33 @@ export async function startPesa(options: StartPesaOptions = {}): Promise<Pesa> {
         });
         await handler(prompt);
       });
+      let active = true;
+      return () => {
+        if (!active) {
+          return;
+        }
+        active = false;
+        promptHandlerCount = Math.max(0, promptHandlerCount - 1);
+        unsubscribe();
+      };
     },
+  };
+
+  handleDefaultStkResponse = (envelope) => {
+    if (promptHandlerCount > 0 || !defaultStkResponse) {
+      return;
+    }
+    const response = defaultStkResponse;
+    const payload = envelope.payload as StkpushEvent;
+    const prompt = makePrompt({
+      checkoutId: payload.checkout_id,
+      projectId: payload.project?.id ?? state.projectId,
+      userPhone: payload.user?.phone ?? "",
+      businessName: payload.business_name,
+      amount: payload.amount,
+      requestedAt: envelope.emitted_at ?? new Date().toISOString(),
+    });
+    void applyDefaultResponse(prompt, response).catch(() => {});
   };
 
   const users: UsersResource = {
@@ -989,8 +1117,40 @@ export async function startPesa(options: StartPesaOptions = {}): Promise<Pesa> {
 
   const health = () => runtime.request<HealthResponse>("health");
 
+  const idle = async (): Promise<IdleStatus> => {
+    const status = await runtime.request<WireIdleStatus>("status");
+    return {
+      idle: status.idle && inFlightActions === 0,
+      pendingActions: inFlightActions,
+      activeJobs: status.active_jobs,
+      pendingStkPrompts: status.pending_stk_prompts,
+      pendingTransactionJobs: status.pending_transaction_jobs,
+    };
+  };
+
+  const waitForIdle = async (idleOptions: IdleWaitOptions = {}): Promise<IdleStatus> => {
+    const timeoutMs = idleOptions.timeoutMs ?? 10_000;
+    const pollMs = idleOptions.pollMs ?? 25;
+    const deadline = Date.now() + timeoutMs;
+    while (true) {
+      const status = await idle();
+      if (status.idle) {
+        return status;
+      }
+      if (Date.now() >= deadline) {
+        throw new PesaControlError(
+          `Timed out waiting for Pesa Playground runtime to become idle after ${timeoutMs}ms`,
+          "timeout",
+        );
+      }
+      await sleep(pollMs);
+    }
+  };
+
   const reset = async () => {
     listeners.clear();
+    defaultStkResponse = null;
+    promptHandlerCount = 0;
     eventHistory.length = 0;
     lastSeq = 0;
     await actions.clearAllData();
@@ -1029,6 +1189,8 @@ export async function startPesa(options: StartPesaOptions = {}): Promise<Pesa> {
     startSandbox,
     stopSandbox,
     createProject,
+    idle,
+    waitForIdle,
     reset,
     stop,
   };

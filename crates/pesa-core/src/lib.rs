@@ -7,6 +7,7 @@ use std::{
 };
 
 pub mod accounts;
+pub mod activity;
 pub mod api_keys;
 pub mod api_logs;
 pub mod app;
@@ -32,6 +33,7 @@ pub mod transactions;
 pub mod transactions_log;
 pub mod utils;
 
+pub use activity::{ActivityGuard, ActivityTracker};
 pub use dashmap;
 
 pub trait EventEmitter: Send + Sync {
@@ -54,4 +56,5 @@ pub struct AppContext {
     pub stats: Arc<RwLock<TransactionManagerStats>>,
     pub txn_manager: TransactionChannel,
     pub request_lifecycle_manager: Arc<request_lifecycle::RequestLifecycleManager>,
+    pub activity: ActivityTracker,
 }

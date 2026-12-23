@@ -70,6 +70,7 @@ impl PesaApp {
             stats: Arc::clone(&stats),
             txn_manager: TransactionChannel { transaction_tx },
             request_lifecycle_manager,
+            activity: crate::ActivityTracker::new(),
         });
 
         let mut transaction_manager =
