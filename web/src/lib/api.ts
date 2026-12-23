@@ -25,6 +25,7 @@ import {
 	type TestProgressLogPayload,
 	type TestFinishPayload,
 	type TestStartPayload,
+	type EventName,
 	type TransactionHistoryEntry
 } from './generated/contract';
 
@@ -179,10 +180,10 @@ export function getTransactionDirection(
 	return 'None';
 }
 
-export enum TestEvents {
-	Start = 'self_test_start',
-	Plan = 'self_test_plan',
-	StepUpdate = 'self_test_step_update',
-	Finish = 'self_test_finish',
-	ProgressLog = 'self_test_progress_log'
-}
+export const TestEvents = {
+	Start: 'self_test_start',
+	Plan: 'self_test_plan',
+	StepUpdate: 'self_test_step_update',
+	Finish: 'self_test_finish',
+	ProgressLog: 'self_test_progress_log'
+} as const satisfies Record<string, EventName>;

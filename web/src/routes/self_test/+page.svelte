@@ -18,170 +18,75 @@
 	import { cn, copyToClipboard } from '$lib/utils';
 	import { onMount } from 'svelte';
 	import {
-		listen,
-		runSelfTests,
 		type TestMode,
-		type TestStatus,
-		TestEvents,
-		type TestStepInfo,
-		type TestPlanPayload,
-		type TestStepUpdatePayload,
-		type TestProgressLogPayload,
-		type TestFinishPayload
+		type TestStatus
 	} from '$lib/api';
+	import { selfTest, type SelfTestStep } from '$lib/stores/selfTest';
 	import * as Item from '$lib/components/ui/item/index.js';
 	import { urlStateManager } from '$lib/utils/urlState';
 	import { writable, type Writable } from 'svelte/store';
 	import { Button } from '$lib/components/ui/button';
 	import PesaPlaygroundLogo from '$lib/components/logo/PesaPlaygroundLogo.svelte';
 
-	// Augment TestStepInfo for local UI state
-	interface AugmentedTestStepInfo extends TestStepInfo {
-		status: TestStatus;
-		message: string;
-		logs: string[];
-		inferredStatus: TestStatus | 'cancelled';
+	type DisplayStatus = TestStatus | 'cancelled';
+
+	interface DisplayTestStep extends SelfTestStep {
+		inferredStatus: DisplayStatus;
 	}
 
-	let uiState: 'idle' | 'running' | 'passed' | 'failed' = $state('idle');
 	let mode: Writable<TestMode | null> = writable(null);
-	let tests: AugmentedTestStepInfo[] = $state([]);
 	let selectedTestIndex: number = $state(0);
-	let runner_logs: String[] = $state([]);
 	let disableAutoSelect = $state(false);
 	let copied = $state(false);
 
-	// Reactive declaration to find the selected test object
+	let uiState = $derived($selfTest.status);
+	let runner_logs = $derived($selfTest.runnerLogs);
+	let tests: DisplayTestStep[] = $derived.by(() => {
+		const hasFailedStep = $selfTest.steps.some(
+			(step) =>
+				step.status === 'failed' ||
+				step.status === 'panicked' ||
+				step.status === 'timed_out'
+		);
+		return $selfTest.steps.map((step) => ({
+			...step,
+			inferredStatus:
+				step.status === 'pending' && ($selfTest.status === 'failed' || hasFailedStep)
+					? 'cancelled'
+					: step.status
+		}));
+	});
+
 	let selectedTest = $derived(tests[selectedTestIndex] ?? null);
 	let failedTest = $derived(
-		tests.find((t) => t.status === 'failed' || t.status === 'panicked' || t.status === 'timed_out')
+		tests.find(
+			(test) =>
+				test.inferredStatus === 'failed' ||
+				test.inferredStatus === 'panicked' ||
+				test.inferredStatus === 'timed_out'
+		)
 	);
 
 	onMount(() => {
-		const unlistenMap = new Map<string, () => void>();
 		const { destroy } = urlStateManager.sync({
-			mode: mode
+			mode
 		});
-
-		async function listenToEvents() {
-			const listeners = {
-				self_test_plan: await listen<TestPlanPayload>(TestEvents.Plan, ({ payload }) => {
-					tests = payload.steps.map((step) => {
-						return {
-							name: step.name,
-							description: step.description,
-							status: 'pending',
-							message: '',
-							logs: [],
-							inferredStatus: 'pending' // Initialize inferred status
-						};
-					});
-
-					uiState = 'running';
-				}),
-
-				self_test_step_update: await listen<TestStepUpdatePayload>(
-					TestEvents.StepUpdate,
-					({ payload }) => {
-						const { index, name, status, message } = payload;
-						let hasFailed = false;
-
-						// Update the current test
-						if (tests[index] && tests[index].name === name) {
-							tests[index].status = status;
-							tests[index].message = message || '';
-							tests[index].inferredStatus = status; // Update inferred status
-
-							if (status === 'failed' || status === 'panicked' || status === 'timed_out') {
-								hasFailed = true;
-							}
-						}
-
-						// If the current test failed, mark all subsequent tests as cancelled
-						if (hasFailed) {
-							for (let i = index + 1; i < tests.length; i++) {
-								if (tests[i].inferredStatus === 'pending') {
-									// Only cancel if still pending
-									tests[i].inferredStatus = 'cancelled';
-								}
-							}
-						}
-
-						// Auto-select the running or failed test
-						if (
-							(tests[index].status === 'running' ||
-								tests[index].status === 'failed' ||
-								tests[index].status === 'panicked' ||
-								tests[index].status === 'timed_out') &&
-							!disableAutoSelect
-						) {
-							selectedTestIndex = index;
-						}
-						// Trigger reactivity for the entire array
-						tests = [...tests];
-					}
-				),
-
-				self_test_progress_log: await listen<TestProgressLogPayload>(
-					TestEvents.ProgressLog,
-					(event) => {
-						const { name, message, runner, index } = event.payload;
-						if (name === 'main' && runner == true) {
-							runner_logs.push(message);
-							return;
-						}
-
-						const test = tests[index];
-						if (test) {
-							test.logs.push(`${message}\n`);
-							// This is needed to trigger reactivity for the log view
-							tests = [...tests];
-						}
-					}
-				),
-
-				self_test_finish: await listen<TestFinishPayload>(TestEvents.Finish, ({ payload }) => {
-					// This will be 'passed' or 'failed'
-					switch (payload.status) {
-						case 'failed':
-						case 'panicked':
-						case 'timed_out':
-							uiState = 'failed';
-							break;
-						case 'running':
-						case 'pending':
-							uiState = 'running';
-							break;
-						case 'passed':
-							uiState = 'passed';
-					}
-					// If the suite finished, but some tests are still pending, mark them as cancelled
-					for (let i = 0; i < tests.length; i++) {
-						if (tests[i].inferredStatus === 'pending') {
-							tests[i].inferredStatus = 'cancelled';
-						}
-					}
-					tests = [...tests]; // Trigger reactivity
-				})
-			};
-
-			for (const [key, unlisten] of Object.entries(listeners)) {
-				unlistenMap.set(key, unlisten);
-			}
-		}
-
-		listenToEvents();
+		void selfTest.init();
 
 		return () => {
-			for (const unlisten of unlistenMap.values()) {
-				unlisten();
-			}
-
+			selfTest.destroy();
 			destroy();
 		};
 	});
 
-	function getStatusIcon(test: AugmentedTestStepInfo) {
+	$effect(() => {
+		const index = $selfTest.focusStepIndex;
+		if (index !== null && !disableAutoSelect) {
+			selectedTestIndex = index;
+		}
+	});
+
+	function getStatusIcon(test: DisplayTestStep) {
 		switch (test.inferredStatus) {
 			case 'passed':
 				return CheckCircle;
@@ -201,7 +106,7 @@
 		}
 	}
 
-	function getStatusColorClass(test: AugmentedTestStepInfo) {
+	function getStatusColorClass(test: DisplayTestStep) {
 		switch (test.inferredStatus) {
 			case 'passed':
 				return 'text-green-900 fill-green-500';
@@ -222,8 +127,10 @@
 	}
 
 	async function startTests(newMode: TestMode) {
-		await runSelfTests(newMode);
+		selectedTestIndex = 0;
+		disableAutoSelect = false;
 		mode.set(newMode);
+		await selfTest.start(newMode);
 	}
 
 	function selectTest(index: number) {
