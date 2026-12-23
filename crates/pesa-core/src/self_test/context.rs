@@ -6,8 +6,7 @@ use crate::{
 };
 use anyhow::{Context, anyhow};
 use dashmap::DashMap;
-use schemars::JsonSchema;
-use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use std::{
     collections::HashMap,
@@ -24,7 +23,7 @@ use super::{
     events::{EventWatcher, TestEventManager},
 };
 
-pub const SELF_TEST_PROGRESS_LOG: &str = "self_test_progress_log";
+pub use super::{SELF_TEST_PROGRESS_LOG, TestMode};
 
 #[derive(Default)]
 struct TestStkPromptBroker {
@@ -69,15 +68,6 @@ impl StkPromptBroker for TestStkPromptBroker {
     fn timeout(&self) -> Duration {
         Duration::from_secs(30)
     }
-}
-
-/// Specifies how the test database should be initialized.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
-pub enum TestMode {
-    /// Clones the main application database for testing.
-    Clone,
-    /// Creates a fresh, empty database and applies all migrations.
-    Fresh,
 }
 
 /// The main context object for a self-test run.

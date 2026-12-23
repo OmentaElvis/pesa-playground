@@ -4,11 +4,13 @@ use std::sync::Arc;
 
 use crate::{EventEmitter, events::AppEvent};
 
-use super::context::TestMode;
+use super::TestMode;
 
-// Re-export this so it's in one place
-pub use super::context::SELF_TEST_PROGRESS_LOG;
-pub use super::runner::{SELF_TEST_FINISH, SELF_TEST_PLAN, SELF_TEST_START, SELF_TEST_STEP_UPDATE};
+// Re-export these so they stay in one place
+pub use super::{
+    SELF_TEST_FINISH, SELF_TEST_PLAN, SELF_TEST_PROGRESS_LOG, SELF_TEST_START,
+    SELF_TEST_STEP_UPDATE,
+};
 
 #[derive(Serialize, Deserialize, JsonSchema, Clone, Debug)]
 #[serde(rename_all = "snake_case")]

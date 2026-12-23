@@ -1,4 +1,6 @@
+#[cfg(feature = "client")]
 mod client;
+#[cfg(feature = "client")]
 mod discovery;
 mod event_bus;
 mod prompts;
@@ -15,7 +17,9 @@ use pesa_core::{
 use serde_json::Value;
 use tokio::sync::Mutex;
 
+#[cfg(feature = "client")]
 pub use client::{ControlClient, ControlError, discover_active_runtime};
+#[cfg(feature = "client")]
 pub use discovery::{
     APP_IDENTIFIER, CONTROL_SERVICE_NAME, RUNTIME_DESCRIPTOR_FILE, RUNTIME_DESCRIPTOR_VERSION,
     RuntimeDescriptor, RuntimeKind, default_data_dir, read_runtime_descriptor,

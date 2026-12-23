@@ -5,7 +5,7 @@ edition.workspace = true
 authors = ["omenta"]
 
 [dependencies]
-pesa-core = { path = "../pesa-core" }
+pesa-core = { path = "../pesa-core", default-features = false }
 pesa-macros = { path = "../pesa-macros" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

@@ -1,3 +1,5 @@
+#![cfg(feature = "cli")]
+
 use std::process::Stdio;
 use std::time::Duration;
 

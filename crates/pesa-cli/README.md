@@ -422,6 +422,29 @@ Exit codes:
 | `3` | Transport or connection failure |
 | `4` | Timeout |
 
+## Dedicated Node test runtime build
+
+The default `pesa` binary includes the full CLI and server feature set. For the
+self-contained test runtime, build the dedicated stdio binary:
+
+```sh
+cargo build --profile runtime-release -p pesa-cli \
+  --no-default-features --features test-runtime --bin pesa-test-runtime
+```
+
+`pesa-test-runtime` runs in memory, speaks a marker-prefixed JSON protocol over
+stdin/stdout, and excludes the CLI, MCP, WebSockets, self-test, webroot/CORS,
+TLS, and control HTTP server. Feature flags in `pesa-cli` (with `pesa-axum`
+providing the `mcp`, `ws`, and `webroot` server features):
+
+- `cli`: full `pesa` CLI commands and shared control server
+- `mcp`: MCP stdio/HTTP server and `rmcp`
+- `ws`: WebSocket event stream at `/ws`
+- `webroot`: static webroot serving and browser CORS
+- `self-test`: built-in self-test suite
+- `tls`: TLS support for outbound HTTP callbacks
+- `test-runtime`: dedicated stdio test runtime binary
+
 ## Control servers and attached clients
 
 A running `pesa serve`, `pesa-axum`, or the desktop app exposes a loopback

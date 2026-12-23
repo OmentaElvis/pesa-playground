@@ -13,9 +13,10 @@ use serde_json::{Map, Value, json};
 
 use super::backend::McpBackend;
 use super::catalog::{
-    McpCatalog, McpOptions, ResourceCall, decode_cursor, encode_cursor, events_limit,
-    normalized_schema_value, page_slice, prompt_result, search_limit,
+    McpCatalog, ResourceCall, decode_cursor, encode_cursor, events_limit, normalized_schema_value,
+    page_slice, prompt_result, search_limit,
 };
+use super::config::McpOptions;
 use pesa_runtime::ControlError;
 
 const SHORT_INSTRUCTIONS: &str = "Pesa Playground control server. Use runtime_health, actions_search/actions_describe/actions_call for the full contract, and events_list/events_wait for state changes. Keep list limits small.";

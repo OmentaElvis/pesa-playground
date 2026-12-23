@@ -4,37 +4,39 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Context;
-use axum::extract::{
-    Query, State,
-    ws::{Message, WebSocket, WebSocketUpgrade},
-};
+#[cfg(feature = "ws")]
+use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::extract::{Query, State};
 use axum::http::{Request, StatusCode};
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Json, Router, middleware};
+#[cfg(feature = "ws")]
 use futures_util::{SinkExt, StreamExt};
 use log::info;
 use pesa_core::AppContext;
+#[cfg(feature = "ws")]
+use pesa_runtime::{EventSubscription, RuntimeEvent};
 use pesa_runtime::{
-    EventSubscription, Runtime, RuntimeConfig, RuntimeDescriptor, RuntimeEvent, RuntimeEventBus,
-    RuntimeKind, SharedRuntime, StorageConfig, read_runtime_descriptor,
-    remove_runtime_descriptor_if_matches, write_runtime_descriptor,
+    Runtime, RuntimeConfig, RuntimeDescriptor, RuntimeEventBus, RuntimeKind, SharedRuntime,
+    StorageConfig, read_runtime_descriptor, remove_runtime_descriptor_if_matches,
+    write_runtime_descriptor,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::{Mutex, broadcast, watch};
+#[cfg(any(feature = "mcp", feature = "ws"))]
+use tokio::sync::broadcast;
+use tokio::sync::{Mutex, watch};
 use tokio::task::JoinHandle;
+#[cfg(feature = "webroot")]
 use tower_http::cors::CorsLayer;
+#[cfg(feature = "webroot")]
 use tower_http::services::{ServeDir, ServeFile};
 
 pub mod mcp;
 
-use mcp::{
-    McpBackend, McpGate, McpHostConfig, McpOptions, McpRuntimeInfo, McpStatus, PesaMcpServer,
-    build_http_router,
-};
-
+use mcp::{McpGate, McpHostConfig, McpOptions, McpStatus};
 #[derive(Debug, Clone)]
 pub struct ControlServerConfig {
     pub runtime: RuntimeConfig,
@@ -144,6 +146,7 @@ pub struct ControlServerState {
     storage: StorageDescription,
     kind: RuntimeKind,
     mcp_gate: McpGate,
+    #[cfg(feature = "mcp")]
     mcp_router: Router,
 }
 
@@ -343,44 +346,53 @@ pub async fn start_control_server(config: ControlServerConfig) -> anyhow::Result
     } else {
         config.mcp.enabled
     };
-    let mcp_gate = McpGate::new(initial_mcp_enabled, config.mcp.options);
-    let mcp_cancel = tokio_util::sync::CancellationToken::new();
-    let mcp_server = PesaMcpServer::new(
-        McpBackend::runtime(
-            context.clone(),
-            events.clone(),
-            McpRuntimeInfo::new(
-                config.kind.as_str(),
-                storage.kind(),
-                storage.data_dir(),
-                format!("http://{advertised}"),
-            ),
-        ),
+    let mcp_gate = McpGate::new(
+        initial_mcp_enabled && cfg!(feature = "mcp"),
         config.mcp.options,
     );
-    let mcp_router = build_http_router(mcp_server, mcp_gate.clone(), mcp_cancel.clone());
-    if config.mcp.follow_settings {
-        let gate = mcp_gate.clone();
-        let mut receiver = events.subscribe_live();
-        let cancel = mcp_cancel.clone();
-        tokio::spawn(async move {
-            loop {
-                tokio::select! {
-                    _ = cancel.cancelled() => break,
-                    message = receiver.recv() => match message {
-                        Ok(event) if event.event == "settings_updated" => {
-                            if let Some(enabled) = event.payload.get("mcp_enabled").and_then(Value::as_bool) {
-                                gate.set_enabled(enabled);
+    #[cfg(feature = "mcp")]
+    let (mcp_cancel, mcp_router) = {
+        use mcp::{McpBackend, McpRuntimeInfo, PesaMcpServer, build_http_router};
+
+        let mcp_cancel = tokio_util::sync::CancellationToken::new();
+        let mcp_server = PesaMcpServer::new(
+            McpBackend::runtime(
+                context.clone(),
+                events.clone(),
+                McpRuntimeInfo::new(
+                    config.kind.as_str(),
+                    storage.kind(),
+                    storage.data_dir(),
+                    format!("http://{advertised}"),
+                ),
+            ),
+            config.mcp.options,
+        );
+        let mcp_router = build_http_router(mcp_server, mcp_gate.clone(), mcp_cancel.clone());
+        if config.mcp.follow_settings {
+            let gate = mcp_gate.clone();
+            let mut receiver = events.subscribe_live();
+            let cancel = mcp_cancel.clone();
+            tokio::spawn(async move {
+                loop {
+                    tokio::select! {
+                        _ = cancel.cancelled() => break,
+                        message = receiver.recv() => match message {
+                            Ok(event) if event.event == "settings_updated" => {
+                                if let Some(enabled) = event.payload.get("mcp_enabled").and_then(Value::as_bool) {
+                                    gate.set_enabled(enabled);
+                                }
                             }
+                            Ok(_) => {}
+                            Err(broadcast::error::RecvError::Lagged(_)) => {}
+                            Err(broadcast::error::RecvError::Closed) => break,
                         }
-                        Ok(_) => {}
-                        Err(broadcast::error::RecvError::Lagged(_)) => {}
-                        Err(broadcast::error::RecvError::Closed) => break,
                     }
                 }
-            }
-        });
-    }
+            });
+        }
+        (mcp_cancel, mcp_router)
+    };
 
     let advertised_url = format!("http://{advertised}");
     let descriptor = match &storage {
@@ -414,6 +426,7 @@ pub async fn start_control_server(config: ControlServerConfig) -> anyhow::Result
         storage: storage.clone(),
         kind: config.kind,
         mcp_gate: mcp_gate.clone(),
+        #[cfg(feature = "mcp")]
         mcp_router,
     };
 
@@ -431,6 +444,7 @@ pub async fn start_control_server(config: ControlServerConfig) -> anyhow::Result
                     break;
                 }
             }
+            #[cfg(feature = "mcp")]
             mcp_cancel.cancel();
         };
 
@@ -471,19 +485,38 @@ pub async fn start_control_server(config: ControlServerConfig) -> anyhow::Result
 }
 
 pub fn build_router(state: ControlServerState, webroot: Option<PathBuf>) -> Router {
+    #[cfg(not(feature = "webroot"))]
+    let _ = webroot;
+    #[cfg(feature = "mcp")]
     let mcp_router = state.mcp_router.clone();
+    #[allow(unused_mut)]
     let mut app = Router::new()
         .route("/health", get(health_handler))
         .route("/rpc", post(rpc_handler))
         .route("/events", get(events_handler))
-        .route("/events/wait", post(events_wait_handler))
-        .route("/ws", get(ws_handler))
+        .route("/events/wait", post(events_wait_handler));
+
+    #[cfg(feature = "ws")]
+    {
+        app = app.route("/ws", get(ws_handler));
+    }
+
+    #[allow(unused_mut)]
+    let mut app = app
         .with_state(state)
-        .layer(middleware::from_fn(log_requests))
-        .layer(CorsLayer::permissive());
+        .layer(middleware::from_fn(log_requests));
 
-    app = app.merge(mcp_router);
+    #[cfg(feature = "webroot")]
+    {
+        app = app.layer(CorsLayer::permissive());
+    }
 
+    #[cfg(feature = "mcp")]
+    {
+        app = app.merge(mcp_router);
+    }
+
+    #[cfg(feature = "webroot")]
     if let Some(webroot) = webroot {
         app = app.fallback_service(
             ServeDir::new(webroot.clone())
@@ -570,16 +603,19 @@ async fn events_wait_handler(
     }
 }
 
+#[cfg(feature = "ws")]
 #[derive(Deserialize)]
 struct WsQuery {
     cursor: Option<u64>,
 }
 
+#[cfg(feature = "ws")]
 enum WsSubscription {
     Live(broadcast::Receiver<RuntimeEvent>),
     Cursor(EventSubscription),
 }
 
+#[cfg(feature = "ws")]
 async fn ws_handler(
     ws: WebSocketUpgrade,
     State(state): State<ControlServerState>,
@@ -592,6 +628,7 @@ async fn ws_handler(
     ws.on_upgrade(move |socket| handle_socket(socket, subscription))
 }
 
+#[cfg(feature = "ws")]
 async fn handle_socket(socket: WebSocket, subscription: WsSubscription) {
     let (mut ws_sender, mut ws_receiver) = socket.split();
 

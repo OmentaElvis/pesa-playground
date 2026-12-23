@@ -386,6 +386,7 @@ export interface ActionSetSettingsArgs {
 
 export interface ActionStartSandboxArgs {
 	host?: string | null;
+	port?: number | null;
 	projectId: number;
 }
 
@@ -1871,418 +1872,926 @@ export const provideInvoke = (implementation: Invoke) => {
 	invoke = implementation;
 };
 
+export interface ContractActions {
+	/** Start a sandbox HTTP server for a project and return its base URL. */
+	startSandbox(projectId: number, host?: string | null, port?: number | null): Promise<string>;
+	/** Stop a running project sandbox. */
+	stopSandbox(projectId: number): Promise<void>;
+	/** Read the live status of a project sandbox. */
+	sandboxStatus(projectId: number): Promise<SandboxStatusResult>;
+	/** List all sandboxes known to the runtime. */
+	listRunningSandboxes(): Promise<Array<Status>>;
+	/** Create a project under a business. */
+	createProject(input: CreateProject): Promise<ProjectDetails>;
+	/** Get a project with its credentials. */
+	getProject(id: number): Promise<ProjectDetails>;
+	/** List all projects. */
+	getProjects(): Promise<Array<ProjectSummary>>;
+	/** List projects belonging to a business. */
+	getProjectsByBusinessId(businessId: number): Promise<Array<ProjectSummary>>;
+	/** Update a project. */
+	updateProject(id: number, input: UpdateProject): Promise<Project | null>;
+	/** Delete a project. */
+	deleteProject(id: number): Promise<boolean>;
+	/** Create a business. */
+	createBusiness(input: CreateBusiness): Promise<Business>;
+	/** Get a business summary. */
+	getBusiness(id: number): Promise<BusinessSummary>;
+	/** List all businesses. */
+	getBusinesses(): Promise<Array<Business>>;
+	/** Update a business. */
+	updateBusiness(id: number, input: UpdateBusiness): Promise<Business | null>;
+	/** Delete a business. */
+	deleteBusiness(id: number): Promise<boolean>;
+	/** Create a business operator. */
+	createOperator(input: CreateOperatorPayload): Promise<BusinessOperator>;
+	/** List operators for a business. */
+	getOperatorsByBusiness(businessId: number): Promise<Array<BusinessOperator>>;
+	/** Delete a business operator. */
+	deleteOperator(operatorId: number): Promise<boolean>;
+	/** List sandbox users. */
+	getUsers(): Promise<Array<User>>;
+	/** Create a sandbox user. */
+	createUser(name: string, phone: string, balance: number, pin: string): Promise<User>;
+	/** Disable a sandbox user. */
+	removeUser(userId: number): Promise<void>;
+	/** Get a sandbox user. */
+	getUser(userId: number): Promise<User | null>;
+	/** Generate an unsaved sample user. */
+	generateUser(): Promise<User>;
+	/** Generate multiple unsaved sample users. */
+	generateUsers(count: number): Promise<Array<User>>;
+	/** Find a user by phone number. */
+	getUserByPhone(phone: string): Promise<User | null>;
+	/** Update a user's name, PIN, or phone number. */
+	updateUser(userId: number, name?: string | null, pin?: string | null, phone?: string | null): Promise<void>;
+	/** Create a paybill account. */
+	createPaybillAccount(input: CreatePaybillAccount): Promise<PaybillAccount>;
+	/** Get a paybill account with balance details. */
+	getPaybillAccount(id: number): Promise<PaybillAccountDetails>;
+	/** List all paybill accounts. */
+	getPaybillAccounts(): Promise<Array<PaybillAccountDetails>>;
+	/** List paybill accounts for a business. */
+	getPaybillAccountsByBusinessId(businessId: number): Promise<Array<PaybillAccountDetails>>;
+	/** Update a paybill account. */
+	updatePaybillAccount(id: number, input: UpdatePaybillAccount): Promise<PaybillAccount | null>;
+	/** Delete a paybill account. */
+	deletePaybillAccount(id: number): Promise<boolean>;
+	/** Create a till account. */
+	createTillAccount(input: CreateTillAccount): Promise<TillAccount>;
+	/** Get a till account. */
+	getTillAccount(id: number): Promise<TillAccount>;
+	/** List all till accounts. */
+	getTillAccounts(): Promise<Array<TillAccount>>;
+	/** List till accounts for a business. */
+	getTillAccountsByBusinessId(businessId: number): Promise<Array<TillAccount>>;
+	/** Update a till account. */
+	updateTillAccount(id: number, input: UpdateTillAccount): Promise<TillAccount | null>;
+	/** Delete a till account. */
+	deleteTillAccount(id: number): Promise<boolean>;
+	/** Get a transaction by ID. */
+	getTransaction(transactionId: string): Promise<Transaction | null>;
+	/** List transactions matching a filter. */
+	listTransactions(filter: TransactionFilter): Promise<Array<Transaction>>;
+	/** List system transactions. */
+	listSystemTransactions(limit?: number | null, offset?: number | null): Promise<Array<Transaction>>;
+	/** Count transactions matching a filter. */
+	countTransactions(filter: TransactionFilter): Promise<number>;
+	/** Find a transaction by checkout request ID. */
+	getTransactionByCheckoutRequest(checkoutRequestId: string): Promise<Transaction | null>;
+	/** List transactions sent by a user. */
+	getUserTransactions(userId: number, limit?: number | null, offset?: number | null): Promise<Array<Transaction>>;
+	/** List the most recent transactions. */
+	getRecentTransactions(limit?: number | null): Promise<Array<Transaction>>;
+	/** Get aggregate transaction statistics. */
+	getTransactionStats(): Promise<TransactionStats>;
+	/** Query transaction history with scopes, filters, and sorting. */
+	getTransactionHistory(filter: HistoryFilter): Promise<Array<TransactionHistoryEntry>>;
+	/** Transfer funds between ledger accounts. */
+	transfer(source: number | null | undefined, destination: number, amount: number, txnType: TransactionType, notes?: TransactionNote | null): Promise<Transaction>;
+	/** Reverse a completed transaction. */
+	reverse(id: string): Promise<Transaction>;
+	/** Pay a paybill or till with the C2B simulation flow. */
+	lipa(args: LipaArgs): Promise<void>;
+	/** Get a transaction log entry. */
+	getTransactionLog(transactionId: number): Promise<TransactionLog | null>;
+	/** Get a full transaction log entry. */
+	getFullTransactionLog(transactionLogId: number): Promise<FullTransactionLog | null>;
+	/** List full transaction logs for an account. */
+	listFullTransactionLogs(accountId: number, limit?: number | null, offset?: number | null): Promise<Array<FullTransactionLog>>;
+	/** List full transaction logs for several accounts. */
+	listAccountsFullTransactionLogs(accounts: Array<number>, limit?: number | null, offset?: number | null): Promise<Array<FullTransactionLog>>;
+	/** Count transaction log entries for accounts. */
+	countTransactionLogs(accounts: Array<number>): Promise<number>;
+	/** Get an API log entry. */
+	getApiLog(logId: string): Promise<ApiLog | null>;
+	/** Update mutable fields of an API log entry. */
+	updateApiLog(logId: string, request: UpdateApiLogRequest): Promise<ApiLog | null>;
+	/** Delete an API log entry. */
+	deleteApiLog(logId: string): Promise<boolean>;
+	/** List API logs matching a filter. */
+	listApiLogs(filter: ApiLogFilter): Promise<Array<ApiLog>>;
+	/** Count API logs matching filters. */
+	countApiLogs(projectId?: number | null, method?: string | null, path?: string | null, statusCode?: number | null): Promise<number>;
+	/** List API logs for a project. */
+	getProjectApiLogs(projectId: number, filter: ApiLogFilter): Promise<Array<ApiLog>>;
+	/** List API logs for a project filtered by HTTP method. */
+	getApiLogsByMethod(projectId: number, method: string, limit?: number | null): Promise<Array<ApiLog>>;
+	/** Create a transaction cost rule. */
+	createTransactionCost(data: TransactionCostData): Promise<TransactionCost>;
+	/** List transaction cost rules. */
+	listTransactionCosts(): Promise<Array<TransactionCost>>;
+	/** Update a transaction cost rule. */
+	updateTransactionCost(id: number, data: TransactionCostData): Promise<TransactionCost>;
+	/** Delete a transaction cost rule. */
+	deleteTransactionCost(id: number): Promise<void>;
+	/** Calculate the fee for a transaction type and amount. */
+	calculateTransactionFee(txnType: TransactionType, amount: number): Promise<number>;
+	/** Resolve a pending STK push prompt. */
+	resolveStkPrompt(checkoutId: string, result: UserResponse): Promise<boolean>;
+	/** List STK push prompts that are still waiting for a response. */
+	listPendingStkPrompts(): Promise<Array<PendingStkPrompt>>;
+	/** Get static application metadata. */
+	getAppInfo(): Promise<AppInfo>;
+	/** Read application settings. */
+	getSettings(): Promise<AppSettings>;
+	/** Replace application settings. */
+	setSettings(settings: AppSettings): Promise<void>;
+	/** Generate an encrypted M-Pesa security credential. */
+	generateSecurityCredential(password: string): Promise<string>;
+	/** Get a ledger account. */
+	getAccount(id: number): Promise<Account>;
+	/** Create a ledger account. */
+	createAccount(accountType: AccountType, initialBalance: number): Promise<number>;
+	/** Clear all application data from the database. */
+	clearAllData(): Promise<void>;
+	/** Get a utility account. */
+	getUtilityAccount(id: number): Promise<UtilityAccount | null>;
+	/** Get a business's utility account. */
+	getUtilityAccountByBusinessId(businessId: number): Promise<UtilityAccount | null>;
+	/** Get an MMF account. */
+	getMmfAccount(id: number): Promise<MmfAccount | null>;
+	/** Get a business's MMF account. */
+	getMmfAccountByBusinessId(businessId: number): Promise<MmfAccount | null>;
+	/** Settle business revenue charges. */
+	revenueSettlement(businessId: number): Promise<void>;
+	/** Get transaction manager runtime statistics. */
+	getTransactionManagerStats(): Promise<TransactionManagerStats>;
+	/** Run the built-in self-test suite in the background. */
+	runSelfTests(mode: TestMode): Promise<void>;
+}
+
+export function createContractActions(invoke: Invoke): ContractActions {
+	return {
+		/** Start a sandbox HTTP server for a project and return its base URL. */
+		startSandbox(projectId: number, host?: string | null, port?: number | null): Promise<string> {
+			return invoke<string>('start_sandbox', { projectId, host, port });
+		},
+		/** Stop a running project sandbox. */
+		stopSandbox(projectId: number): Promise<void> {
+			return invoke<void>('stop_sandbox', { projectId });
+		},
+		/** Read the live status of a project sandbox. */
+		sandboxStatus(projectId: number): Promise<SandboxStatusResult> {
+			return invoke<SandboxStatusResult>('sandbox_status', { projectId });
+		},
+		/** List all sandboxes known to the runtime. */
+		listRunningSandboxes(): Promise<Array<Status>> {
+			return invoke<Array<Status>>('list_running_sandboxes');
+		},
+		/** Create a project under a business. */
+		createProject(input: CreateProject): Promise<ProjectDetails> {
+			return invoke<ProjectDetails>('create_project', { input });
+		},
+		/** Get a project with its credentials. */
+		getProject(id: number): Promise<ProjectDetails> {
+			return invoke<ProjectDetails>('get_project', { id });
+		},
+		/** List all projects. */
+		getProjects(): Promise<Array<ProjectSummary>> {
+			return invoke<Array<ProjectSummary>>('get_projects');
+		},
+		/** List projects belonging to a business. */
+		getProjectsByBusinessId(businessId: number): Promise<Array<ProjectSummary>> {
+			return invoke<Array<ProjectSummary>>('get_projects_by_business_id', { businessId });
+		},
+		/** Update a project. */
+		updateProject(id: number, input: UpdateProject): Promise<Project | null> {
+			return invoke<Project | null>('update_project', { id, input });
+		},
+		/** Delete a project. */
+		deleteProject(id: number): Promise<boolean> {
+			return invoke<boolean>('delete_project', { id });
+		},
+		/** Create a business. */
+		createBusiness(input: CreateBusiness): Promise<Business> {
+			return invoke<Business>('create_business', { input });
+		},
+		/** Get a business summary. */
+		getBusiness(id: number): Promise<BusinessSummary> {
+			return invoke<BusinessSummary>('get_business', { id });
+		},
+		/** List all businesses. */
+		getBusinesses(): Promise<Array<Business>> {
+			return invoke<Array<Business>>('get_businesses');
+		},
+		/** Update a business. */
+		updateBusiness(id: number, input: UpdateBusiness): Promise<Business | null> {
+			return invoke<Business | null>('update_business', { id, input });
+		},
+		/** Delete a business. */
+		deleteBusiness(id: number): Promise<boolean> {
+			return invoke<boolean>('delete_business', { id });
+		},
+		/** Create a business operator. */
+		createOperator(input: CreateOperatorPayload): Promise<BusinessOperator> {
+			return invoke<BusinessOperator>('create_operator', { input });
+		},
+		/** List operators for a business. */
+		getOperatorsByBusiness(businessId: number): Promise<Array<BusinessOperator>> {
+			return invoke<Array<BusinessOperator>>('get_operators_by_business', { businessId });
+		},
+		/** Delete a business operator. */
+		deleteOperator(operatorId: number): Promise<boolean> {
+			return invoke<boolean>('delete_operator', { operatorId });
+		},
+		/** List sandbox users. */
+		getUsers(): Promise<Array<User>> {
+			return invoke<Array<User>>('get_users');
+		},
+		/** Create a sandbox user. */
+		createUser(name: string, phone: string, balance: number, pin: string): Promise<User> {
+			return invoke<User>('create_user', { name, phone, balance, pin });
+		},
+		/** Disable a sandbox user. */
+		removeUser(userId: number): Promise<void> {
+			return invoke<void>('remove_user', { userId });
+		},
+		/** Get a sandbox user. */
+		getUser(userId: number): Promise<User | null> {
+			return invoke<User | null>('get_user', { userId });
+		},
+		/** Generate an unsaved sample user. */
+		generateUser(): Promise<User> {
+			return invoke<User>('generate_user');
+		},
+		/** Generate multiple unsaved sample users. */
+		generateUsers(count: number): Promise<Array<User>> {
+			return invoke<Array<User>>('generate_users', { count });
+		},
+		/** Find a user by phone number. */
+		getUserByPhone(phone: string): Promise<User | null> {
+			return invoke<User | null>('get_user_by_phone', { phone });
+		},
+		/** Update a user's name, PIN, or phone number. */
+		updateUser(userId: number, name?: string | null, pin?: string | null, phone?: string | null): Promise<void> {
+			return invoke<void>('update_user', { userId, name, pin, phone });
+		},
+		/** Create a paybill account. */
+		createPaybillAccount(input: CreatePaybillAccount): Promise<PaybillAccount> {
+			return invoke<PaybillAccount>('create_paybill_account', { input });
+		},
+		/** Get a paybill account with balance details. */
+		getPaybillAccount(id: number): Promise<PaybillAccountDetails> {
+			return invoke<PaybillAccountDetails>('get_paybill_account', { id });
+		},
+		/** List all paybill accounts. */
+		getPaybillAccounts(): Promise<Array<PaybillAccountDetails>> {
+			return invoke<Array<PaybillAccountDetails>>('get_paybill_accounts');
+		},
+		/** List paybill accounts for a business. */
+		getPaybillAccountsByBusinessId(businessId: number): Promise<Array<PaybillAccountDetails>> {
+			return invoke<Array<PaybillAccountDetails>>('get_paybill_accounts_by_business_id', { businessId });
+		},
+		/** Update a paybill account. */
+		updatePaybillAccount(id: number, input: UpdatePaybillAccount): Promise<PaybillAccount | null> {
+			return invoke<PaybillAccount | null>('update_paybill_account', { id, input });
+		},
+		/** Delete a paybill account. */
+		deletePaybillAccount(id: number): Promise<boolean> {
+			return invoke<boolean>('delete_paybill_account', { id });
+		},
+		/** Create a till account. */
+		createTillAccount(input: CreateTillAccount): Promise<TillAccount> {
+			return invoke<TillAccount>('create_till_account', { input });
+		},
+		/** Get a till account. */
+		getTillAccount(id: number): Promise<TillAccount> {
+			return invoke<TillAccount>('get_till_account', { id });
+		},
+		/** List all till accounts. */
+		getTillAccounts(): Promise<Array<TillAccount>> {
+			return invoke<Array<TillAccount>>('get_till_accounts');
+		},
+		/** List till accounts for a business. */
+		getTillAccountsByBusinessId(businessId: number): Promise<Array<TillAccount>> {
+			return invoke<Array<TillAccount>>('get_till_accounts_by_business_id', { businessId });
+		},
+		/** Update a till account. */
+		updateTillAccount(id: number, input: UpdateTillAccount): Promise<TillAccount | null> {
+			return invoke<TillAccount | null>('update_till_account', { id, input });
+		},
+		/** Delete a till account. */
+		deleteTillAccount(id: number): Promise<boolean> {
+			return invoke<boolean>('delete_till_account', { id });
+		},
+		/** Get a transaction by ID. */
+		getTransaction(transactionId: string): Promise<Transaction | null> {
+			return invoke<Transaction | null>('get_transaction', { transactionId });
+		},
+		/** List transactions matching a filter. */
+		listTransactions(filter: TransactionFilter): Promise<Array<Transaction>> {
+			return invoke<Array<Transaction>>('list_transactions', { filter });
+		},
+		/** List system transactions. */
+		listSystemTransactions(limit?: number | null, offset?: number | null): Promise<Array<Transaction>> {
+			return invoke<Array<Transaction>>('list_system_transactions', { limit, offset });
+		},
+		/** Count transactions matching a filter. */
+		countTransactions(filter: TransactionFilter): Promise<number> {
+			return invoke<number>('count_transactions', { filter });
+		},
+		/** Find a transaction by checkout request ID. */
+		getTransactionByCheckoutRequest(checkoutRequestId: string): Promise<Transaction | null> {
+			return invoke<Transaction | null>('get_transaction_by_checkout_request', { checkoutRequestId });
+		},
+		/** List transactions sent by a user. */
+		getUserTransactions(userId: number, limit?: number | null, offset?: number | null): Promise<Array<Transaction>> {
+			return invoke<Array<Transaction>>('get_user_transactions', { userId, limit, offset });
+		},
+		/** List the most recent transactions. */
+		getRecentTransactions(limit?: number | null): Promise<Array<Transaction>> {
+			return invoke<Array<Transaction>>('get_recent_transactions', { limit });
+		},
+		/** Get aggregate transaction statistics. */
+		getTransactionStats(): Promise<TransactionStats> {
+			return invoke<TransactionStats>('get_transaction_stats');
+		},
+		/** Query transaction history with scopes, filters, and sorting. */
+		getTransactionHistory(filter: HistoryFilter): Promise<Array<TransactionHistoryEntry>> {
+			return invoke<Array<TransactionHistoryEntry>>('get_transaction_history', { filter });
+		},
+		/** Transfer funds between ledger accounts. */
+		transfer(source: number | null | undefined, destination: number, amount: number, txnType: TransactionType, notes?: TransactionNote | null): Promise<Transaction> {
+			return invoke<Transaction>('transfer', { source, destination, amount, txnType, notes });
+		},
+		/** Reverse a completed transaction. */
+		reverse(id: string): Promise<Transaction> {
+			return invoke<Transaction>('reverse', { id });
+		},
+		/** Pay a paybill or till with the C2B simulation flow. */
+		lipa(args: LipaArgs): Promise<void> {
+			return invoke<void>('lipa', { args });
+		},
+		/** Get a transaction log entry. */
+		getTransactionLog(transactionId: number): Promise<TransactionLog | null> {
+			return invoke<TransactionLog | null>('get_transaction_log', { transactionId });
+		},
+		/** Get a full transaction log entry. */
+		getFullTransactionLog(transactionLogId: number): Promise<FullTransactionLog | null> {
+			return invoke<FullTransactionLog | null>('get_full_transaction_log', { transactionLogId });
+		},
+		/** List full transaction logs for an account. */
+		listFullTransactionLogs(accountId: number, limit?: number | null, offset?: number | null): Promise<Array<FullTransactionLog>> {
+			return invoke<Array<FullTransactionLog>>('list_full_transaction_logs', { accountId, limit, offset });
+		},
+		/** List full transaction logs for several accounts. */
+		listAccountsFullTransactionLogs(accounts: Array<number>, limit?: number | null, offset?: number | null): Promise<Array<FullTransactionLog>> {
+			return invoke<Array<FullTransactionLog>>('list_accounts_full_transaction_logs', { accounts, limit, offset });
+		},
+		/** Count transaction log entries for accounts. */
+		countTransactionLogs(accounts: Array<number>): Promise<number> {
+			return invoke<number>('count_transaction_logs', { accounts });
+		},
+		/** Get an API log entry. */
+		getApiLog(logId: string): Promise<ApiLog | null> {
+			return invoke<ApiLog | null>('get_api_log', { logId });
+		},
+		/** Update mutable fields of an API log entry. */
+		updateApiLog(logId: string, request: UpdateApiLogRequest): Promise<ApiLog | null> {
+			return invoke<ApiLog | null>('update_api_log', { logId, request });
+		},
+		/** Delete an API log entry. */
+		deleteApiLog(logId: string): Promise<boolean> {
+			return invoke<boolean>('delete_api_log', { logId });
+		},
+		/** List API logs matching a filter. */
+		listApiLogs(filter: ApiLogFilter): Promise<Array<ApiLog>> {
+			return invoke<Array<ApiLog>>('list_api_logs', { filter });
+		},
+		/** Count API logs matching filters. */
+		countApiLogs(projectId?: number | null, method?: string | null, path?: string | null, statusCode?: number | null): Promise<number> {
+			return invoke<number>('count_api_logs', { projectId, method, path, statusCode });
+		},
+		/** List API logs for a project. */
+		getProjectApiLogs(projectId: number, filter: ApiLogFilter): Promise<Array<ApiLog>> {
+			return invoke<Array<ApiLog>>('get_project_api_logs', { projectId, filter });
+		},
+		/** List API logs for a project filtered by HTTP method. */
+		getApiLogsByMethod(projectId: number, method: string, limit?: number | null): Promise<Array<ApiLog>> {
+			return invoke<Array<ApiLog>>('get_api_logs_by_method', { projectId, method, limit });
+		},
+		/** Create a transaction cost rule. */
+		createTransactionCost(data: TransactionCostData): Promise<TransactionCost> {
+			return invoke<TransactionCost>('create_transaction_cost', { data });
+		},
+		/** List transaction cost rules. */
+		listTransactionCosts(): Promise<Array<TransactionCost>> {
+			return invoke<Array<TransactionCost>>('list_transaction_costs');
+		},
+		/** Update a transaction cost rule. */
+		updateTransactionCost(id: number, data: TransactionCostData): Promise<TransactionCost> {
+			return invoke<TransactionCost>('update_transaction_cost', { id, data });
+		},
+		/** Delete a transaction cost rule. */
+		deleteTransactionCost(id: number): Promise<void> {
+			return invoke<void>('delete_transaction_cost', { id });
+		},
+		/** Calculate the fee for a transaction type and amount. */
+		calculateTransactionFee(txnType: TransactionType, amount: number): Promise<number> {
+			return invoke<number>('calculate_transaction_fee', { txnType, amount });
+		},
+		/** Resolve a pending STK push prompt. */
+		resolveStkPrompt(checkoutId: string, result: UserResponse): Promise<boolean> {
+			return invoke<boolean>('resolve_stk_prompt', { checkoutId, result });
+		},
+		/** List STK push prompts that are still waiting for a response. */
+		listPendingStkPrompts(): Promise<Array<PendingStkPrompt>> {
+			return invoke<Array<PendingStkPrompt>>('list_pending_stk_prompts');
+		},
+		/** Get static application metadata. */
+		getAppInfo(): Promise<AppInfo> {
+			return invoke<AppInfo>('get_app_info');
+		},
+		/** Read application settings. */
+		getSettings(): Promise<AppSettings> {
+			return invoke<AppSettings>('get_settings');
+		},
+		/** Replace application settings. */
+		setSettings(settings: AppSettings): Promise<void> {
+			return invoke<void>('set_settings', { settings });
+		},
+		/** Generate an encrypted M-Pesa security credential. */
+		generateSecurityCredential(password: string): Promise<string> {
+			return invoke<string>('generate_security_credential', { password });
+		},
+		/** Get a ledger account. */
+		getAccount(id: number): Promise<Account> {
+			return invoke<Account>('get_account', { id });
+		},
+		/** Create a ledger account. */
+		createAccount(accountType: AccountType, initialBalance: number): Promise<number> {
+			return invoke<number>('create_account', { accountType, initialBalance });
+		},
+		/** Clear all application data from the database. */
+		clearAllData(): Promise<void> {
+			return invoke<void>('clear_all_data');
+		},
+		/** Get a utility account. */
+		getUtilityAccount(id: number): Promise<UtilityAccount | null> {
+			return invoke<UtilityAccount | null>('get_utility_account', { id });
+		},
+		/** Get a business's utility account. */
+		getUtilityAccountByBusinessId(businessId: number): Promise<UtilityAccount | null> {
+			return invoke<UtilityAccount | null>('get_utility_account_by_business_id', { businessId });
+		},
+		/** Get an MMF account. */
+		getMmfAccount(id: number): Promise<MmfAccount | null> {
+			return invoke<MmfAccount | null>('get_mmf_account', { id });
+		},
+		/** Get a business's MMF account. */
+		getMmfAccountByBusinessId(businessId: number): Promise<MmfAccount | null> {
+			return invoke<MmfAccount | null>('get_mmf_account_by_business_id', { businessId });
+		},
+		/** Settle business revenue charges. */
+		revenueSettlement(businessId: number): Promise<void> {
+			return invoke<void>('revenue_settlement', { businessId });
+		},
+		/** Get transaction manager runtime statistics. */
+		getTransactionManagerStats(): Promise<TransactionManagerStats> {
+			return invoke<TransactionManagerStats>('get_transaction_manager_stats');
+		},
+		/** Run the built-in self-test suite in the background. */
+		runSelfTests(mode: TestMode): Promise<void> {
+			return invoke<void>('run_self_tests', { mode });
+		},
+	};
+}
+
+const defaultActions = createContractActions((cmd, args) => invoke(cmd, args));
+
 /** Start a sandbox HTTP server for a project and return its base URL. */
-export async function startSandbox(projectId: number, host?: string | null): Promise<string> {
-	return invoke<string>('start_sandbox', { projectId, host });
+export async function startSandbox(projectId: number, host?: string | null, port?: number | null): Promise<string> {
+	return defaultActions.startSandbox(projectId, host, port);
 }
 
 /** Stop a running project sandbox. */
 export async function stopSandbox(projectId: number): Promise<void> {
-	return invoke<void>('stop_sandbox', { projectId });
+	return defaultActions.stopSandbox(projectId);
 }
 
 /** Read the live status of a project sandbox. */
 export async function sandboxStatus(projectId: number): Promise<SandboxStatusResult> {
-	return invoke<SandboxStatusResult>('sandbox_status', { projectId });
+	return defaultActions.sandboxStatus(projectId);
 }
 
 /** List all sandboxes known to the runtime. */
 export async function listRunningSandboxes(): Promise<Array<Status>> {
-	return invoke<Array<Status>>('list_running_sandboxes');
+	return defaultActions.listRunningSandboxes();
 }
 
 /** Create a project under a business. */
 export async function createProject(input: CreateProject): Promise<ProjectDetails> {
-	return invoke<ProjectDetails>('create_project', { input });
+	return defaultActions.createProject(input);
 }
 
 /** Get a project with its credentials. */
 export async function getProject(id: number): Promise<ProjectDetails> {
-	return invoke<ProjectDetails>('get_project', { id });
+	return defaultActions.getProject(id);
 }
 
 /** List all projects. */
 export async function getProjects(): Promise<Array<ProjectSummary>> {
-	return invoke<Array<ProjectSummary>>('get_projects');
+	return defaultActions.getProjects();
 }
 
 /** List projects belonging to a business. */
 export async function getProjectsByBusinessId(businessId: number): Promise<Array<ProjectSummary>> {
-	return invoke<Array<ProjectSummary>>('get_projects_by_business_id', { businessId });
+	return defaultActions.getProjectsByBusinessId(businessId);
 }
 
 /** Update a project. */
 export async function updateProject(id: number, input: UpdateProject): Promise<Project | null> {
-	return invoke<Project | null>('update_project', { id, input });
+	return defaultActions.updateProject(id, input);
 }
 
 /** Delete a project. */
 export async function deleteProject(id: number): Promise<boolean> {
-	return invoke<boolean>('delete_project', { id });
+	return defaultActions.deleteProject(id);
 }
 
 /** Create a business. */
 export async function createBusiness(input: CreateBusiness): Promise<Business> {
-	return invoke<Business>('create_business', { input });
+	return defaultActions.createBusiness(input);
 }
 
 /** Get a business summary. */
 export async function getBusiness(id: number): Promise<BusinessSummary> {
-	return invoke<BusinessSummary>('get_business', { id });
+	return defaultActions.getBusiness(id);
 }
 
 /** List all businesses. */
 export async function getBusinesses(): Promise<Array<Business>> {
-	return invoke<Array<Business>>('get_businesses');
+	return defaultActions.getBusinesses();
 }
 
 /** Update a business. */
 export async function updateBusiness(id: number, input: UpdateBusiness): Promise<Business | null> {
-	return invoke<Business | null>('update_business', { id, input });
+	return defaultActions.updateBusiness(id, input);
 }
 
 /** Delete a business. */
 export async function deleteBusiness(id: number): Promise<boolean> {
-	return invoke<boolean>('delete_business', { id });
+	return defaultActions.deleteBusiness(id);
 }
 
 /** Create a business operator. */
 export async function createOperator(input: CreateOperatorPayload): Promise<BusinessOperator> {
-	return invoke<BusinessOperator>('create_operator', { input });
+	return defaultActions.createOperator(input);
 }
 
 /** List operators for a business. */
 export async function getOperatorsByBusiness(businessId: number): Promise<Array<BusinessOperator>> {
-	return invoke<Array<BusinessOperator>>('get_operators_by_business', { businessId });
+	return defaultActions.getOperatorsByBusiness(businessId);
 }
 
 /** Delete a business operator. */
 export async function deleteOperator(operatorId: number): Promise<boolean> {
-	return invoke<boolean>('delete_operator', { operatorId });
+	return defaultActions.deleteOperator(operatorId);
 }
 
 /** List sandbox users. */
 export async function getUsers(): Promise<Array<User>> {
-	return invoke<Array<User>>('get_users');
+	return defaultActions.getUsers();
 }
 
 /** Create a sandbox user. */
 export async function createUser(name: string, phone: string, balance: number, pin: string): Promise<User> {
-	return invoke<User>('create_user', { name, phone, balance, pin });
+	return defaultActions.createUser(name, phone, balance, pin);
 }
 
 /** Disable a sandbox user. */
 export async function removeUser(userId: number): Promise<void> {
-	return invoke<void>('remove_user', { userId });
+	return defaultActions.removeUser(userId);
 }
 
 /** Get a sandbox user. */
 export async function getUser(userId: number): Promise<User | null> {
-	return invoke<User | null>('get_user', { userId });
+	return defaultActions.getUser(userId);
 }
 
 /** Generate an unsaved sample user. */
 export async function generateUser(): Promise<User> {
-	return invoke<User>('generate_user');
+	return defaultActions.generateUser();
 }
 
 /** Generate multiple unsaved sample users. */
 export async function generateUsers(count: number): Promise<Array<User>> {
-	return invoke<Array<User>>('generate_users', { count });
+	return defaultActions.generateUsers(count);
 }
 
 /** Find a user by phone number. */
 export async function getUserByPhone(phone: string): Promise<User | null> {
-	return invoke<User | null>('get_user_by_phone', { phone });
+	return defaultActions.getUserByPhone(phone);
 }
 
 /** Update a user's name, PIN, or phone number. */
 export async function updateUser(userId: number, name?: string | null, pin?: string | null, phone?: string | null): Promise<void> {
-	return invoke<void>('update_user', { userId, name, pin, phone });
+	return defaultActions.updateUser(userId, name, pin, phone);
 }
 
 /** Create a paybill account. */
 export async function createPaybillAccount(input: CreatePaybillAccount): Promise<PaybillAccount> {
-	return invoke<PaybillAccount>('create_paybill_account', { input });
+	return defaultActions.createPaybillAccount(input);
 }
 
 /** Get a paybill account with balance details. */
 export async function getPaybillAccount(id: number): Promise<PaybillAccountDetails> {
-	return invoke<PaybillAccountDetails>('get_paybill_account', { id });
+	return defaultActions.getPaybillAccount(id);
 }
 
 /** List all paybill accounts. */
 export async function getPaybillAccounts(): Promise<Array<PaybillAccountDetails>> {
-	return invoke<Array<PaybillAccountDetails>>('get_paybill_accounts');
+	return defaultActions.getPaybillAccounts();
 }
 
 /** List paybill accounts for a business. */
 export async function getPaybillAccountsByBusinessId(businessId: number): Promise<Array<PaybillAccountDetails>> {
-	return invoke<Array<PaybillAccountDetails>>('get_paybill_accounts_by_business_id', { businessId });
+	return defaultActions.getPaybillAccountsByBusinessId(businessId);
 }
 
 /** Update a paybill account. */
 export async function updatePaybillAccount(id: number, input: UpdatePaybillAccount): Promise<PaybillAccount | null> {
-	return invoke<PaybillAccount | null>('update_paybill_account', { id, input });
+	return defaultActions.updatePaybillAccount(id, input);
 }
 
 /** Delete a paybill account. */
 export async function deletePaybillAccount(id: number): Promise<boolean> {
-	return invoke<boolean>('delete_paybill_account', { id });
+	return defaultActions.deletePaybillAccount(id);
 }
 
 /** Create a till account. */
 export async function createTillAccount(input: CreateTillAccount): Promise<TillAccount> {
-	return invoke<TillAccount>('create_till_account', { input });
+	return defaultActions.createTillAccount(input);
 }
 
 /** Get a till account. */
 export async function getTillAccount(id: number): Promise<TillAccount> {
-	return invoke<TillAccount>('get_till_account', { id });
+	return defaultActions.getTillAccount(id);
 }
 
 /** List all till accounts. */
 export async function getTillAccounts(): Promise<Array<TillAccount>> {
-	return invoke<Array<TillAccount>>('get_till_accounts');
+	return defaultActions.getTillAccounts();
 }
 
 /** List till accounts for a business. */
 export async function getTillAccountsByBusinessId(businessId: number): Promise<Array<TillAccount>> {
-	return invoke<Array<TillAccount>>('get_till_accounts_by_business_id', { businessId });
+	return defaultActions.getTillAccountsByBusinessId(businessId);
 }
 
 /** Update a till account. */
 export async function updateTillAccount(id: number, input: UpdateTillAccount): Promise<TillAccount | null> {
-	return invoke<TillAccount | null>('update_till_account', { id, input });
+	return defaultActions.updateTillAccount(id, input);
 }
 
 /** Delete a till account. */
 export async function deleteTillAccount(id: number): Promise<boolean> {
-	return invoke<boolean>('delete_till_account', { id });
+	return defaultActions.deleteTillAccount(id);
 }
 
 /** Get a transaction by ID. */
 export async function getTransaction(transactionId: string): Promise<Transaction | null> {
-	return invoke<Transaction | null>('get_transaction', { transactionId });
+	return defaultActions.getTransaction(transactionId);
 }
 
 /** List transactions matching a filter. */
 export async function listTransactions(filter: TransactionFilter): Promise<Array<Transaction>> {
-	return invoke<Array<Transaction>>('list_transactions', { filter });
+	return defaultActions.listTransactions(filter);
 }
 
 /** List system transactions. */
 export async function listSystemTransactions(limit?: number | null, offset?: number | null): Promise<Array<Transaction>> {
-	return invoke<Array<Transaction>>('list_system_transactions', { limit, offset });
+	return defaultActions.listSystemTransactions(limit, offset);
 }
 
 /** Count transactions matching a filter. */
 export async function countTransactions(filter: TransactionFilter): Promise<number> {
-	return invoke<number>('count_transactions', { filter });
+	return defaultActions.countTransactions(filter);
 }
 
 /** Find a transaction by checkout request ID. */
 export async function getTransactionByCheckoutRequest(checkoutRequestId: string): Promise<Transaction | null> {
-	return invoke<Transaction | null>('get_transaction_by_checkout_request', { checkoutRequestId });
+	return defaultActions.getTransactionByCheckoutRequest(checkoutRequestId);
 }
 
 /** List transactions sent by a user. */
 export async function getUserTransactions(userId: number, limit?: number | null, offset?: number | null): Promise<Array<Transaction>> {
-	return invoke<Array<Transaction>>('get_user_transactions', { userId, limit, offset });
+	return defaultActions.getUserTransactions(userId, limit, offset);
 }
 
 /** List the most recent transactions. */
 export async function getRecentTransactions(limit?: number | null): Promise<Array<Transaction>> {
-	return invoke<Array<Transaction>>('get_recent_transactions', { limit });
+	return defaultActions.getRecentTransactions(limit);
 }
 
 /** Get aggregate transaction statistics. */
 export async function getTransactionStats(): Promise<TransactionStats> {
-	return invoke<TransactionStats>('get_transaction_stats');
+	return defaultActions.getTransactionStats();
 }
 
 /** Query transaction history with scopes, filters, and sorting. */
 export async function getTransactionHistory(filter: HistoryFilter): Promise<Array<TransactionHistoryEntry>> {
-	return invoke<Array<TransactionHistoryEntry>>('get_transaction_history', { filter });
+	return defaultActions.getTransactionHistory(filter);
 }
 
 /** Transfer funds between ledger accounts. */
 export async function transfer(source: number | null | undefined, destination: number, amount: number, txnType: TransactionType, notes?: TransactionNote | null): Promise<Transaction> {
-	return invoke<Transaction>('transfer', { source, destination, amount, txnType, notes });
+	return defaultActions.transfer(source, destination, amount, txnType, notes);
 }
 
 /** Reverse a completed transaction. */
 export async function reverse(id: string): Promise<Transaction> {
-	return invoke<Transaction>('reverse', { id });
+	return defaultActions.reverse(id);
 }
 
 /** Pay a paybill or till with the C2B simulation flow. */
 export async function lipa(args: LipaArgs): Promise<void> {
-	return invoke<void>('lipa', { args });
+	return defaultActions.lipa(args);
 }
 
 /** Get a transaction log entry. */
 export async function getTransactionLog(transactionId: number): Promise<TransactionLog | null> {
-	return invoke<TransactionLog | null>('get_transaction_log', { transactionId });
+	return defaultActions.getTransactionLog(transactionId);
 }
 
 /** Get a full transaction log entry. */
 export async function getFullTransactionLog(transactionLogId: number): Promise<FullTransactionLog | null> {
-	return invoke<FullTransactionLog | null>('get_full_transaction_log', { transactionLogId });
+	return defaultActions.getFullTransactionLog(transactionLogId);
 }
 
 /** List full transaction logs for an account. */
 export async function listFullTransactionLogs(accountId: number, limit?: number | null, offset?: number | null): Promise<Array<FullTransactionLog>> {
-	return invoke<Array<FullTransactionLog>>('list_full_transaction_logs', { accountId, limit, offset });
+	return defaultActions.listFullTransactionLogs(accountId, limit, offset);
 }
 
 /** List full transaction logs for several accounts. */
 export async function listAccountsFullTransactionLogs(accounts: Array<number>, limit?: number | null, offset?: number | null): Promise<Array<FullTransactionLog>> {
-	return invoke<Array<FullTransactionLog>>('list_accounts_full_transaction_logs', { accounts, limit, offset });
+	return defaultActions.listAccountsFullTransactionLogs(accounts, limit, offset);
 }
 
 /** Count transaction log entries for accounts. */
 export async function countTransactionLogs(accounts: Array<number>): Promise<number> {
-	return invoke<number>('count_transaction_logs', { accounts });
+	return defaultActions.countTransactionLogs(accounts);
 }
 
 /** Get an API log entry. */
 export async function getApiLog(logId: string): Promise<ApiLog | null> {
-	return invoke<ApiLog | null>('get_api_log', { logId });
+	return defaultActions.getApiLog(logId);
 }
 
 /** Update mutable fields of an API log entry. */
 export async function updateApiLog(logId: string, request: UpdateApiLogRequest): Promise<ApiLog | null> {
-	return invoke<ApiLog | null>('update_api_log', { logId, request });
+	return defaultActions.updateApiLog(logId, request);
 }
 
 /** Delete an API log entry. */
 export async function deleteApiLog(logId: string): Promise<boolean> {
-	return invoke<boolean>('delete_api_log', { logId });
+	return defaultActions.deleteApiLog(logId);
 }
 
 /** List API logs matching a filter. */
 export async function listApiLogs(filter: ApiLogFilter): Promise<Array<ApiLog>> {
-	return invoke<Array<ApiLog>>('list_api_logs', { filter });
+	return defaultActions.listApiLogs(filter);
 }
 
 /** Count API logs matching filters. */
 export async function countApiLogs(projectId?: number | null, method?: string | null, path?: string | null, statusCode?: number | null): Promise<number> {
-	return invoke<number>('count_api_logs', { projectId, method, path, statusCode });
+	return defaultActions.countApiLogs(projectId, method, path, statusCode);
 }
 
 /** List API logs for a project. */
 export async function getProjectApiLogs(projectId: number, filter: ApiLogFilter): Promise<Array<ApiLog>> {
-	return invoke<Array<ApiLog>>('get_project_api_logs', { projectId, filter });
+	return defaultActions.getProjectApiLogs(projectId, filter);
 }
 
 /** List API logs for a project filtered by HTTP method. */
 export async function getApiLogsByMethod(projectId: number, method: string, limit?: number | null): Promise<Array<ApiLog>> {
-	return invoke<Array<ApiLog>>('get_api_logs_by_method', { projectId, method, limit });
+	return defaultActions.getApiLogsByMethod(projectId, method, limit);
 }
 
 /** Create a transaction cost rule. */
 export async function createTransactionCost(data: TransactionCostData): Promise<TransactionCost> {
-	return invoke<TransactionCost>('create_transaction_cost', { data });
+	return defaultActions.createTransactionCost(data);
 }
 
 /** List transaction cost rules. */
 export async function listTransactionCosts(): Promise<Array<TransactionCost>> {
-	return invoke<Array<TransactionCost>>('list_transaction_costs');
+	return defaultActions.listTransactionCosts();
 }
 
 /** Update a transaction cost rule. */
 export async function updateTransactionCost(id: number, data: TransactionCostData): Promise<TransactionCost> {
-	return invoke<TransactionCost>('update_transaction_cost', { id, data });
+	return defaultActions.updateTransactionCost(id, data);
 }
 
 /** Delete a transaction cost rule. */
 export async function deleteTransactionCost(id: number): Promise<void> {
-	return invoke<void>('delete_transaction_cost', { id });
+	return defaultActions.deleteTransactionCost(id);
 }
 
 /** Calculate the fee for a transaction type and amount. */
 export async function calculateTransactionFee(txnType: TransactionType, amount: number): Promise<number> {
-	return invoke<number>('calculate_transaction_fee', { txnType, amount });
+	return defaultActions.calculateTransactionFee(txnType, amount);
 }
 
 /** Resolve a pending STK push prompt. */
 export async function resolveStkPrompt(checkoutId: string, result: UserResponse): Promise<boolean> {
-	return invoke<boolean>('resolve_stk_prompt', { checkoutId, result });
+	return defaultActions.resolveStkPrompt(checkoutId, result);
 }
 
 /** List STK push prompts that are still waiting for a response. */
 export async function listPendingStkPrompts(): Promise<Array<PendingStkPrompt>> {
-	return invoke<Array<PendingStkPrompt>>('list_pending_stk_prompts');
+	return defaultActions.listPendingStkPrompts();
 }
 
 /** Get static application metadata. */
 export async function getAppInfo(): Promise<AppInfo> {
-	return invoke<AppInfo>('get_app_info');
+	return defaultActions.getAppInfo();
 }
 
 /** Read application settings. */
 export async function getSettings(): Promise<AppSettings> {
-	return invoke<AppSettings>('get_settings');
+	return defaultActions.getSettings();
 }
 
 /** Replace application settings. */
 export async function setSettings(settings: AppSettings): Promise<void> {
-	return invoke<void>('set_settings', { settings });
+	return defaultActions.setSettings(settings);
 }
 
 /** Generate an encrypted M-Pesa security credential. */
 export async function generateSecurityCredential(password: string): Promise<string> {
-	return invoke<string>('generate_security_credential', { password });
+	return defaultActions.generateSecurityCredential(password);
 }
 
 /** Get a ledger account. */
 export async function getAccount(id: number): Promise<Account> {
-	return invoke<Account>('get_account', { id });
+	return defaultActions.getAccount(id);
 }
 
 /** Create a ledger account. */
 export async function createAccount(accountType: AccountType, initialBalance: number): Promise<number> {
-	return invoke<number>('create_account', { accountType, initialBalance });
+	return defaultActions.createAccount(accountType, initialBalance);
 }
 
 /** Clear all application data from the database. */
 export async function clearAllData(): Promise<void> {
-	return invoke<void>('clear_all_data');
+	return defaultActions.clearAllData();
 }
 
 /** Get a utility account. */
 export async function getUtilityAccount(id: number): Promise<UtilityAccount | null> {
-	return invoke<UtilityAccount | null>('get_utility_account', { id });
+	return defaultActions.getUtilityAccount(id);
 }
 
 /** Get a business's utility account. */
 export async function getUtilityAccountByBusinessId(businessId: number): Promise<UtilityAccount | null> {
-	return invoke<UtilityAccount | null>('get_utility_account_by_business_id', { businessId });
+	return defaultActions.getUtilityAccountByBusinessId(businessId);
 }
 
 /** Get an MMF account. */
 export async function getMmfAccount(id: number): Promise<MmfAccount | null> {
-	return invoke<MmfAccount | null>('get_mmf_account', { id });
+	return defaultActions.getMmfAccount(id);
 }
 
 /** Get a business's MMF account. */
 export async function getMmfAccountByBusinessId(businessId: number): Promise<MmfAccount | null> {
-	return invoke<MmfAccount | null>('get_mmf_account_by_business_id', { businessId });
+	return defaultActions.getMmfAccountByBusinessId(businessId);
 }
 
 /** Settle business revenue charges. */
 export async function revenueSettlement(businessId: number): Promise<void> {
-	return invoke<void>('revenue_settlement', { businessId });
+	return defaultActions.revenueSettlement(businessId);
 }
 
 /** Get transaction manager runtime statistics. */
 export async function getTransactionManagerStats(): Promise<TransactionManagerStats> {
-	return invoke<TransactionManagerStats>('get_transaction_manager_stats');
+	return defaultActions.getTransactionManagerStats();
 }
 
 /** Run the built-in self-test suite in the background. */
 export async function runSelfTests(mode: TestMode): Promise<void> {
-	return invoke<void>('run_self_tests', { mode });
+	return defaultActions.runSelfTests(mode);
 }
 

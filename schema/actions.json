@@ -3,7 +3,8 @@
     {
       "arg_names": [
         "project_id",
-        "host"
+        "host",
+        "port"
       ],
       "args_schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -11,6 +12,15 @@
           "host": {
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "port": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": [
+              "integer",
               "null"
             ]
           },

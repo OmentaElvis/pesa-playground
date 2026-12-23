@@ -18,7 +18,21 @@ async fn bind_fallback(host: &str) -> anyhow::Result<TcpListener> {
 async fn bind_sandbox_port(
     project_id: u32,
     host: &str,
+    requested_port: Option<u16>,
 ) -> anyhow::Result<(TcpListener, u16, bool)> {
+    if let Some(port) = requested_port.filter(|port| *port != 0) {
+        let listener = TcpListener::bind((host, port))
+            .await
+            .with_context(|| format!("Failed to bind sandbox on {host}:{port}"))?;
+        return Ok((listener, port, true));
+    }
+
+    if requested_port == Some(0) {
+        let listener = bind_fallback(host).await?;
+        let port = listener.local_addr()?.port();
+        return Ok((listener, port, false));
+    }
+
     let preferred = 8000 + (project_id % 1000) as u16;
 
     if let Some(listener) = try_bind_preferred(host, preferred).await {
@@ -35,6 +49,7 @@ pub async fn start_sandbox(
     ctx: &AppContext,
     project_id: u32,
     host: Option<String>,
+    port: Option<u16>,
 ) -> Result<String> {
     if crate::projects::Project::get_by_id(&ctx.db, project_id)
         .await
@@ -52,7 +67,7 @@ pub async fn start_sandbox(
     }
 
     let host = host.unwrap_or("127.0.0.1".to_string());
-    let (listener, port, derived) = bind_sandbox_port(project_id, &host)
+    let (listener, port, derived) = bind_sandbox_port(project_id, &host, port)
         .await
         .context("Failed to bind to port")?;
 

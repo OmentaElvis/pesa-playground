@@ -84,7 +84,7 @@ pesa_macros::declare_actions! {
     /// Start a sandbox HTTP server for a project and return its base URL.
     #[mcp_core]
     #[mcp_priority(20)]
-    start_sandbox(project_id: u32, host: Option<String>) -> String => pesa_core::sandboxes::ui::start_sandbox,
+    start_sandbox(project_id: u32, host: Option<String>, port: Option<u16>) -> String => pesa_core::sandboxes::ui::start_sandbox,
     /// Stop a running project sandbox.
     #[mcp_core]
     #[mcp_priority(21)]
@@ -361,7 +361,7 @@ pesa_macros::declare_actions! {
     #[read_only]
     get_transaction_manager_stats() -> pesa_core::app::TransactionManagerStats => pesa_core::system::ui::get_transaction_manager_stats,
     /// Run the built-in self-test suite in the background.
-    run_self_tests(mode: pesa_core::self_test::context::TestMode) -> () => pesa_core::self_test::ui::run_self_tests,
+    run_self_tests(mode: pesa_core::self_test::TestMode) -> () => pesa_core::self_test::ui::run_self_tests,
 }
 
 #[cfg(test)]

@@ -22,12 +22,19 @@ fn main() -> anyhow::Result<()> {
         serde_json::to_string_pretty(&events)? + "\n",
     )?;
 
-    let generated_dir = root.join("web/src/lib/generated");
-    fs::create_dir_all(&generated_dir)?;
-    fs::write(
-        generated_dir.join("contract.ts"),
-        pesa_actions::ts::generate_typescript(),
-    )?;
+    let generated = pesa_actions::ts::generate_typescript();
+    for path in [
+        "web/src/lib/generated/contract.ts",
+        "packages/client/src/generated/contract.ts",
+    ] {
+        let generated_dir = root
+            .join(path)
+            .parent()
+            .expect("generated path parent")
+            .to_path_buf();
+        fs::create_dir_all(&generated_dir)?;
+        fs::write(root.join(path), &generated)?;
+    }
 
     println!(
         "Exported {} actions and {} events to {}",

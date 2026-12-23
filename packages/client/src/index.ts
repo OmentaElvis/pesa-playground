@@ -1,0 +1,1001 @@
+import {
+  spawn,
+  type ChildProcessWithoutNullStreams,
+} from "node:child_process";
+import { createInterface } from "node:readline";
+
+import {
+  createContractActions,
+  type ActionArgsMap,
+  type ActionName,
+  type ActionResultMap,
+  type ContractActions,
+  type CreateProject,
+  type EventName,
+  type EventPayload,
+  type Invoke,
+  type PendingStkPrompt,
+  type ProjectDetails,
+  type ResponseType,
+  type SimulationMode as ContractSimulationMode,
+  type StkpushEvent,
+  type TillAccount as WireTillAccount,
+  type Transaction as WireTransaction,
+  type User as WireUser,
+  type UserResponse,
+} from "./generated/contract.js";
+
+export {
+  ACTION_NAMES,
+  CONTRACT_VERSION,
+  createContractActions,
+  EVENT_CONTRACT_VERSION,
+  EVENT_NAMES,
+} from "./generated/contract.js";
+export type {
+  ActionArgs,
+  ActionArgsMap,
+  ActionName,
+  ActionResult,
+  ActionResultMap,
+  ContractActions,
+  EventName,
+  EventPayload,
+  EventPayloadMap,
+} from "./generated/contract.js";
+
+type Json = Record<string, any>;
+
+const FRAME_PREFIX = "@@PPG@@ ";
+
+export type SimulationMode = ContractSimulationMode;
+
+export interface TillOptions {
+  number?: number | string;
+  responseType?: ResponseType;
+  validationUrl?: string | null;
+  confirmationUrl?: string | null;
+  locationDescription?: string | null;
+}
+
+export interface BusinessOptions {
+  name?: string;
+  shortCode?: string | number;
+  workingBalance?: number;
+  utilityBalance?: number;
+  till?: number | string | boolean | TillOptions;
+}
+
+export interface ProjectOptions {
+  name?: string;
+  callbackUrl?: string | null;
+  prefix?: string | null;
+  simulationMode?: SimulationMode;
+  stkDelay?: number;
+  txnDelay?: number;
+}
+
+export interface StartPesaOptions {
+  sandbox?: {
+    host?: string;
+    port?: number;
+  };
+  business?: BusinessOptions;
+  project?: ProjectOptions;
+  pesaBin?: string;
+  env?: NodeJS.ProcessEnv;
+  readyTimeoutMs?: number;
+}
+
+export interface TillAccount {
+  id: number;
+  businessId: number;
+  tillNumber: number;
+  responseType?: string | null;
+  validationUrl?: string | null;
+  confirmationUrl?: string | null;
+  locationDescription?: string | null;
+  createdAt?: string;
+}
+
+export interface Business {
+  id: number;
+  name: string;
+  shortCode: string;
+  chargesAmount: number;
+  workingBalance: number;
+  utilityBalance: number;
+  till?: TillAccount;
+}
+
+export interface PesaCredentials {
+  consumerKey: string;
+  consumerSecret: string;
+  passkey: string;
+  shortCode: string;
+  tillNumber?: number;
+}
+
+export interface UserOptions {
+  name?: string;
+  phone?: string | number;
+  balance?: number;
+  pin?: string | number;
+}
+
+export interface User {
+  id: number;
+  name: string;
+  phone: string;
+  balance: number;
+  pin: string;
+  disabled: boolean;
+  imsi: string;
+  createdAt: string;
+  registeredAt: string;
+  lastSwapDate?: string | null;
+}
+
+export interface Transaction {
+  id: string;
+  amount: number;
+  fee: number;
+  currency: string;
+  status: string;
+  transactionType: string;
+  from?: number | null;
+  to: number;
+  notes?: unknown;
+  reversalOf?: string | null;
+  createdAt: string;
+  updatedAt?: string | null;
+}
+
+export interface TransactionWaitOptions {
+  amount?: number;
+  phone?: string;
+  status?: WireTransaction["status"];
+  transactionType?: WireTransaction["transaction_type"];
+  from?: number;
+  to?: number;
+  predicate?: (transaction: Transaction) => boolean;
+  timeoutMs?: number;
+  pollMs?: number;
+}
+
+export interface StkPrompt {
+  checkoutId: string;
+  projectId: number;
+  userPhone: string;
+  businessName: string;
+  amount: number;
+  requestedAt: string;
+  accept(pin?: string): Promise<boolean>;
+  cancel(): Promise<boolean>;
+  timeout(): Promise<boolean>;
+  offline(): Promise<boolean>;
+  fail(message: string): Promise<boolean>;
+}
+
+export interface StkResource {
+  pending(): Promise<StkPrompt[]>;
+  accept(checkoutId: string, pin?: string): Promise<boolean>;
+  cancel(checkoutId: string): Promise<boolean>;
+  timeout(checkoutId: string): Promise<boolean>;
+  offline(checkoutId: string): Promise<boolean>;
+  fail(checkoutId: string, message: string): Promise<boolean>;
+  onPrompt(handler: (prompt: StkPrompt) => void | Promise<void>): () => void;
+}
+
+export interface UsersResource {
+  create(options?: UserOptions): Promise<User>;
+  list(): Promise<User[]>;
+  get(id: number): Promise<User | null>;
+  findByPhone(phone: string): Promise<User | null>;
+}
+
+export interface TransactionsResource {
+  recent(limit?: number): Promise<Transaction[]>;
+  get(id: string): Promise<Transaction | null>;
+  waitFor(options?: TransactionWaitOptions): Promise<Transaction>;
+}
+
+export interface EventEnvelope<TPayload = unknown> {
+  event: string;
+  payload: TPayload;
+  version: number;
+  seq?: number;
+  emitted_at?: string;
+}
+
+export interface EventsPage {
+  cursor: number;
+  events: Array<EventEnvelope>;
+}
+
+export type EventHandler<TPayload = unknown> = (
+  event: EventEnvelope<TPayload>,
+) => void | Promise<void>;
+
+export interface EventsResource {
+  on<K extends EventName>(event: K, handler: EventHandler<EventPayload<K>>): () => void;
+  on(event: "*", handler: EventHandler): () => void;
+  since(cursor?: number): Promise<EventsPage>;
+}
+
+export interface HealthResponse {
+  status: string;
+  service: string;
+  version: string;
+  runtime_kind: string;
+  storage: string;
+  event_cursor: number;
+  events: number;
+}
+
+type PesaOverrides = {
+  readonly url: string;
+  readonly credentials: PesaCredentials;
+  readonly business: Business;
+  readonly users: UsersResource;
+  readonly transactions: TransactionsResource;
+  readonly stk: StkResource;
+  readonly events: EventsResource;
+  createBusiness(options?: BusinessOptions): Promise<Business>;
+  createUser(options?: UserOptions): Promise<User>;
+  // Lower-level runtime access. Available directly, but not the primary API.
+  call<K extends ActionName>(
+    action: K,
+    params?: ActionArgsMap[K] | null,
+  ): Promise<ActionResultMap[K]>;
+  health(): Promise<HealthResponse>;
+  startSandbox(projectId: number, options?: { host?: string; port?: number }): Promise<string>;
+  stopSandbox(projectId: number): Promise<void>;
+  createProject(input: CreateProject): Promise<ProjectDetails>;
+  reset(): Promise<void>;
+  stop(): Promise<void>;
+};
+
+export type Pesa = Omit<
+  ContractActions,
+  "createBusiness" | "createUser" | "createProject" | "startSandbox" | "stopSandbox"
+> &
+  PesaOverrides;
+
+export class PesaControlError extends Error {
+  readonly kind: string;
+
+  constructor(message: string, kind: string) {
+    super(message);
+    this.name = "PesaControlError";
+    this.kind = kind;
+  }
+}
+
+interface ReadyFrame {
+  type: "ready";
+  protocol: number;
+  version?: string;
+  [key: string]: unknown;
+}
+
+interface ResponseFrame {
+  type: "response";
+  id: number;
+  result?: unknown;
+}
+
+interface ErrorFrame {
+  type: "error";
+  id: number | null;
+  error?: {
+    kind?: string;
+    message?: string;
+  };
+}
+
+interface EventFrame extends EventEnvelope {
+  type: "event";
+}
+
+interface RuntimeProtocol {
+  request<T = unknown>(method: string, fields?: Record<string, unknown>): Promise<T>;
+  onEvent(handler: (event: EventEnvelope) => void): () => void;
+  stop(): Promise<void>;
+}
+
+function protocolError(frame: ErrorFrame): PesaControlError {
+  return new PesaControlError(
+    frame.error?.message ?? "Pesa Playground test runtime request failed",
+    frame.error?.kind ?? "runtime",
+  );
+}
+
+function connectRuntime(
+  bin: string,
+  env: NodeJS.ProcessEnv,
+  readyTimeoutMs: number,
+): Promise<RuntimeProtocol> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(bin, [], {
+      env,
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    const pending = new Map<
+      number,
+      { resolve: (value: unknown) => void; reject: (error: Error) => void }
+    >();
+    const stderrChunks: string[] = [];
+    const lines = createInterface({ input: child.stdout });
+    let nextId = 1;
+    let ready = false;
+    let closed = false;
+    let eventHandler: ((event: EventEnvelope) => void) | undefined;
+
+    const stderrText = () => stderrChunks.join("").trim();
+    const failPending = (error: Error) => {
+      for (const entry of pending.values()) {
+        entry.reject(error);
+      }
+      pending.clear();
+    };
+
+    const readyPromise = new Promise<ReadyFrame>((resolveReady, rejectReady) => {
+      const timer = setTimeout(() => {
+        rejectReady(
+          new Error(
+            `Timed out waiting for Pesa Playground test runtime readiness after ${readyTimeoutMs}ms${stderrText() ? `: ${stderrText()}` : ""}`,
+          ),
+        );
+      }, readyTimeoutMs);
+
+      const onStderr = (chunk: Buffer | string) => {
+        stderrChunks.push(String(chunk));
+        if (stderrChunks.length > 64) {
+          stderrChunks.shift();
+        }
+      };
+
+      const onError = (error: Error) => {
+        clearTimeout(timer);
+        closed = true;
+        if (!ready) {
+          rejectReady(
+            new Error(
+              error.message.includes("ENOENT")
+                ? `Could not find the Pesa Playground test runtime '${bin}'. Set PESA_BIN or install the matching platform package.`
+                : `Failed to start Pesa Playground test runtime: ${error.message}`,
+            ),
+          );
+        } else {
+          failPending(new PesaControlError(error.message, "transport"));
+        }
+      };
+
+      const onExit = (code: number | null, signal: NodeJS.Signals | null) => {
+        clearTimeout(timer);
+        closed = true;
+        const message = `Pesa Playground test runtime exited (code=${code ?? "null"}, signal=${signal ?? "null"})${stderrText() ? `: ${stderrText()}` : ""}`;
+        if (!ready) {
+          rejectReady(new Error(message));
+        } else {
+          failPending(new PesaControlError(message, "transport"));
+        }
+      };
+
+      child.stderr.on("data", onStderr);
+      child.once("error", onError);
+      child.once("exit", onExit);
+
+      lines.on("line", (line) => {
+        if (!line.startsWith(FRAME_PREFIX)) {
+          return;
+        }
+        let frame: Json;
+        try {
+          frame = JSON.parse(line.slice(FRAME_PREFIX.length));
+        } catch {
+          return;
+        }
+
+        if (frame.type === "ready") {
+          if (ready) {
+            return;
+          }
+          ready = true;
+          clearTimeout(timer);
+          resolveReady(frame as ReadyFrame);
+          return;
+        }
+
+        if (frame.type === "response") {
+          const response = frame as ResponseFrame;
+          const entry = pending.get(response.id);
+          if (entry) {
+            pending.delete(response.id);
+            entry.resolve(response.result);
+          }
+          return;
+        }
+
+        if (frame.type === "error") {
+          const errorFrame = frame as ErrorFrame;
+          const error = protocolError(errorFrame);
+          if (errorFrame.id === null || errorFrame.id === undefined) {
+            return;
+          }
+          const entry = pending.get(errorFrame.id);
+          if (entry) {
+            pending.delete(errorFrame.id);
+            entry.reject(error);
+          }
+          return;
+        }
+
+        if (frame.type === "event") {
+          const eventFrame = frame as EventFrame;
+          const envelope: EventEnvelope = {
+            event: eventFrame.event,
+            payload: eventFrame.payload,
+            version: eventFrame.version,
+            ...(eventFrame.seq !== undefined ? { seq: eventFrame.seq } : {}),
+            ...(eventFrame.emitted_at !== undefined
+              ? { emitted_at: eventFrame.emitted_at }
+              : {}),
+          };
+          eventHandler?.(envelope);
+        }
+      });
+    });
+
+    readyPromise
+      .then((readyFrame) => {
+        if (readyFrame.protocol !== 1) {
+          throw new Error(
+            `Unsupported Pesa Playground test runtime protocol ${readyFrame.protocol}`,
+          );
+        }
+        if (closed) {
+          throw new Error("Pesa Playground test runtime closed during startup");
+        }
+
+        resolve({
+          request<T = unknown>(
+            method: string,
+            fields: Record<string, unknown> = {},
+          ): Promise<T> {
+            if (closed) {
+              return Promise.reject(
+                new PesaControlError("Pesa Playground test runtime is closed", "transport"),
+              );
+            }
+            const id = nextId;
+            nextId += 1;
+            return new Promise<T>((resolveRequest, rejectRequest) => {
+              pending.set(id, {
+                resolve: resolveRequest as (value: unknown) => void,
+                reject: rejectRequest,
+              });
+              const line = `${JSON.stringify({ id, method, ...fields })}\n`;
+              child.stdin.write(line, (error) => {
+                if (error) {
+                  pending.delete(id);
+                  rejectRequest(
+                    new PesaControlError(
+                      `Failed to write to Pesa Playground test runtime: ${error.message}`,
+                      "transport",
+                    ),
+                  );
+                }
+              });
+            });
+          },
+          onEvent(handler) {
+            eventHandler = handler;
+            return () => {
+              if (eventHandler === handler) {
+                eventHandler = undefined;
+              }
+            };
+          },
+          async stop() {
+            if (closed) {
+              return;
+            }
+            const exitPromise = new Promise<void>((resolveExit) => {
+              child.once("exit", () => resolveExit());
+            });
+            try {
+              await new Promise<void>((resolveRequest, rejectRequest) => {
+                if (closed) {
+                  resolveRequest();
+                  return;
+                }
+                const id = nextId;
+                nextId += 1;
+                pending.set(id, {
+                  resolve: () => resolveRequest(),
+                  reject: rejectRequest,
+                });
+                child.stdin.write(`${JSON.stringify({ id, method: "shutdown" })}\n`, (error) => {
+                  if (error) {
+                    pending.delete(id);
+                    rejectRequest(error);
+                  }
+                });
+              });
+            } catch {
+              // The runtime may already be stopping or closed.
+            }
+            child.stdin.end();
+            const timeout = new Promise<void>((resolveTimeout) => {
+              setTimeout(() => {
+                if (!closed) {
+                  child.kill("SIGKILL");
+                }
+                resolveTimeout();
+              }, 5_000);
+            });
+            await Promise.race([exitPromise, timeout]);
+            await exitPromise;
+            closed = true;
+          },
+        });
+      })
+      .catch((error: Error) => {
+        child.kill("SIGKILL");
+        reject(error);
+      });
+  });
+}
+
+function toNumeric(value: number | string, label: string): number {
+  const parsed = typeof value === "number" ? value : Number(value);
+  if (!Number.isInteger(parsed) || parsed < 0) {
+    throw new Error(`${label} must be a non-negative integer`);
+  }
+  return parsed;
+}
+
+function mapTill(raw: WireTillAccount): TillAccount {
+  return {
+    id: raw.id,
+    businessId: raw.business_id,
+    tillNumber: raw.till_number,
+    responseType: raw.response_type ?? null,
+    validationUrl: raw.validation_url ?? null,
+    confirmationUrl: raw.confirmation_url ?? null,
+    locationDescription: raw.location_description ?? null,
+    createdAt: raw.created_at,
+  };
+}
+
+function mapUser(raw: WireUser): User {
+  return {
+    id: raw.account_id,
+    name: raw.name,
+    phone: raw.phone,
+    balance: raw.balance / 100,
+    pin: raw.pin,
+    disabled: raw.disabled,
+    imsi: raw.imsi,
+    createdAt: raw.created_at,
+    registeredAt: raw.registered_at,
+    lastSwapDate: raw.last_swap_date ?? null,
+  };
+}
+
+function mapTransaction(raw: WireTransaction): Transaction {
+  return {
+    id: raw.id,
+    amount: raw.amount / 100,
+    fee: raw.fee / 100,
+    currency: raw.currency,
+    status: raw.status,
+    transactionType: raw.transaction_type,
+    from: raw.from ?? null,
+    to: raw.to,
+    notes: raw.notes ?? null,
+    reversalOf: raw.reversal_of ?? null,
+    createdAt: raw.created_at,
+    updatedAt: raw.updated_at ?? null,
+  };
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export async function startPesa(options: StartPesaOptions = {}): Promise<Pesa> {
+  const bin = options.pesaBin ?? process.env.PESA_BIN ?? "pesa-test-runtime";
+  const readyTimeoutMs = options.readyTimeoutMs ?? 30_000;
+  const runtime = await connectRuntime(bin, options.env ?? process.env, readyTimeoutMs);
+
+  const state = {
+    url: "",
+    credentials: {
+      consumerKey: "",
+      consumerSecret: "",
+      passkey: "",
+      shortCode: "",
+    } as PesaCredentials,
+    business: null as unknown as Business,
+    projectId: 0,
+  };
+  let shortCodeCounter = 600000;
+  let phoneCounter = 1;
+  let stopping = false;
+  let stopped = false;
+  const eventHistory: EventEnvelope[] = [];
+  let lastSeq = 0;
+  const listeners = new Map<string, Set<EventHandler>>();
+
+  const dispatchEvent = (envelope: EventEnvelope) => {
+    if (envelope.seq !== undefined) {
+      lastSeq = Math.max(lastSeq, envelope.seq);
+    }
+    eventHistory.push(envelope);
+    if (eventHistory.length > 1024) {
+      eventHistory.shift();
+    }
+    for (const key of [envelope.event, "*"]) {
+      const entries = listeners.get(key);
+      if (!entries) {
+        continue;
+      }
+      for (const handler of [...entries]) {
+        try {
+          const result = handler(envelope);
+          if (result instanceof Promise) {
+            result.catch(() => {});
+          }
+        } catch {
+          // Event listeners must not break the runtime event stream.
+        }
+      }
+    }
+  };
+
+  runtime.onEvent(dispatchEvent);
+
+  const invokeAction = async <T = unknown>(
+    action: string,
+    params?: unknown,
+  ): Promise<T> => {
+    if (stopping || stopped) {
+      throw new PesaControlError("Pesa Playground test runtime is stopping", "runtime");
+    }
+    return runtime.request<T>("action", { action, params: params ?? {} });
+  };
+
+  const actions = createContractActions(((action: string, params?: unknown) =>
+    invokeAction(action, params)) as Invoke);
+
+  const call = async <K extends ActionName>(
+    action: K,
+    params: ActionArgsMap[K] | null = null as ActionArgsMap[K] | null,
+  ): Promise<ActionResultMap[K]> =>
+    invokeAction<ActionResultMap[K]>(action, params ?? {});
+
+  const resolveStk = async (checkoutId: string, result: UserResponse): Promise<boolean> =>
+    actions.resolveStkPrompt(checkoutId, result);
+
+  const makePrompt = (info: {
+    checkoutId: string;
+    projectId: number;
+    userPhone: string;
+    businessName: string;
+    amount: number;
+    requestedAt: string;
+  }): StkPrompt => ({
+    ...info,
+    accept: (pin = "1234") => resolveStk(info.checkoutId, { accepted: { pin } }),
+    cancel: () => resolveStk(info.checkoutId, "cancelled"),
+    timeout: () => resolveStk(info.checkoutId, "timeout"),
+    offline: () => resolveStk(info.checkoutId, "offline"),
+    fail: (message: string) => resolveStk(info.checkoutId, { failed: message }),
+  });
+
+  const mapPendingPrompt = (raw: PendingStkPrompt): StkPrompt =>
+    makePrompt({
+      checkoutId: raw.checkout_id,
+      projectId: raw.project_id,
+      userPhone: raw.user_phone,
+      businessName: raw.business_name,
+      amount: raw.amount,
+      requestedAt: raw.requested_at,
+    });
+
+  const createUserInternal = async (userOptions: UserOptions = {}): Promise<User> => {
+    const name = userOptions.name ?? "Test User";
+    const phone = String(userOptions.phone ?? `2547${String(phoneCounter++).padStart(8, "0")}`);
+    const balance = userOptions.balance ?? 1000;
+    const pin = String(userOptions.pin ?? "1234");
+    const raw = await actions.createUser(name, phone, balance, pin);
+    return mapUser(raw);
+  };
+
+  const createBusinessInternal = async (
+    businessOptions: BusinessOptions = {},
+  ): Promise<Business> => {
+    const name = businessOptions.name ?? "Test Business";
+    const shortCode = String(businessOptions.shortCode ?? shortCodeCounter++);
+    const workingBalance = businessOptions.workingBalance ?? 1000;
+    const utilityBalance = businessOptions.utilityBalance ?? 100;
+    const raw = await actions.createBusiness({
+      name,
+      short_code: shortCode,
+      initial_working_balance: workingBalance,
+      initial_utility_balance: utilityBalance,
+    });
+
+    let till: TillAccount | undefined;
+    const tillOption = businessOptions.till;
+    if (tillOption !== undefined && tillOption !== false) {
+      const tillConfig: TillOptions =
+        tillOption === true
+          ? {}
+          : typeof tillOption === "object"
+            ? tillOption
+            : { number: tillOption };
+      const tillNumber = toNumeric(tillConfig.number ?? shortCode, "till number");
+      const tillRaw = await actions.createTillAccount({
+        business_id: raw.id,
+        till_number: tillNumber,
+        response_type: tillConfig.responseType ?? "Completed",
+        validation_url: tillConfig.validationUrl ?? null,
+        confirmation_url: tillConfig.confirmationUrl ?? null,
+        location_description: tillConfig.locationDescription ?? null,
+      });
+      till = mapTill(tillRaw);
+    }
+
+    return {
+      id: raw.id,
+      name: raw.name,
+      shortCode: raw.short_code,
+      chargesAmount: raw.charges_amount,
+      workingBalance,
+      utilityBalance,
+      till,
+    };
+  };
+
+  const provision = async (): Promise<void> => {
+    shortCodeCounter = 600000;
+    phoneCounter = 1;
+    const business = await createBusinessInternal(options.business);
+    const projectOptions = options.project ?? {};
+    const project = await actions.createProject({
+      business_id: business.id,
+      name: projectOptions.name ?? "Test Project",
+      callback_url: projectOptions.callbackUrl ?? null,
+      prefix: projectOptions.prefix ?? null,
+      simulation_mode: projectOptions.simulationMode ?? "Realistic",
+      stk_delay: projectOptions.stkDelay ?? 0,
+      txn_delay: projectOptions.txnDelay ?? 0,
+    });
+    const sandboxUrl = await actions.startSandbox(
+      project.id,
+      options.sandbox?.host ?? null,
+      options.sandbox?.port ?? null,
+    );
+    state.business = business;
+    state.projectId = project.id;
+    state.url = sandboxUrl.replace(/\/+$/, "");
+    state.credentials = {
+      consumerKey: project.consumer_key,
+      consumerSecret: project.consumer_secret,
+      passkey: project.passkey,
+      shortCode: business.shortCode,
+      ...(business.till ? { tillNumber: business.till.tillNumber } : {}),
+    };
+  };
+
+  try {
+    await provision();
+  } catch (error) {
+    await runtime.stop();
+    throw error;
+  }
+
+  function onEvent<K extends EventName>(
+    event: K,
+    handler: EventHandler<EventPayload<K>>,
+  ): () => void;
+  function onEvent(event: "*", handler: EventHandler): () => void;
+  function onEvent(event: string, handler: EventHandler): () => void {
+    const entries = listeners.get(event) ?? new Set();
+    entries.add(handler);
+    listeners.set(event, entries);
+    return () => {
+      entries.delete(handler);
+      if (entries.size === 0) {
+        listeners.delete(event);
+      }
+    };
+  }
+
+  const events: EventsResource = {
+    on: onEvent,
+    async since(cursor = 0) {
+      return {
+        cursor: lastSeq,
+        events: eventHistory.filter((event) => (event.seq ?? 0) > cursor),
+      };
+    },
+  };
+
+  const stk: StkResource = {
+    async pending() {
+      const raw = await actions.listPendingStkPrompts();
+      return raw.map(mapPendingPrompt);
+    },
+    accept(checkoutId, pin = "1234") {
+      return resolveStk(checkoutId, { accepted: { pin } });
+    },
+    cancel(checkoutId) {
+      return resolveStk(checkoutId, "cancelled");
+    },
+    timeout(checkoutId) {
+      return resolveStk(checkoutId, "timeout");
+    },
+    offline(checkoutId) {
+      return resolveStk(checkoutId, "offline");
+    },
+    fail(checkoutId, message) {
+      return resolveStk(checkoutId, { failed: message });
+    },
+    onPrompt(handler) {
+      return events.on("stk_push", async (envelope) => {
+        const payload: StkpushEvent = envelope.payload;
+        const prompt = makePrompt({
+          checkoutId: payload.checkout_id,
+          projectId: payload.project?.id ?? state.projectId,
+          userPhone: payload.user?.phone ?? "",
+          businessName: payload.business_name,
+          amount: payload.amount,
+          requestedAt: envelope.emitted_at ?? new Date().toISOString(),
+        });
+        await handler(prompt);
+      });
+    },
+  };
+
+  const users: UsersResource = {
+    create: createUserInternal,
+    async list() {
+      const raw = await actions.getUsers();
+      return raw.map(mapUser);
+    },
+    async get(id) {
+      const raw = await actions.getUser(id);
+      return raw ? mapUser(raw) : null;
+    },
+    async findByPhone(phone) {
+      const raw = await actions.getUserByPhone(phone);
+      return raw ? mapUser(raw) : null;
+    },
+  };
+
+  const transactions: TransactionsResource = {
+    async recent(limit = 20) {
+      const raw = await actions.getRecentTransactions(limit);
+      return raw.map(mapTransaction);
+    },
+    async get(id) {
+      const raw = await actions.getTransaction(id);
+      return raw ? mapTransaction(raw) : null;
+    },
+    async waitFor(waitOptions = {}) {
+      const timeoutMs = waitOptions.timeoutMs ?? 10_000;
+      const pollMs = waitOptions.pollMs ?? 50;
+      const deadline = Date.now() + timeoutMs;
+      let phoneAccountId: number | undefined;
+      if (waitOptions.phone) {
+        const user = await users.findByPhone(waitOptions.phone);
+        phoneAccountId = user?.id;
+      }
+
+      while (true) {
+        const recent = await transactions.recent(50);
+        const match = recent.find((transaction) => {
+          if (waitOptions.amount !== undefined && transaction.amount !== waitOptions.amount) {
+            return false;
+          }
+          if (waitOptions.status !== undefined && transaction.status !== waitOptions.status) {
+            return false;
+          }
+          if (
+            waitOptions.transactionType !== undefined &&
+            transaction.transactionType !== waitOptions.transactionType
+          ) {
+            return false;
+          }
+          if (waitOptions.from !== undefined && transaction.from !== waitOptions.from) {
+            return false;
+          }
+          if (waitOptions.to !== undefined && transaction.to !== waitOptions.to) {
+            return false;
+          }
+          if (
+            phoneAccountId !== undefined &&
+            transaction.from !== phoneAccountId &&
+            transaction.to !== phoneAccountId
+          ) {
+            return false;
+          }
+          return waitOptions.predicate ? waitOptions.predicate(transaction) : true;
+        });
+        if (match) {
+          return match;
+        }
+        if (Date.now() >= deadline) {
+          throw new PesaControlError(
+            `Timed out waiting for transaction after ${timeoutMs}ms`,
+            "timeout",
+          );
+        }
+        await sleep(pollMs);
+      }
+    },
+  };
+
+  const startSandbox = (
+    projectId: number,
+    sandboxOptions: { host?: string; port?: number } = {},
+  ) =>
+    actions.startSandbox(projectId, sandboxOptions.host ?? null, sandboxOptions.port ?? null);
+
+  const stopSandbox = async (projectId: number) => {
+    await actions.stopSandbox(projectId);
+  };
+
+  const createProject = (input: CreateProject) => actions.createProject(input);
+
+  const health = () => runtime.request<HealthResponse>("health");
+
+  const reset = async () => {
+    listeners.clear();
+    eventHistory.length = 0;
+    lastSeq = 0;
+    await actions.clearAllData();
+    await provision();
+  };
+
+  const stop = async () => {
+    if (stopped || stopping) {
+      return;
+    }
+    stopping = true;
+    listeners.clear();
+    await runtime.stop();
+    stopped = true;
+  };
+
+  return {
+    ...actions,
+    get url() {
+      return state.url;
+    },
+    get credentials() {
+      return state.credentials;
+    },
+    get business() {
+      return state.business;
+    },
+    users,
+    transactions,
+    stk,
+    events,
+    createBusiness: createBusinessInternal,
+    createUser: createUserInternal,
+    call,
+    health,
+    startSandbox,
+    stopSandbox,
+    createProject,
+    reset,
+    stop,
+  };
+}

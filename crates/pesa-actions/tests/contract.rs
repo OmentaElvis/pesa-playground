@@ -150,12 +150,17 @@ fn checked_in_contract_artifacts_are_fresh() {
     );
 
     let expected_ts = pesa_actions::ts::generate_typescript();
-    let actual_ts = fs::read_to_string(root.join("web/src/lib/generated/contract.ts"))
-        .expect("web/src/lib/generated/contract.ts");
-    assert_eq!(
-        actual_ts, expected_ts,
-        "web/src/lib/generated/contract.ts is stale; run `cargo run -q -p pesa-actions --bin export_contract`"
-    );
+    for path in [
+        "web/src/lib/generated/contract.ts",
+        "packages/client/src/generated/contract.ts",
+    ] {
+        let actual_ts =
+            fs::read_to_string(root.join(path)).unwrap_or_else(|_| panic!("{path} is missing"));
+        assert_eq!(
+            actual_ts, expected_ts,
+            "{path} is stale; run `cargo run -q -p pesa-actions --bin export_contract`"
+        );
+    }
 }
 
 #[test]

@@ -12,4 +12,5 @@ web/node_modules
 web/.svelte-kit
 web/build
 web/dist
+packages/client/dist
 drafts

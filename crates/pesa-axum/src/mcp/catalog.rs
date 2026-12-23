@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::str::FromStr;
 use std::sync::Arc;
 
 use pesa_actions::{ActionDescriptor, describe_actions};
@@ -9,61 +8,13 @@ use rmcp::model::{
 };
 use serde_json::{Map, Value, json};
 
+use super::config::{McpOptions, McpProfile};
+
 pub const PAGE_SIZE: usize = 25;
 const SEARCH_DEFAULT_LIMIT: usize = 10;
 const SEARCH_MAX_LIMIT: usize = 25;
 const EVENTS_DEFAULT_LIMIT: usize = 20;
 const EVENTS_MAX_LIMIT: usize = 100;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum McpProfile {
-    Core,
-    Full,
-}
-
-impl McpProfile {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Core => "core",
-            Self::Full => "full",
-        }
-    }
-}
-
-impl FromStr for McpProfile {
-    type Err = String;
-
-    fn from_str(value: &str) -> Result<Self, Self::Err> {
-        match value.to_ascii_lowercase().as_str() {
-            "core" => Ok(Self::Core),
-            "full" => Ok(Self::Full),
-            other => Err(format!(
-                "invalid MCP profile '{other}': expected 'core' or 'full'"
-            )),
-        }
-    }
-}
-
-impl std::fmt::Display for McpProfile {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(self.as_str())
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct McpOptions {
-    pub profile: McpProfile,
-    pub read_only: bool,
-}
-
-impl Default for McpOptions {
-    fn default() -> Self {
-        Self {
-            profile: McpProfile::Core,
-            read_only: false,
-        }
-    }
-}
 
 #[derive(Debug, Clone)]
 pub enum ResourceCall {

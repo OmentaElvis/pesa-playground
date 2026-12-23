@@ -582,8 +582,24 @@ pub fn generate_typescript() -> String {
     out.push_str("\tinvoke = implementation;\n");
     out.push_str("};\n\n");
 
+    out.push_str("export interface ContractActions {\n");
     for action in &actions {
-        emit_action_function(&mut out, action, &named);
+        emit_action_signature(&mut out, action, &named);
+    }
+    out.push_str("}\n\n");
+    out.push_str("export function createContractActions(invoke: Invoke): ContractActions {\n");
+    out.push_str("\treturn {\n");
+    for action in &actions {
+        emit_action_factory_method(&mut out, action, &named);
+    }
+    out.push_str("\t};\n");
+    out.push_str("}\n\n");
+    out.push_str(
+        "const defaultActions = createContractActions((cmd, args) => invoke(cmd, args));\n\n",
+    );
+
+    for action in &actions {
+        emit_action_wrapper(&mut out, action, &named);
     }
 
     out
@@ -614,22 +630,9 @@ fn action_args(
         .collect()
 }
 
-fn emit_action_function(
-    out: &mut String,
-    action: &ActionDescriptor,
-    named: &BTreeMap<String, Value>,
-) {
-    let method = camel_case(&action.name);
-    let result = root_ts(&action.result_schema, named, true);
-    let args = action_args(action, named);
+fn action_argument_signature(args: &[(String, String, bool)]) -> String {
     let last_required = args.iter().rposition(|(_, _, required)| *required);
-
-    out.push_str(&format!(
-        "/** {} */\n",
-        action.description.replace("*/", "* /").replace('\n', " ")
-    ));
-    out.push_str(&format!("export async function {method}("));
-
+    let mut out = String::new();
     for (index, (name, ty, required)) in args.iter().enumerate() {
         if index > 0 {
             out.push_str(", ");
@@ -643,20 +646,81 @@ fn emit_action_function(
             out.push_str(&format!("{name}: {ty} | undefined"));
         }
     }
-    out.push_str(&format!("): Promise<{result}> {{\n"));
+    out
+}
+
+fn action_argument_names(args: &[(String, String, bool)]) -> String {
+    args.iter()
+        .map(|(name, _, _)| name.as_str())
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn emit_action_signature(
+    out: &mut String,
+    action: &ActionDescriptor,
+    named: &BTreeMap<String, Value>,
+) {
+    let method = camel_case(&action.name);
+    let result = root_ts(&action.result_schema, named, true);
+    let args = action_args(action, named);
+    let signature = action_argument_signature(&args);
+
+    out.push_str(&format!(
+        "\t/** {} */\n",
+        action.description.replace("*/", "* /").replace('\n', " ")
+    ));
+    out.push_str(&format!("\t{method}({signature}): Promise<{result}>;\n"));
+}
+
+fn emit_action_factory_method(
+    out: &mut String,
+    action: &ActionDescriptor,
+    named: &BTreeMap<String, Value>,
+) {
+    let method = camel_case(&action.name);
+    let result = root_ts(&action.result_schema, named, true);
+    let args = action_args(action, named);
+    let signature = action_argument_signature(&args);
+    let passed = action_argument_names(&args);
+
+    out.push_str(&format!(
+        "\t\t/** {} */\n",
+        action.description.replace("*/", "* /").replace('\n', " ")
+    ));
+    out.push_str(&format!(
+        "\t\t{method}({signature}): Promise<{result}> {{\n"
+    ));
 
     let wire_name = single_quote(&action.name);
     if args.is_empty() {
-        out.push_str(&format!("\treturn invoke<{result}>({wire_name});\n"));
+        out.push_str(&format!("\t\t\treturn invoke<{result}>({wire_name});\n"));
     } else {
-        out.push_str(&format!("\treturn invoke<{result}>({wire_name}, {{ "));
-        for (index, (name, _, _)) in args.iter().enumerate() {
-            if index > 0 {
-                out.push_str(", ");
-            }
-            out.push_str(name);
-        }
-        out.push_str(" });\n");
+        out.push_str(&format!(
+            "\t\t\treturn invoke<{result}>({wire_name}, {{ {passed} }});\n"
+        ));
     }
+    out.push_str("\t\t},\n");
+}
+
+fn emit_action_wrapper(
+    out: &mut String,
+    action: &ActionDescriptor,
+    named: &BTreeMap<String, Value>,
+) {
+    let method = camel_case(&action.name);
+    let result = root_ts(&action.result_schema, named, true);
+    let args = action_args(action, named);
+    let signature = action_argument_signature(&args);
+    let passed = action_argument_names(&args);
+
+    out.push_str(&format!(
+        "/** {} */\n",
+        action.description.replace("*/", "* /").replace('\n', " ")
+    ));
+    out.push_str(&format!(
+        "export async function {method}({signature}): Promise<{result}> {{\n"
+    ));
+    out.push_str(&format!("\treturn defaultActions.{method}({passed});\n"));
     out.push_str("}\n\n");
 }

@@ -8,20 +8,43 @@ authors = ["omenta"]
 [[bin]]
 name = "pesa"
 path = "src/main.rs"
+required-features = ["cli"]
+
+[[bin]]
+name = "pesa-test-runtime"
+path = "src/bin/pesa_test_runtime.rs"
+required-features = ["test-runtime"]
+
+[features]
+default = ["cli", "mcp", "ws", "webroot", "self-test", "tls"]
+cli = [
+    "dep:pesa-axum",
+    "dep:clap",
+    "dep:dirs",
+    "dep:env_logger",
+    "dep:log",
+    "pesa-runtime/client",
+]
+mcp = ["cli", "pesa-axum/mcp"]
+ws = ["cli", "pesa-axum/ws"]
+webroot = ["cli", "pesa-axum/webroot"]
+self-test = ["pesa-core/self-test", "pesa-runtime/self-test"]
+tls = ["pesa-core/tls"]
+test-runtime = []
 
 [dependencies]
-pesa-core = { path = "../pesa-core" }
+pesa-core = { path = "../pesa-core", default-features = false }
 pesa-actions = { path = "../pesa-actions" }
-pesa-runtime = { path = "../pesa-runtime" }
-pesa-axum = { path = "../pesa-axum" }
+pesa-runtime = { path = "../pesa-runtime", default-features = false }
+pesa-axum = { path = "../pesa-axum", default-features = false, optional = true }
 anyhow = "1.0"
-clap = { version = "4.0", features = ["derive", "string"] }
+clap = { version = "4.0", features = ["derive", "string"], optional = true }
 tokio = { version = "1.45.1", features = ["full"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-dirs = "5.0"
-env_logger = "0.10"
-log = "0.4"
+dirs = { version = "5.0", optional = true }
+env_logger = { version = "0.10", optional = true }
+log = { version = "0.4", optional = true }
 
 [dev-dependencies]
 tempfile = "3.24.0"

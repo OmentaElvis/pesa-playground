@@ -136,7 +136,7 @@ pub async fn oauth(
         .one(&state.context.db)
         .await
         .map_err(|e| {
-            println!("{}", e);
+            eprintln!("{}", e);
             ApiError::new(
                 crate::server::MpesaError::InvalidAuthenticationPassed,
                 auth_error.to_string(),
@@ -167,7 +167,7 @@ pub async fn oauth(
     };
 
     if let Err(err) = new_access_token.insert(&state.context.db).await {
-        println!("{}", err);
+        eprintln!("{}", err);
     }
 
     Ok(Json(AuthResponse {

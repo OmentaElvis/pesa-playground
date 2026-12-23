@@ -1,3 +1,5 @@
+#![cfg(all(feature = "cli", feature = "mcp"))]
+
 use std::process::Stdio;
 use std::time::Duration;
 

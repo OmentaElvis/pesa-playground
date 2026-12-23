@@ -10,7 +10,8 @@ use tokio::time::timeout;
 use tracing::error;
 
 use super::{
-    context::{TestContext, TestMode},
+    TestMode,
+    context::TestContext,
     emitter::{
         MainUiEmitter, SelfTestEventSink, TestFinishPayload, TestPlanPayload, TestStartPayload,
         TestStatus, TestStepInfo, TestStepUpdatePayload,
@@ -18,16 +19,13 @@ use super::{
 };
 use crate::self_test::callback::CallbackManager;
 
+pub use super::{SELF_TEST_FINISH, SELF_TEST_PLAN, SELF_TEST_START, SELF_TEST_STEP_UPDATE};
+
 #[derive(Debug, Clone)]
 pub struct PanicReport {
     pub message: String,
     pub location: Option<String>,
 }
-
-pub const SELF_TEST_START: &str = "self_test_start";
-pub const SELF_TEST_PLAN: &str = "self_test_plan";
-pub const SELF_TEST_STEP_UPDATE: &str = "self_test_step_update";
-pub const SELF_TEST_FINISH: &str = "self_test_finish";
 
 /// Represents a single, sequential step in the self-test suite.
 ///

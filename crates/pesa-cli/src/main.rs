@@ -8,12 +8,15 @@ use std::time::Duration;
 use clap::{
     Arg, ArgAction, ArgMatches, Args, CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum,
 };
-use pesa_axum::mcp::{
-    McpBackend, McpHostConfig, McpOptions, McpProfile, McpRuntimeInfo, PesaMcpServer,
-};
+use pesa_axum::mcp::McpHostConfig;
+#[cfg(feature = "mcp")]
+use pesa_axum::mcp::{McpBackend, McpOptions, McpProfile, McpRuntimeInfo, PesaMcpServer};
 use pesa_axum::{ControlServerConfig, start_control_server, wait_for_shutdown_signal};
-use pesa_runtime::{ControlClient, Runtime, RuntimeConfig, RuntimeKind, discover_active_runtime};
+#[cfg(feature = "mcp")]
+use pesa_runtime::{ControlClient, Runtime, RuntimeConfig};
+use pesa_runtime::{RuntimeKind, discover_active_runtime};
 use serde_json::{Value, json};
+#[cfg(feature = "mcp")]
 use std::str::FromStr;
 
 use connection::{RuntimeConnection, StorageSelection};
@@ -62,6 +65,7 @@ enum Command {
     /// Start a headless control server
     Serve(ServeArgs),
     /// Run an MCP server over stdio for AI clients
+    #[cfg(feature = "mcp")]
     Mcp(McpArgs),
     /// Read control server health and readiness state
     Health,
@@ -102,26 +106,32 @@ struct ServeArgs {
     port: u16,
 
     /// Optional static web root to serve
+    #[cfg(feature = "webroot")]
     #[arg(long, value_name = "PATH")]
     webroot: Option<PathBuf>,
 
     /// Expose the MCP Streamable HTTP endpoint at /mcp
+    #[cfg(feature = "mcp")]
     #[arg(long)]
     mcp: bool,
 
     /// MCP tool profile: core or full
+    #[cfg(feature = "mcp")]
     #[arg(long, default_value = "core", value_parser = parse_mcp_profile)]
     mcp_profile: McpProfile,
 
     /// Restrict MCP to read-only actions
+    #[cfg(feature = "mcp")]
     #[arg(long)]
     mcp_read_only: bool,
 }
 
+#[cfg(feature = "mcp")]
 fn parse_mcp_profile(value: &str) -> Result<McpProfile, String> {
     McpProfile::from_str(value)
 }
 
+#[cfg(feature = "mcp")]
 #[derive(Args, Debug)]
 struct McpArgs {
     /// MCP tool profile: core or full
@@ -1052,21 +1062,30 @@ async fn run_serve(options: &CliOptions, args: ServeArgs, out: Output) -> Result
     }
 
     let storage = options.storage();
-    let mcp_options = McpOptions {
-        profile: args.mcp_profile,
-        read_only: args.mcp_read_only,
+    #[cfg(feature = "mcp")]
+    let mcp = {
+        let mcp_options = McpOptions {
+            profile: args.mcp_profile,
+            read_only: args.mcp_read_only,
+        };
+        if args.mcp {
+            McpHostConfig::enabled(mcp_options)
+        } else {
+            McpHostConfig::disabled()
+        }
     };
-    let mcp = if args.mcp {
-        McpHostConfig::enabled(mcp_options)
-    } else {
-        McpHostConfig::disabled()
-    };
+    #[cfg(not(feature = "mcp"))]
+    let mcp = McpHostConfig::disabled();
+    #[cfg(feature = "webroot")]
+    let webroot = args.webroot;
+    #[cfg(not(feature = "webroot"))]
+    let webroot = None;
     let config = ControlServerConfig {
         runtime: storage.runtime_config(),
         kind: RuntimeKind::Cli,
         host: args.host,
         port: args.port,
-        webroot: args.webroot,
+        webroot,
         mcp,
     };
     let mut server = start_control_server(config)
@@ -1074,6 +1093,7 @@ async fn run_serve(options: &CliOptions, args: ServeArgs, out: Output) -> Result
         .map_err(|err| CliError::Runtime(err.to_string()))?;
 
     let url = server.url();
+    #[cfg(feature = "ws")]
     let ws_url = if let Some(rest) = url.strip_prefix("https://") {
         format!("wss://{rest}/ws")
     } else if let Some(rest) = url.strip_prefix("http://") {
@@ -1081,6 +1101,8 @@ async fn run_serve(options: &CliOptions, args: ServeArgs, out: Output) -> Result
     } else {
         format!("{url}/ws")
     };
+    #[cfg(not(feature = "ws"))]
+    let ws_url: Option<String> = None;
     let mcp_status = server.mcp_status();
 
     let ready = json!({
@@ -1158,6 +1180,7 @@ async fn run_serve(options: &CliOptions, args: ServeArgs, out: Output) -> Result
         .map_err(|err| CliError::Runtime(err.to_string()))
 }
 
+#[cfg(feature = "mcp")]
 async fn run_mcp(options: &CliOptions, args: McpArgs) -> Result<(), CliError> {
     if options.spawn {
         return Err(CliError::Usage(
@@ -1401,7 +1424,11 @@ async fn run_with_connection(
     out: Output,
 ) -> Result<(), CliError> {
     match command {
-        Command::Serve(_) | Command::Actions(_) | Command::Mcp(_) => Err(CliError::Usage(
+        Command::Serve(_) | Command::Actions(_) => Err(CliError::Usage(
+            "command does not use a runtime connection".to_string(),
+        )),
+        #[cfg(feature = "mcp")]
+        Command::Mcp(_) => Err(CliError::Usage(
             "command does not use a runtime connection".to_string(),
         )),
         Command::Health => {
@@ -1656,6 +1683,7 @@ async fn run(cli: Cli) -> Result<(), CliError> {
 
     match command {
         Command::Serve(args) => run_serve(&options, args, out).await,
+        #[cfg(feature = "mcp")]
         Command::Mcp(args) => run_mcp(&options, args).await,
         Command::Actions(args) => run_actions_command(args, out),
         other => {

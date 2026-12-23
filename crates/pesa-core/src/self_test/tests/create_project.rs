@@ -146,10 +146,14 @@ impl TestStep for InitProjectTest {
 
         // === Start project sandbox ===
         let start = Instant::now();
-        let url =
-            crate::sandboxes::ui::start_sandbox(app, project.id, Some("127.0.0.1".to_string()))
-                .await
-                .context("Failed to start project sandbox")?;
+        let url = crate::sandboxes::ui::start_sandbox(
+            app,
+            project.id,
+            Some("127.0.0.1".to_string()),
+            None,
+        )
+        .await
+        .context("Failed to start project sandbox")?;
 
         let addr = url
             .strip_prefix("http://")

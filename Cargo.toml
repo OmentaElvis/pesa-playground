@@ -13,3 +13,11 @@ members = [
 [workspace.package]
 version = "1.4.1"
 edition = "2024"
+
+[profile.runtime-release]
+inherits = "release"
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

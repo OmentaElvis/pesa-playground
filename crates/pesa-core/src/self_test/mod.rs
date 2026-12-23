@@ -1,14 +1,39 @@
+#[cfg(feature = "self-test")]
 pub mod api_client;
+#[cfg(feature = "self-test")]
 pub mod callback;
+#[cfg(feature = "self-test")]
 pub mod context;
 pub mod emitter;
+#[cfg(feature = "self-test")]
 pub mod events;
+#[cfg(feature = "self-test")]
 pub mod macros;
+#[cfg(feature = "self-test")]
 pub mod runner;
+#[cfg(feature = "self-test")]
 pub mod tests;
 pub mod ui;
 
-#[cfg(test)]
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+pub const SELF_TEST_START: &str = "self_test_start";
+pub const SELF_TEST_PLAN: &str = "self_test_plan";
+pub const SELF_TEST_STEP_UPDATE: &str = "self_test_step_update";
+pub const SELF_TEST_FINISH: &str = "self_test_finish";
+pub const SELF_TEST_PROGRESS_LOG: &str = "self_test_progress_log";
+
+/// Specifies how the test database should be initialized.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+pub enum TestMode {
+    /// Clones the main application database for testing.
+    Clone,
+    /// Creates a fresh, empty database and applies all migrations.
+    Fresh,
+}
+
+#[cfg(all(test, feature = "self-test"))]
 mod test {
     use std::{sync::Arc, time::Duration};
 

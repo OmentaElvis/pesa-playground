@@ -83,7 +83,7 @@ pub async fn logging_middleware(
     }
 
     let log = builder.save(&state.context.db, &ids).await.map_err(|err| {
-        println!("{}", err);
+        eprintln!("{}", err);
 
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
