@@ -1,87 +1,71 @@
-import { provideListen, type Listen, type ListenerFn } from '$lib/api';
-import { connectionStore } from '../stores/connectionStore';
 import { footerWidgetStore } from '../stores/footerWidgetStore';
 import ConnectionStatusWidget from '../components/widgets/ConnectionStatusWidget.svelte';
+import {
+	startRuntimeSync,
+	type RuntimeEventEnvelope,
+	type RuntimeSnapshot,
+	type RuntimeTransport
+} from '$lib/runtime/sync';
 
-console.log('Providing Web (WebSocket) listen implementation');
+console.log('Providing Web (WebSocket) runtime transport');
 
-const eventListeners = new Map<string, Set<ListenerFn>>();
-let socket: WebSocket | null = null;
-let retryTimeout: any = null;
-let retryCount = 0;
-
-function connect() {
-	const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-	const url = `${protocol}//${window.location.host}/ws`;
-
-	console.log('[WebSocket] Attempting to connect...');
-	connectionStore.setStatus('connecting');
-
-	socket = new WebSocket(url);
-
-	socket.onopen = () => {
-		console.log('[WebSocket] Connection established.');
-		connectionStore.setStatus('connected');
-		retryCount = 0;
-		if (retryTimeout) {
-			clearTimeout(retryTimeout);
-			retryTimeout = null;
+const webTransport: RuntimeTransport = {
+	async snapshot() {
+		const response = await fetch('/snapshot');
+		if (!response.ok) {
+			const body = await response.json().catch(() => null);
+			const message = body?.error?.message || `HTTP error! status: ${response.status}`;
+			throw new Error(`Failed to load runtime snapshot: ${message}`);
 		}
-	};
+		return (await response.json()) as RuntimeSnapshot;
+	},
+	async connect(cursor, handlers) {
+		const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+		const url = `${protocol}//${window.location.host}/ws?cursor=${cursor}`;
+		console.log(`[WebSocket] Connecting from cursor ${cursor}...`);
 
-	socket.onmessage = (event) => {
-		try {
-			const parsed = JSON.parse(event.data);
-			if (parsed.event && eventListeners.has(parsed.event)) {
-				eventListeners.get(parsed.event)?.forEach((handler) => handler(parsed));
+		const socket = new WebSocket(url);
+		let closed = false;
+
+		socket.onopen = () => {
+			if (closed) return;
+			console.log('[WebSocket] Connection established.');
+			handlers.onOpen();
+		};
+
+		socket.onmessage = (event) => {
+			try {
+				const parsed = JSON.parse(event.data) as RuntimeEventEnvelope;
+				if (parsed && typeof parsed.event === 'string') {
+					handlers.onEvent(parsed);
+				}
+			} catch (error) {
+				console.error('[WebSocket] Failed to parse message:', error);
 			}
-		} catch (e) {
-			console.error('[WebSocket] Failed to parse message:', e);
-		}
-	};
+		};
 
-	socket.onclose = () => {
-		console.log('[WebSocket] Connection closed.');
-		connectionStore.setStatus('disconnected');
-		socket = null;
+		socket.onclose = () => {
+			if (closed) return;
+			closed = true;
+			console.log('[WebSocket] Connection closed.');
+			handlers.onClose();
+		};
 
-		// Exponential backoff retry logic
-		const delay = Math.min(1000 * Math.pow(2, retryCount), 30000); // Max 30 seconds
-		retryCount++;
-		console.log(`[WebSocket] Will attempt to reconnect in ${delay / 1000} seconds...`);
-		retryTimeout = setTimeout(connect, delay);
-	};
+		socket.onerror = (error) => {
+			console.error('[WebSocket] Error:', error);
+		};
 
-	socket.onerror = (err) => {
-		console.error('[WebSocket] Error:', err);
-		// onclose will be called automatically after an error, triggering the retry logic.
-	};
-}
-
-const webListen: Listen = async (event, handler) => {
-	if (!eventListeners.has(event)) {
-		eventListeners.set(event, new Set());
+		return {
+			close() {
+				if (closed) return;
+				closed = true;
+				socket.close();
+			}
+		};
 	}
-	eventListeners.get(event)?.add(handler);
-
-	// Return an unlisten function
-	return () => {
-		if (eventListeners.has(event)) {
-			eventListeners.get(event)?.delete(handler);
-			if (eventListeners.get(event)?.size === 0) {
-				eventListeners.delete(event);
-			}
-		}
-	};
 };
 
-// --- Initialization ---
-
-// Provide the listen implementation to the rest of the app
-provideListen(webListen);
-
-// Start the WebSocket connection
-connect();
+startRuntimeSync(webTransport);
 
 // Register the connection status widget in the footer
 footerWidgetStore.register({

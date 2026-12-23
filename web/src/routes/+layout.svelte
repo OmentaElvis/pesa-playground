@@ -35,6 +35,7 @@
 	import { settings } from '$lib/stores/settings';
 	import TransactionsNotification from '$lib/components/TransactionsNotification.svelte';
 	import { initSandboxStatus } from '$lib/stores/sandboxStatus';
+	import { waitForRuntimeReady } from '$lib/runtime/sync';
 	import { get } from 'svelte/store';
 
 	const keymapManager: KeymapManager = createKeymapManager();
@@ -73,6 +74,7 @@
 	let showSplash = $state(true); // State for splash screen visibility
 
 	onMount(async () => {
+		await waitForRuntimeReady();
 		await settings.init();
 		initSandboxStatus();
 		const appSettings = get(settings);

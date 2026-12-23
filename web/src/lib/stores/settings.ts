@@ -1,5 +1,5 @@
 import { writable, type Writable } from 'svelte/store';
-import { type AppSettings, LogLevel, Theme, getSettings, setSettings, listen } from '$lib/api';
+import { type AppSettings, LogLevel, Theme, setSettings, listen } from '$lib/api';
 import { toast } from 'svelte-sonner';
 
 // Default settings
@@ -22,16 +22,8 @@ function createSettingsStore(): SettingsStore {
 	return {
 		subscribe,
 		update,
-		// Initialize the store by fetching from backend
+		// Attach to runtime updates after the initial snapshot has hydrated the store.
 		init: async () => {
-			try {
-				const initialSettings = await getSettings();
-				set(initialSettings);
-			} catch (error) {
-				console.error('Failed to load initial settings:', error);
-			}
-
-			// Listen for settings updates from the backend
 			await listen<AppSettings>('settings_updated', ({ payload }) => {
 				set(payload);
 			});

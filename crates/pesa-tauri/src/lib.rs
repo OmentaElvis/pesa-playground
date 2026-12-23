@@ -1,7 +1,7 @@
 use pesa_axum::mcp::{McpHostConfig, McpOptions, McpStatus};
 use pesa_axum::{ControlServer, ControlServerConfig, start_control_server};
 use pesa_core::AppContext;
-use pesa_runtime::{RuntimeConfig, RuntimeKind, SharedRuntime, default_data_dir};
+use pesa_runtime::{RuntimeConfig, RuntimeEventBus, RuntimeKind, SharedRuntime, default_data_dir};
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 
@@ -19,6 +19,7 @@ async fn close_splashscreen(window: tauri::Window) {
 pub struct TauriAppState {
     pub runtime: SharedRuntime,
     pub context: Arc<AppContext>,
+    pub events: Arc<RuntimeEventBus>,
     pub control: Arc<tokio::sync::Mutex<Option<ControlServer>>>,
 }
 
@@ -40,6 +41,23 @@ async fn action(
 #[tauri::command]
 async fn reboot(app_handle: AppHandle) {
     app_handle.restart();
+}
+
+#[tauri::command]
+async fn runtime_snapshot(
+    state: State<'_, TauriAppState>,
+) -> Result<pesa_runtime::RuntimeSnapshot, String> {
+    pesa_runtime::build_snapshot(&state.context, &state.events)
+        .await
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn runtime_events_since(cursor: Option<u64>, state: State<'_, TauriAppState>) -> serde_json::Value {
+    serde_json::json!({
+        "cursor": state.events.cursor(),
+        "events": state.events.history_since(cursor),
+    })
 }
 
 #[tauri::command]
@@ -86,13 +104,14 @@ pub fn run() {
                 let control = Arc::new(tokio::sync::Mutex::new(Some(server)));
 
                 let event_handle = handle.clone();
+                let forward_events = events.clone();
                 tauri::async_runtime::spawn(async move {
-                    let mut receiver = events.subscribe_live();
+                    let mut receiver = forward_events.subscribe_live();
                     loop {
                         match receiver.recv().await {
                             Ok(event) => {
                                 if let Err(err) =
-                                    event_handle.emit(&event.event, event.payload.clone())
+                                    event_handle.emit("runtime_event", event.envelope())
                                 {
                                     eprintln!(
                                         "Failed to forward runtime event '{}': {:?}",
@@ -125,6 +144,7 @@ pub fn run() {
                 app.manage(TauriAppState {
                     runtime,
                     context: context_clone,
+                    events,
                     control,
                 });
             });
@@ -169,7 +189,9 @@ pub fn run() {
             close_splashscreen,
             reboot,
             action,
-            mcp_status
+            mcp_status,
+            runtime_snapshot,
+            runtime_events_since
         ]);
 
     app.run(tauri::generate_context!())

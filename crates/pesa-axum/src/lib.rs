@@ -8,7 +8,7 @@ use anyhow::Context;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Query, State};
 use axum::http::{Request, StatusCode};
-use axum::response::Response;
+use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router, middleware};
 #[cfg(feature = "ws")]
@@ -492,6 +492,7 @@ pub fn build_router(state: ControlServerState, webroot: Option<PathBuf>) -> Rout
     #[allow(unused_mut)]
     let mut app = Router::new()
         .route("/health", get(health_handler))
+        .route("/snapshot", get(snapshot_handler))
         .route("/rpc", post(rpc_handler))
         .route("/events", get(events_handler))
         .route("/events/wait", post(events_wait_handler));
@@ -544,6 +545,22 @@ async fn health_handler(State(state): State<ControlServerState>) -> Json<Value> 
         "mcp_profile": mcp.profile,
         "mcp_read_only": mcp.read_only,
     }))
+}
+
+async fn snapshot_handler(State(state): State<ControlServerState>) -> Response {
+    match pesa_runtime::build_snapshot(&state.core_context, &state.events).await {
+        Ok(snapshot) => Json(snapshot).into_response(),
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({
+                "error": {
+                    "kind": "snapshot",
+                    "message": err.to_string(),
+                }
+            })),
+        )
+            .into_response(),
+    }
 }
 
 #[derive(Deserialize)]

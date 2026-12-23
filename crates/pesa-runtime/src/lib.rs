@@ -4,6 +4,7 @@ mod client;
 mod discovery;
 mod event_bus;
 mod prompts;
+mod snapshot;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -28,6 +29,7 @@ pub use discovery::{
 };
 pub use event_bus::{EventSubscription, RuntimeEvent, RuntimeEventBus};
 pub use prompts::{AutoStkResponse, RuntimeStkPromptBroker, StkPromptPolicy};
+pub use snapshot::{RuntimeSnapshot, build_snapshot};
 
 #[derive(Debug, Clone)]
 pub enum StorageConfig {

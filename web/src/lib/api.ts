@@ -33,7 +33,13 @@ export * from './generated/contract';
 export const isApiReady = writable(false);
 
 export type UnlistenFn = () => Promise<void> | void;
-export type ListenerFn<T = any> = (event: { event: string; payload: T }) => void;
+export type ListenerFn<T = any> = (event: {
+	event: string;
+	payload: T;
+	version?: number;
+	seq?: number;
+	emitted_at?: string;
+}) => void;
 export type Listen = <T = any>(event: string, handler: ListenerFn<T>) => Promise<UnlistenFn>;
 
 const defaultListen: Listen = async (event) => {

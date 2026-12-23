@@ -1,4 +1,4 @@
-import { provideInvoke, isApiReady, type Invoke } from '../api';
+import { provideInvoke, type Invoke } from '../api';
 import { invoke } from '@tauri-apps/api/core';
 
 const platformCommands = new Set(['close_splashscreen', 'reboot', 'mcp_status']);
@@ -11,4 +11,3 @@ const actionInvoke: Invoke = <T = unknown>(cmd: string, args?: unknown) => {
 };
 
 provideInvoke(actionInvoke);
-isApiReady.set(true);

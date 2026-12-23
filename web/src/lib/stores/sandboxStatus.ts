@@ -42,7 +42,33 @@ export async function getSandboxes() {
 
 export const sandboxes = writable<Map<number, SandboxInfo>>(new Map());
 
+let hydrated = false;
 let initialized = false;
+
+export function hydrateSandboxes(
+	list: Array<{
+		project_id: number;
+		port: number;
+		error?: string | null;
+		status: string;
+	}>,
+	projects: Array<{ id: number; name: string }>
+) {
+	const projectNames = new Map(projects.map((project) => [project.id, project.name]));
+	const map = new Map<number, SandboxInfo>();
+	for (const info of list) {
+		map.set(info.project_id, {
+			name: projectNames.get(info.project_id) ?? `Project ${info.project_id}`,
+			project_id: info.project_id,
+			host: '127.0.0.1',
+			port: info.port,
+			status: info.status as SandboxStatus,
+			error: info.error ?? undefined
+		});
+	}
+	sandboxes.set(map);
+	hydrated = true;
+}
 
 export function initSandboxStatus() {
 	if (initialized) {
@@ -79,6 +105,8 @@ export function initSandboxStatus() {
 		});
 	});
 
-	getSandboxes();
+	if (!hydrated) {
+		getSandboxes();
+	}
 	initialized = true;
 }

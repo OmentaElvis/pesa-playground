@@ -274,6 +274,20 @@ async fn headless_server_action_event_and_stk_flow() {
     let running = json_attached(&url, &["sandbox", "list"]).await;
     assert_eq!(running.as_array().unwrap().len(), 1);
 
+    let snapshot_response = reqwest::get(format!("{url}/snapshot"))
+        .await
+        .expect("fetch runtime snapshot");
+    assert!(snapshot_response.status().is_success());
+    let snapshot: Value = snapshot_response.json().await.expect("parse runtime snapshot");
+    assert!(snapshot["cursor"].as_u64().unwrap() >= 3);
+    assert_eq!(snapshot["users"].as_array().unwrap().len(), 2);
+    assert_eq!(snapshot["businesses"].as_array().unwrap().len(), 1);
+    assert_eq!(snapshot["projects"].as_array().unwrap().len(), 1);
+    assert_eq!(snapshot["sandboxes"].as_array().unwrap().len(), 1);
+    assert!(snapshot["settings"].is_object());
+    assert!(snapshot["api_logs"].is_array());
+    assert!(snapshot["pending_stk_prompts"].is_array());
+
     json_attached(&url, &["sandbox", "stop", "1"]).await;
 
     let events = json_attached(&url, &["events", "list"]).await;
