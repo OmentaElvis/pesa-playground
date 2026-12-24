@@ -142,3 +142,14 @@
 	font-weight: 500;
 	font-style: normal;
 }
+
+.prose pre,
+.prose pre code {
+	font-family: 'JetBrainsMonoNL-Medium', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+		monospace;
+	font-weight: 500;
+}
+
+.prose pre code {
+	color: #e6e7e9;
+}
