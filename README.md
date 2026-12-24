@@ -136,6 +136,27 @@ Good for containerized workflow.
     ```
     Note: Ports `800*` are dependent on the project ID. For example, project 1 will open port `8001`.
 
+    To start the container with predictable credentials, users, and sandbox port, set the same bootstrap environment values for Pesa Playground and the application under test:
+
+    ```bash
+    docker run --init --rm \
+      -p 3001:3000 -p 8100:8100 \
+      -e PESA_SANDBOX_HOST=0.0.0.0 \
+      -e PESA_SANDBOX_PORT=8100 \
+      -e PESA_SHORTCODE=600001 \
+      -e PESA_CONSUMER_KEY=fixed-consumer-key \
+      -e PESA_CONSUMER_SECRET=fixed-consumer-secret \
+      -e PESA_PASSKEY=fixed-passkey \
+      -e PESA_CALLBACK_URL=http://host.docker.internal:4000/mpesa/callback \
+      -e PESA_USER_COUNT=2 \
+      -e PESA_FIRST_USER_PHONE=254700000111 \
+      -e PESA_USER_BALANCE=1000 \
+      -e PESA_USER_PIN=1234 \
+      ghcr.io/omentaelvis/pesa-playground:latest
+    ```
+
+    The container logs a concise bootstrap summary and can write the resolved manifest to a shared file with `PESA_BOOTSTRAP_OUT`. See the [CLI documentation](crates/pesa-cli/README.md) for the full bootstrap configuration reference and the [Docker Compose example](docker/docker-compose.example.yml) for a Compose setup.
+
 ### Prebuilt Binaries
 
 You can download prebuilt binaries directly from the [Releases page](https://github.com/OmentaElvis/pesa-playground/releases) on GitHub.
@@ -180,6 +201,14 @@ pesa --memory self-test
 See [`crates/pesa-cli/README.md`](crates/pesa-cli/README.md) for runtime modes,
 runtime discovery, all commands, headless scripted workflows, output formats,
 and exit codes.
+
+`pesa serve`, the Docker runtime, `pesa-test-runtime`, and the Node test client
+share one startup bootstrap configuration. Pass `PESA_BOOTSTRAP` as JSON, set
+`PESA_BOOTSTRAP_FILE` to a JSON file, or use flat variables such as
+`PESA_SHORTCODE`, `PESA_CONSUMER_KEY`, `PESA_CONSUMER_SECRET`, `PESA_PASSKEY`,
+`PESA_SANDBOX_PORT`, and `PESA_USER_COUNT`. The same values can be given to an
+external application under test so both processes know the exact credentials,
+callback URLs, generated users, and sandbox address before requests begin.
 
 ### MCP for AI clients
 

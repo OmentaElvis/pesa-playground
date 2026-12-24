@@ -45,6 +45,14 @@ pub struct CreateProject {
     pub prefix: Option<String>,
 }
 
+/// Optional fixed credentials used by explicit bootstrap provisioning.
+#[derive(Debug, Clone, Default)]
+pub struct ProjectCredentialOverrides {
+    pub consumer_key: Option<String>,
+    pub consumer_secret: Option<String>,
+    pub passkey: Option<String>,
+}
+
 #[derive(Serialize, Deserialize, Debug, Default, Clone, JsonSchema)]
 pub struct UpdateProject {
     pub name: Option<String>,
@@ -124,6 +132,17 @@ impl Project {
     where
         C: ConnectionTrait,
     {
+        Self::create_with_credentials(db, input, ProjectCredentialOverrides::default()).await
+    }
+
+    pub async fn create_with_credentials<C>(
+        db: &C,
+        input: CreateProject,
+        credentials: ProjectCredentialOverrides,
+    ) -> anyhow::Result<ProjectDetails>
+    where
+        C: ConnectionTrait,
+    {
         use sea_orm::ActiveModelTrait;
         use sea_orm::ActiveValue::Set;
 
@@ -144,7 +163,16 @@ impl Project {
             .await
             .context("Failed to create project")?;
 
-        let key = crate::api_keys::ApiKey::generate(project.id);
+        let mut key = crate::api_keys::ApiKey::generate(project.id);
+        if let Some(consumer_key) = credentials.consumer_key {
+            key.consumer_key = consumer_key;
+        }
+        if let Some(consumer_secret) = credentials.consumer_secret {
+            key.consumer_secret = consumer_secret;
+        }
+        if let Some(passkey) = credentials.passkey {
+            key.passkey = passkey;
+        }
         let key = ApiKey::create(db, key)
             .await
             .context("Failed to create api keys")?;
@@ -163,6 +191,45 @@ impl Project {
             passkey: key.passkey,
             business_id: project.business_id,
         })
+    }
+
+    pub async fn ensure_credentials<C>(
+        db: &C,
+        project_id: u32,
+        credentials: ProjectCredentialOverrides,
+    ) -> anyhow::Result<ProjectDetails>
+    where
+        C: ConnectionTrait,
+    {
+        let mut key = crate::api_keys::ApiKey::read_by_project_id(db, project_id)
+            .await
+            .context("Failed to read project API keys")?
+            .ok_or_else(|| anyhow::anyhow!("API keys for project {project_id} not found"))?;
+        let mut changed = false;
+        if let Some(consumer_key) = credentials.consumer_key {
+            if key.consumer_key != consumer_key {
+                key.consumer_key = consumer_key;
+                changed = true;
+            }
+        }
+        if let Some(consumer_secret) = credentials.consumer_secret {
+            if key.consumer_secret != consumer_secret {
+                key.consumer_secret = consumer_secret;
+                changed = true;
+            }
+        }
+        if let Some(passkey) = credentials.passkey {
+            if key.passkey != passkey {
+                key.passkey = passkey;
+                changed = true;
+            }
+        }
+        if changed {
+            crate::api_keys::ApiKey::update(db, &key)
+                .await
+                .context("Failed to update project API keys")?;
+        }
+        Self::get_details(db, project_id).await
     }
 
     pub async fn get_all<C>(db: &C) -> anyhow::Result<Vec<ProjectSummary>>

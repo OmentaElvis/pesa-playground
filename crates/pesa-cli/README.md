@@ -153,11 +153,108 @@ With `--json`, stdout is a newline-delimited JSON stream. The first line is a
 compact readiness object:
 
 ```json
-{"type":"ready","ready":true,"url":"http://127.0.0.1:43609","host":"127.0.0.1","port":43609,"runtime_kind":"cli","storage":"memory","data_dir":null,"version":"1.4.1","health_url":"http://127.0.0.1:43609/health","rpc_url":"http://127.0.0.1:43609/rpc","events_url":"http://127.0.0.1:43609/events","events_wait_url":"http://127.0.0.1:43609/events/wait","websocket_url":"ws://127.0.0.1:43609/ws","mcp_enabled":false,"mcp_url":null,"mcp_profile":"core","mcp_read_only":false}
+{"type":"ready","ready":true,"url":"http://127.0.0.1:43609","host":"127.0.0.1","port":43609,"runtime_kind":"cli","storage":"memory","data_dir":null,"version":"1.4.1","health_url":"http://127.0.0.1:43609/health","rpc_url":"http://127.0.0.1:43609/rpc","events_url":"http://127.0.0.1:43609/events","events_wait_url":"http://127.0.0.1:43609/events/wait","websocket_url":"ws://127.0.0.1:43609/ws","mcp_enabled":false,"mcp_url":null,"mcp_profile":"core","mcp_read_only":false,"bootstrap":null}
 ```
 
 Subsequent stdout lines are NDJSON `sandbox_status` events. Logs are written to
 stderr. Without `--json`, readiness is printed as readable text.
+
+#### Startup bootstrap configuration
+
+`pesa serve`, `pesa-axum`, the Docker image, and `pesa-test-runtime` read the
+same optional bootstrap configuration from the environment. When present, the
+runtime provisions the business, project, credentials, sandbox, and users before
+reporting readiness.
+
+Use `PESA_BOOTSTRAP` for inline JSON or `PESA_BOOTSTRAP_FILE` for a JSON file.
+Both cannot be set at the same time. Full configuration example:
+
+```json
+{
+  "business": {
+    "name": "Checkout Test Business",
+    "shortCode": "600001",
+    "workingBalance": 100000,
+    "utilityBalance": 1000,
+    "paybill": {
+      "validationUrl": "http://app:4000/c2b/validate",
+      "confirmationUrl": "http://app:4000/c2b/confirm"
+    },
+    "till": {
+      "number": "600001",
+      "responseType": "Completed",
+      "locationDescription": "Nairobi"
+    }
+  },
+  "project": {
+    "name": "Checkout Test Project",
+    "callbackUrl": "http://app:4000/mpesa/callback",
+    "prefix": "test_",
+    "simulationMode": "Realistic",
+    "stkDelay": 0,
+    "txnDelay": 0,
+    "credentials": {
+      "consumerKey": "fixed-consumer-key",
+      "consumerSecret": "fixed-consumer-secret",
+      "passkey": "fixed-passkey"
+    }
+  },
+  "sandbox": {
+    "host": "127.0.0.1",
+    "port": 8100
+  },
+  "users": {
+    "count": 2,
+    "firstPhone": "254700000111",
+    "balance": 1000,
+    "pin": "1234",
+    "explicit": [
+      {
+        "name": "Alice",
+        "phone": "254700000501",
+        "balance": 500,
+        "pin": "4321"
+      }
+    ]
+  }
+}
+```
+
+Common flat environment variables overlay `PESA_BOOTSTRAP` or
+`PESA_BOOTSTRAP_FILE`:
+
+- Business: `PESA_BUSINESS_NAME`, `PESA_SHORTCODE`, `PESA_WORKING_BALANCE`, `PESA_UTILITY_BALANCE`
+- Paybill callbacks: `PESA_PAYBILL_RESPONSE_TYPE`, `PESA_PAYBILL_VALIDATION_URL`, `PESA_PAYBILL_CONFIRMATION_URL`
+- Till: `PESA_TILL_NUMBER`, `PESA_TILL_RESPONSE_TYPE`, `PESA_TILL_VALIDATION_URL`, `PESA_TILL_CONFIRMATION_URL`, `PESA_TILL_LOCATION_DESCRIPTION`
+- Project: `PESA_PROJECT_NAME`, `PESA_CALLBACK_URL`, `PESA_PROJECT_PREFIX`, `PESA_SIMULATION_MODE`, `PESA_STK_DELAY`, `PESA_TXN_DELAY`
+- Credentials: `PESA_CONSUMER_KEY`, `PESA_CONSUMER_SECRET`, `PESA_PASSKEY`
+- Sandbox: `PESA_SANDBOX_HOST`, `PESA_SANDBOX_PORT`, `PESA_SANDBOX_AUTO_START`
+- Users: `PESA_USER_COUNT`, `PESA_FIRST_USER_PHONE`, `PESA_USER_BALANCE`, `PESA_USER_PIN`, `PESA_USERS_JSON`
+- Lifecycle: `PESA_BOOTSTRAP_RESET`, `PESA_BOOTSTRAP_OUT`
+
+Precedence is programmatic options (for the Node test client) or
+`PESA_BOOTSTRAP_OVERRIDE` (internal), then flat `PESA_*` variables, then
+`PESA_BOOTSTRAP` or `PESA_BOOTSTRAP_FILE`, then defaults. `PESA_SANDBOX_PORT`
+pins the sandbox to that port and fails startup if it cannot bind; use `0` for
+an OS-assigned port. `PESA_SANDBOX_AUTO_START=false` provisions everything
+without starting the sandbox. `PESA_BOOTSTRAP_RESET=true` clears existing data
+before applying the configuration.
+
+Explicit credential fields are used as provided; omitted fields are generated.
+Users are deterministic: `firstPhone` plus sequential phone numbers for
+`count`, with configured balance and PIN, and any explicit users created exactly
+as listed. File-backed runtimes reuse matching records on restart and update
+configured mutable fields and explicit credentials on those records.
+
+With `--json`, the ready line includes a `bootstrap` object with the resolved
+business, project, credentials, sandbox, and users. `PESA_BOOTSTRAP_OUT` writes
+the same manifest to a file for an external process. `pesa serve` and the
+`pesa-axum`/Docker runtimes log a concise bootstrap summary.
+
+For Docker, bind the sandbox inside the container with
+`PESA_SANDBOX_HOST=0.0.0.0`, pin `PESA_SANDBOX_PORT`, and publish the same port
+with `-p <port>:<port>`. A [Docker Compose example](../../docker/docker-compose.example.yml)
+is included in the repository.
 
 ### `pesa mcp`
 

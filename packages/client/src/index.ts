@@ -75,13 +75,32 @@ export interface ProjectOptions {
   txnDelay?: number;
 }
 
+export interface CredentialsOptions {
+  consumerKey?: string;
+  consumerSecret?: string;
+  passkey?: string;
+}
+
+export interface UserBootstrapOptions {
+  count?: number;
+  firstPhone?: string | number;
+  balance?: number;
+  pin?: string | number;
+  explicit?: UserOptions[];
+}
+
+export interface SandboxOptions {
+  host?: string;
+  port?: number;
+  autoStart?: boolean;
+}
+
 export interface StartPesaOptions {
-  sandbox?: {
-    host?: string;
-    port?: number;
-  };
+  sandbox?: SandboxOptions;
   business?: BusinessOptions;
   project?: ProjectOptions;
+  credentials?: CredentialsOptions;
+  users?: UserBootstrapOptions;
   pesaBin?: string;
   env?: NodeJS.ProcessEnv;
   readyTimeoutMs?: number;
@@ -134,6 +153,39 @@ export interface User {
   createdAt: string;
   registeredAt: string;
   lastSwapDate?: string | null;
+}
+
+export interface BootstrapProject {
+  id: number;
+  name: string;
+  businessId: number;
+  callbackUrl?: string | null;
+  prefix?: string | null;
+  simulationMode: string;
+  stkDelay: number;
+  txnDelay: number;
+}
+
+export interface BootstrapSandbox {
+  host: string;
+  port: number;
+  url: string;
+}
+
+export interface BootstrapUser {
+  id: number;
+  name: string;
+  phone: string;
+  balance: number;
+  pin: string;
+}
+
+export interface PesaBootstrap {
+  business: Business;
+  project: BootstrapProject;
+  credentials: PesaCredentials;
+  sandbox: BootstrapSandbox | null;
+  users: BootstrapUser[];
 }
 
 export interface Transaction {
@@ -263,6 +315,7 @@ type PesaOverrides = {
   readonly url: string;
   readonly credentials: PesaCredentials;
   readonly business: Business;
+  readonly bootstrap: PesaBootstrap;
   readonly users: UsersResource;
   readonly transactions: TransactionsResource;
   readonly stk: StkResource;
@@ -300,10 +353,40 @@ export class PesaControlError extends Error {
   }
 }
 
+interface WireBootstrapTill {
+  id: number;
+  businessId: number;
+  tillNumber: number;
+  responseType?: string | null;
+  validationUrl?: string | null;
+  confirmationUrl?: string | null;
+  locationDescription?: string | null;
+  createdAt: string;
+}
+
+interface WireBootstrapBusiness {
+  id: number;
+  name: string;
+  shortCode: string;
+  chargesAmount: number;
+  workingBalance: number;
+  utilityBalance: number;
+  till?: WireBootstrapTill | null;
+}
+
+interface WireBootstrapResult {
+  business: WireBootstrapBusiness;
+  project: BootstrapProject;
+  credentials: PesaCredentials;
+  sandbox?: BootstrapSandbox | null;
+  users: BootstrapUser[];
+}
+
 interface ReadyFrame {
   type: "ready";
   protocol: number;
   version?: string;
+  bootstrap?: WireBootstrapResult | null;
   [key: string]: unknown;
 }
 
@@ -350,7 +433,7 @@ function connectRuntime(
   bin: string,
   env: NodeJS.ProcessEnv,
   readyTimeoutMs: number,
-): Promise<RuntimeProtocol> {
+): Promise<{ runtime: RuntimeProtocol; ready: ReadyFrame }> {
   return new Promise((resolve, reject) => {
     const child = spawn(bin, [], {
       env,
@@ -494,7 +577,7 @@ function connectRuntime(
           throw new Error("Pesa Playground test runtime closed during startup");
         }
 
-        resolve({
+        const protocol: RuntimeProtocol = {
           request<T = unknown>(
             method: string,
             fields: Record<string, unknown> = {},
@@ -575,7 +658,8 @@ function connectRuntime(
             await exitPromise;
             closed = true;
           },
-        });
+        };
+        resolve({ runtime: protocol, ready: readyFrame });
       })
       .catch((error: Error) => {
         child.kill("SIGKILL");
@@ -685,10 +769,118 @@ function resolveRuntimeBinary(explicitBinary?: string): string {
   );
 }
 
+function buildBootstrapOverride(options: StartPesaOptions): Json {
+  const override: Json = {};
+
+  if (options.business) {
+    const business: Json = {};
+    if (options.business.name !== undefined) business.name = options.business.name;
+    if (options.business.shortCode !== undefined) business.shortCode = String(options.business.shortCode);
+    if (options.business.workingBalance !== undefined) business.workingBalance = options.business.workingBalance;
+    if (options.business.utilityBalance !== undefined) business.utilityBalance = options.business.utilityBalance;
+    if (options.business.till !== undefined && options.business.till !== false) {
+      if (options.business.till === true) {
+        business.till = {};
+      } else if (typeof options.business.till === "object") {
+        const till: Json = {};
+        const source = options.business.till;
+        if (source.number !== undefined) till.number = String(source.number);
+        if (source.responseType !== undefined) till.responseType = source.responseType;
+        if (source.validationUrl !== undefined) till.validationUrl = source.validationUrl;
+        if (source.confirmationUrl !== undefined) till.confirmationUrl = source.confirmationUrl;
+        if (source.locationDescription !== undefined) till.locationDescription = source.locationDescription;
+        business.till = till;
+      } else {
+        business.till = { number: String(options.business.till) };
+      }
+    }
+    if (Object.keys(business).length > 0) override.business = business;
+  }
+
+  if (options.project) {
+    const project: Json = {};
+    if (options.project.name !== undefined) project.name = options.project.name;
+    if (options.project.callbackUrl !== undefined) project.callbackUrl = options.project.callbackUrl;
+    if (options.project.prefix !== undefined) project.prefix = options.project.prefix;
+    if (options.project.simulationMode !== undefined) project.simulationMode = options.project.simulationMode;
+    if (options.project.stkDelay !== undefined) project.stkDelay = options.project.stkDelay;
+    if (options.project.txnDelay !== undefined) project.txnDelay = options.project.txnDelay;
+    if (Object.keys(project).length > 0) override.project = project;
+  }
+
+  if (options.credentials) {
+    const credentials: Json = {};
+    if (options.credentials.consumerKey !== undefined) credentials.consumerKey = options.credentials.consumerKey;
+    if (options.credentials.consumerSecret !== undefined) credentials.consumerSecret = options.credentials.consumerSecret;
+    if (options.credentials.passkey !== undefined) credentials.passkey = options.credentials.passkey;
+    if (Object.keys(credentials).length > 0) {
+      override.project = { ...(override.project ?? {}), credentials };
+    }
+  }
+
+  if (options.users) {
+    const users: Json = {};
+    if (options.users.count !== undefined) users.count = options.users.count;
+    if (options.users.firstPhone !== undefined) users.firstPhone = String(options.users.firstPhone);
+    if (options.users.balance !== undefined) users.balance = options.users.balance;
+    if (options.users.pin !== undefined) users.pin = String(options.users.pin);
+    if (options.users.explicit !== undefined) {
+      users.explicit = options.users.explicit.map((user) => {
+        const explicit: Json = {};
+        if (user.name !== undefined) explicit.name = user.name;
+        if (user.phone !== undefined) explicit.phone = String(user.phone);
+        if (user.balance !== undefined) explicit.balance = user.balance;
+        if (user.pin !== undefined) explicit.pin = String(user.pin);
+        return explicit;
+      });
+    }
+    if (Object.keys(users).length > 0) override.users = users;
+  }
+
+  if (options.sandbox) {
+    const sandbox: Json = {};
+    if (options.sandbox.host !== undefined) sandbox.host = options.sandbox.host;
+    if (options.sandbox.port !== undefined) sandbox.port = options.sandbox.port;
+    if (options.sandbox.autoStart !== undefined) sandbox.autoStart = options.sandbox.autoStart;
+    if (Object.keys(sandbox).length > 0) override.sandbox = sandbox;
+  }
+
+  return override;
+}
+
+function mapBootstrapBusiness(raw: WireBootstrapBusiness): Business {
+  const till = raw.till
+    ? {
+        id: raw.till.id,
+        businessId: raw.till.businessId,
+        tillNumber: raw.till.tillNumber,
+        responseType: raw.till.responseType ?? null,
+        validationUrl: raw.till.validationUrl ?? null,
+        confirmationUrl: raw.till.confirmationUrl ?? null,
+        locationDescription: raw.till.locationDescription ?? null,
+        createdAt: raw.till.createdAt,
+      }
+    : undefined;
+  return {
+    id: raw.id,
+    name: raw.name,
+    shortCode: raw.shortCode,
+    chargesAmount: raw.chargesAmount,
+    workingBalance: raw.workingBalance,
+    utilityBalance: raw.utilityBalance,
+    till,
+  };
+}
+
 export async function startPesa(options: StartPesaOptions = {}): Promise<Pesa> {
   const bin = resolveRuntimeBinary(options.pesaBin);
   const readyTimeoutMs = options.readyTimeoutMs ?? 30_000;
-  const runtime = await connectRuntime(bin, options.env ?? process.env, readyTimeoutMs);
+  const nodeBootstrap = buildBootstrapOverride(options);
+  const runtimeEnv: NodeJS.ProcessEnv = {
+    ...(options.env ?? process.env),
+    PESA_BOOTSTRAP_OVERRIDE: JSON.stringify(nodeBootstrap),
+  };
+  const { runtime, ready } = await connectRuntime(bin, runtimeEnv, readyTimeoutMs);
 
   const state = {
     url: "",
@@ -699,6 +891,7 @@ export async function startPesa(options: StartPesaOptions = {}): Promise<Pesa> {
       shortCode: "",
     } as PesaCredentials,
     business: null as unknown as Business,
+    bootstrap: null as unknown as PesaBootstrap,
     projectId: 0,
   };
   let shortCodeCounter = 600000;
@@ -888,39 +1081,40 @@ export async function startPesa(options: StartPesaOptions = {}): Promise<Pesa> {
     };
   };
 
-  const provision = async (): Promise<void> => {
+  const applyBootstrapResult = (raw: WireBootstrapResult) => {
     shortCodeCounter = 600000;
     phoneCounter = 1;
-    const business = await createBusinessInternal(options.business);
-    const projectOptions = options.project ?? {};
-    const project = await actions.createProject({
-      business_id: business.id,
-      name: projectOptions.name ?? "Test Project",
-      callback_url: projectOptions.callbackUrl ?? null,
-      prefix: projectOptions.prefix ?? null,
-      simulation_mode: projectOptions.simulationMode ?? "Realistic",
-      stk_delay: projectOptions.stkDelay ?? 0,
-      txn_delay: projectOptions.txnDelay ?? 0,
-    });
-    const sandboxUrl = await actions.startSandbox(
-      project.id,
-      options.sandbox?.host ?? null,
-      options.sandbox?.port ?? null,
-    );
+    const business = mapBootstrapBusiness(raw.business);
     state.business = business;
-    state.projectId = project.id;
-    state.url = sandboxUrl.replace(/\/+$/, "");
-    state.credentials = {
-      consumerKey: project.consumer_key,
-      consumerSecret: project.consumer_secret,
-      passkey: project.passkey,
-      shortCode: business.shortCode,
-      ...(business.till ? { tillNumber: business.till.tillNumber } : {}),
+    state.projectId = raw.project.id;
+    state.url = (raw.sandbox?.url ?? "").replace(/\/+$/, "");
+    state.credentials = raw.credentials;
+    state.bootstrap = {
+      business,
+      project: raw.project,
+      credentials: raw.credentials,
+      sandbox: raw.sandbox ?? null,
+      users: raw.users,
     };
+
+    const shortCodeValue = Number(business.shortCode);
+    if (Number.isInteger(shortCodeValue) && shortCodeValue >= 600000) {
+      shortCodeCounter = shortCodeValue + 1;
+    }
+    for (const user of raw.users) {
+      const match = /^2547(\d{8})$/.exec(user.phone);
+      if (match) {
+        phoneCounter = Math.max(phoneCounter, Number(match[1]) + 1);
+      }
+    }
   };
 
+  if (!ready.bootstrap) {
+    await runtime.stop();
+    throw new Error("Pesa Playground test runtime did not return startup bootstrap state");
+  }
   try {
-    await provision();
+    applyBootstrapResult(ready.bootstrap);
   } catch (error) {
     await runtime.stop();
     throw error;
@@ -1153,8 +1347,10 @@ export async function startPesa(options: StartPesaOptions = {}): Promise<Pesa> {
     promptHandlerCount = 0;
     eventHistory.length = 0;
     lastSeq = 0;
-    await actions.clearAllData();
-    await provision();
+    const raw = await runtime.request<WireBootstrapResult | null>("reset");
+    if (raw) {
+      applyBootstrapResult(raw);
+    }
   };
 
   const stop = async () => {
@@ -1177,6 +1373,9 @@ export async function startPesa(options: StartPesaOptions = {}): Promise<Pesa> {
     },
     get business() {
       return state.business;
+    },
+    get bootstrap() {
+      return state.bootstrap;
     },
     users,
     transactions,

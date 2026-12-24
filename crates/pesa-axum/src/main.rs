@@ -71,6 +71,13 @@ async fn main() {
     } else {
         McpHostConfig::disabled()
     };
+    let bootstrap = match pesa_runtime::BootstrapConfig::from_env() {
+        Ok(config) => config,
+        Err(err) => {
+            error!("Invalid startup bootstrap configuration: {err:?}");
+            std::process::exit(1);
+        }
+    };
     let config = ControlServerConfig {
         runtime: runtime_config,
         kind: RuntimeKind::Axum,
@@ -78,6 +85,7 @@ async fn main() {
         port: cli_args.port,
         webroot: Some(cli_args.webroot),
         mcp,
+        bootstrap,
     };
 
     if let Err(err) = run_control_server(config).await {

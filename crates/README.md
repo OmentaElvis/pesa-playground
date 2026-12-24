@@ -10,7 +10,7 @@ The backend is designed with a clean separation of concerns, decoupling the core
 
 -   **`pesa-actions`**: The single action/event contract crate. It defines every control action and event once, exports JSON schemas and the generated TypeScript contract, and generates adapter dispatch.
 
--   **`pesa-runtime`**: Owns runtime lifecycle and state: persistent file or ephemeral in-memory storage, the runtime event bus with cursor replay and waits, the per-instance STK prompt broker, the data-directory runtime descriptor used by clients for discovery and attachment, and the shared control HTTP/event/discovery client.
+-   **`pesa-runtime`**: Owns runtime lifecycle and state: persistent file or ephemeral in-memory storage, the runtime event bus with cursor replay and waits, the per-instance STK prompt broker, the data-directory runtime descriptor used by clients for discovery and attachment, the shared control HTTP/event/discovery client, and the shared startup bootstrap configuration used by CLI, Docker, desktop-adjacent servers, and the Node test runtime.
 
 -   **`pesa-axum`**: Exposes the runtime over a loopback control server (`/health`, `/rpc`, `/events`, `/events/wait`, `/ws`) and optionally serves the built static web UI. It also owns the MCP implementation (`pesa_axum::mcp`): registry-derived tools, resources, prompts, stdio and Streamable HTTP transports, and the optional `/mcp` endpoint.
 

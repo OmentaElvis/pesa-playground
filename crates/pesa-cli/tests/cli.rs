@@ -10,14 +10,23 @@ use tokio::process::{Child, Command};
 struct TestServer {
     child: Child,
     url: String,
+    ready: Value,
 }
 
 impl TestServer {
     async fn start(extra_args: &[String]) -> Self {
+        Self::start_with_env(extra_args, &[]).await
+    }
+
+    async fn start_with_env(extra_args: &[String], envs: &[(&str, &str)]) -> Self {
         let mut command = Command::new(env!("CARGO_BIN_EXE_pesa"));
         command
             .args(["serve", "--host", "127.0.0.1", "--port", "0", "--json"])
             .args(extra_args)
+            .env_remove("PESA_BOOTSTRAP")
+            .env_remove("PESA_BOOTSTRAP_FILE")
+            .env_remove("PESA_BOOTSTRAP_OVERRIDE")
+            .envs(envs.iter().copied())
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
@@ -43,7 +52,7 @@ impl TestServer {
             }
         });
 
-        Self { child, url }
+        Self { child, url, ready }
     }
 
     async fn shutdown(mut self) {
@@ -278,7 +287,10 @@ async fn headless_server_action_event_and_stk_flow() {
         .await
         .expect("fetch runtime snapshot");
     assert!(snapshot_response.status().is_success());
-    let snapshot: Value = snapshot_response.json().await.expect("parse runtime snapshot");
+    let snapshot: Value = snapshot_response
+        .json()
+        .await
+        .expect("parse runtime snapshot");
     assert!(snapshot["cursor"].as_u64().unwrap() >= 3);
     assert_eq!(snapshot["users"].as_array().unwrap().len(), 2);
     assert_eq!(snapshot["businesses"].as_array().unwrap().len(), 1);
@@ -310,6 +322,93 @@ async fn headless_server_action_event_and_stk_flow() {
     let timeout_error: Value =
         serde_json::from_slice(&timeout_output.stderr).expect("structured timeout error");
     assert_eq!(timeout_error["error"]["kind"], "timeout");
+
+    server.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn serve_applies_bootstrap_environment() {
+    let server = TestServer::start_with_env(
+        &["--memory".to_string()],
+        &[
+            ("PESA_BUSINESS_NAME", "Env Business"),
+            ("PESA_SHORTCODE", "600777"),
+            ("PESA_CONSUMER_KEY", "env-consumer-key"),
+            ("PESA_CONSUMER_SECRET", "env-consumer-secret"),
+            ("PESA_PASSKEY", "env-passkey"),
+            ("PESA_SANDBOX_HOST", "127.0.0.1"),
+            ("PESA_SANDBOX_PORT", "0"),
+            ("PESA_USER_COUNT", "2"),
+            ("PESA_FIRST_USER_PHONE", "254700000701"),
+            ("PESA_USER_BALANCE", "300"),
+            ("PESA_USER_PIN", "5678"),
+        ],
+    )
+    .await;
+    let url = server.url.clone();
+    assert_eq!(
+        server.ready["bootstrap"]["business"]["name"],
+        "Env Business"
+    );
+    assert_eq!(server.ready["bootstrap"]["business"]["shortCode"], "600777");
+    assert_eq!(
+        server.ready["bootstrap"]["credentials"]["consumerKey"],
+        "env-consumer-key"
+    );
+    assert_eq!(
+        server.ready["bootstrap"]["credentials"]["consumerSecret"],
+        "env-consumer-secret"
+    );
+    assert_eq!(
+        server.ready["bootstrap"]["credentials"]["passkey"],
+        "env-passkey"
+    );
+    assert_eq!(
+        server.ready["bootstrap"]["users"].as_array().unwrap().len(),
+        2
+    );
+    assert_eq!(
+        server.ready["bootstrap"]["users"][0]["phone"],
+        "254700000701"
+    );
+    assert_eq!(
+        server.ready["bootstrap"]["users"][1]["phone"],
+        "254700000702"
+    );
+    assert!(
+        server.ready["bootstrap"]["sandbox"]["url"]
+            .as_str()
+            .unwrap()
+            .starts_with("http://127.0.0.1:")
+    );
+
+    let users = json_attached(&url, &["call", "get_users"]).await;
+    let users = users.as_array().unwrap();
+    assert_eq!(users.len(), 2);
+    assert!(
+        users
+            .iter()
+            .all(|user| user["balance"] == 30000 && user["pin"] == "5678")
+    );
+
+    let project_id = server.ready["bootstrap"]["project"]["id"].as_u64().unwrap();
+    let project = json_attached(
+        &url,
+        &[
+            "call",
+            "get_project",
+            "--args",
+            &format!(r#"{{"id":{project_id}}}"#),
+        ],
+    )
+    .await;
+    assert_eq!(project["consumer_key"], "env-consumer-key");
+    assert_eq!(project["consumer_secret"], "env-consumer-secret");
+    assert_eq!(project["passkey"], "env-passkey");
+
+    let sandboxes = json_attached(&url, &["sandbox", "list"]).await;
+    assert_eq!(sandboxes.as_array().unwrap().len(), 1);
+    assert_eq!(sandboxes[0]["status"], "on");
 
     server.shutdown().await;
 }

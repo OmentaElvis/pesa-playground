@@ -1,0 +1,21 @@
+services:
+  pesa-playground:
+    image: ghcr.io/omentaelvis/pesa-playground:latest
+    init: true
+    environment:
+      PESA_SANDBOX_HOST: 0.0.0.0
+      PESA_SANDBOX_PORT: "8100"
+      PESA_BUSINESS_NAME: Checkout Test Business
+      PESA_SHORTCODE: "600001"
+      PESA_CONSUMER_KEY: fixed-consumer-key
+      PESA_CONSUMER_SECRET: fixed-consumer-secret
+      PESA_PASSKEY: fixed-passkey
+      PESA_PROJECT_NAME: Checkout Test Project
+      PESA_CALLBACK_URL: http://app:4000/mpesa/callback
+      PESA_USER_COUNT: "2"
+      PESA_FIRST_USER_PHONE: "254700000111"
+      PESA_USER_BALANCE: "1000"
+      PESA_USER_PIN: "1234"
+    ports:
+      - "3000:3000"
+      - "8100:8100"

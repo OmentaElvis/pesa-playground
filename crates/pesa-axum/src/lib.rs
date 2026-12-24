@@ -15,13 +15,13 @@ use axum::{Json, Router, middleware};
 use futures_util::{SinkExt, StreamExt};
 use log::info;
 use pesa_core::AppContext;
+use pesa_runtime::{
+    BootstrapConfig, BootstrapResult, Runtime, RuntimeConfig, RuntimeDescriptor, RuntimeEventBus,
+    RuntimeKind, SharedRuntime, StorageConfig, read_runtime_descriptor,
+    remove_runtime_descriptor_if_matches, write_runtime_descriptor,
+};
 #[cfg(feature = "ws")]
 use pesa_runtime::{EventSubscription, RuntimeEvent};
-use pesa_runtime::{
-    Runtime, RuntimeConfig, RuntimeDescriptor, RuntimeEventBus, RuntimeKind, SharedRuntime,
-    StorageConfig, read_runtime_descriptor, remove_runtime_descriptor_if_matches,
-    write_runtime_descriptor,
-};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::net::{TcpListener, TcpStream};
@@ -45,6 +45,7 @@ pub struct ControlServerConfig {
     pub port: u16,
     pub webroot: Option<PathBuf>,
     pub mcp: McpHostConfig,
+    pub bootstrap: Option<BootstrapConfig>,
 }
 
 impl ControlServerConfig {
@@ -56,6 +57,7 @@ impl ControlServerConfig {
             port: 3000,
             webroot: None,
             mcp: McpHostConfig::disabled(),
+            bootstrap: None,
         }
     }
 
@@ -67,6 +69,7 @@ impl ControlServerConfig {
             port: 3000,
             webroot: None,
             mcp: McpHostConfig::disabled(),
+            bootstrap: None,
         }
     }
 
@@ -101,6 +104,11 @@ impl ControlServerConfig {
 
     pub fn with_webroot(mut self, webroot: impl Into<PathBuf>) -> Self {
         self.webroot = Some(webroot.into());
+        self
+    }
+
+    pub fn with_bootstrap(mut self, bootstrap: Option<BootstrapConfig>) -> Self {
+        self.bootstrap = bootstrap;
         self
     }
 }
@@ -184,6 +192,7 @@ pub struct ControlServer {
     done_tx: watch::Sender<bool>,
     task: JoinHandle<anyhow::Result<()>>,
     mcp_gate: McpGate,
+    bootstrap_result: Option<BootstrapResult>,
 }
 
 impl ControlServer {
@@ -237,6 +246,10 @@ impl ControlServer {
 
     pub fn events(&self) -> &Arc<RuntimeEventBus> {
         &self.events
+    }
+
+    pub fn bootstrap_result(&self) -> Option<&BootstrapResult> {
+        self.bootstrap_result.as_ref()
     }
 
     pub fn request_shutdown(&self) {
@@ -332,9 +345,33 @@ pub async fn start_control_server(config: ControlServerConfig) -> anyhow::Result
         .context("Failed to read bound address")?;
     let advertised = advertised_addr(local_addr);
 
-    let runtime = Runtime::start(config.runtime)
+    let mut runtime = Runtime::start(config.runtime)
         .await
         .context("Failed to start Pesa Playground runtime")?;
+    let bootstrap_result = if let Some(bootstrap) = &config.bootstrap {
+        match runtime.apply_bootstrap(bootstrap).await {
+            Ok(result) => Some(result),
+            Err(err) => {
+                let _ = runtime.shutdown().await;
+                return Err(err).context("Failed to apply startup bootstrap");
+            }
+        }
+    } else {
+        None
+    };
+    if let Some(result) = &bootstrap_result {
+        info!(
+            "Applied startup bootstrap: business {} ({}), project {}, sandbox {}",
+            result.business.id,
+            result.business.short_code,
+            result.project.id,
+            result
+                .sandbox
+                .as_ref()
+                .map(|sandbox| sandbox.url.as_str())
+                .unwrap_or("not started")
+        );
+    }
     let runtime_arc = Arc::new(Mutex::new(runtime));
     let (context, events) = {
         let guard = runtime_arc.lock().await;
@@ -481,6 +518,7 @@ pub async fn start_control_server(config: ControlServerConfig) -> anyhow::Result
         done_tx,
         task,
         mcp_gate,
+        bootstrap_result,
     })
 }
 

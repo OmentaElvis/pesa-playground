@@ -1,3 +1,4 @@
+mod bootstrap;
 #[cfg(feature = "client")]
 mod client;
 #[cfg(feature = "client")]
@@ -19,6 +20,7 @@ use serde::Serialize;
 use serde_json::Value;
 use tokio::sync::Mutex;
 
+pub use bootstrap::*;
 #[cfg(feature = "client")]
 pub use client::{ControlClient, ControlError, discover_active_runtime};
 #[cfg(feature = "client")]
@@ -196,9 +198,7 @@ impl Runtime {
         let pending_stk_prompts = self.prompts.list_pending().len();
         let pending_transaction_jobs = stats.pending_jobs_count;
         Ok(IdleStatus {
-            idle: active_jobs == 0
-                && pending_stk_prompts == 0
-                && pending_transaction_jobs == 0,
+            idle: active_jobs == 0 && pending_stk_prompts == 0 && pending_transaction_jobs == 0,
             active_jobs,
             pending_stk_prompts,
             pending_transaction_jobs,

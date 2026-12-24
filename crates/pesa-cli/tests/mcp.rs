@@ -553,6 +553,7 @@ async fn mcp_attaches_to_active_runtime_and_shares_events() {
         port: 0,
         webroot: None,
         mcp: McpHostConfig::disabled(),
+        bootstrap: None,
     })
     .await
     .expect("start control server");
@@ -692,6 +693,7 @@ async fn mcp_http_endpoint_and_desktop_gate_toggle() {
         port: 0,
         webroot: None,
         mcp: McpHostConfig::follow_settings(McpOptions::default()),
+        bootstrap: None,
     })
     .await
     .expect("start desktop-like server");

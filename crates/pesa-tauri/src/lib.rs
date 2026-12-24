@@ -198,6 +198,7 @@ pub fn run() {
                     port: 3737,
                     webroot: None,
                     mcp: McpHostConfig::follow_settings(McpOptions::default()),
+                    bootstrap: None,
                 };
                 let server = match start_control_server(config.clone()).await {
                     Ok(server) => server,

@@ -47,6 +47,7 @@ try {
 - `pesa.url`: sandbox HTTP base URL.
 - `pesa.credentials`: `{ consumerKey, consumerSecret, passkey, shortCode, tillNumber? }`.
 - `pesa.business`: the default provisioned business.
+- `pesa.bootstrap`: resolved startup bootstrap manifest with `business`, `project`, `credentials`, `sandbox`, and `users`.
 - `pesa.createBusiness({ name, shortCode, workingBalance, utilityBalance, till })`
 - `pesa.createUser({ name, phone, balance, pin })`
 - `pesa.users`: `create`, `list`, `get`, `findByPhone`
@@ -55,7 +56,7 @@ try {
 - `pesa.events`: `on`, `since`
 - `pesa.idle()`: inspect pending actions, active background jobs, pending STK prompts, and pending transaction jobs.
 - `pesa.waitForIdle({ timeoutMs?, pollMs? })`: wait until background work, pending prompts, and actions have settled.
-- `pesa.reset()`: clear all stored runtime data, event history, registered handlers, and default STK responses, then provision the default business, project, and sandbox again.
+- `pesa.reset()`: clear all stored runtime data, event history, registered handlers, and default STK responses, then reapply the startup bootstrap configuration.
 - `pesa.stop()`: stop the runtime process.
 
 The full contract is exposed directly as typed methods on `pesa` as well, for
@@ -81,12 +82,56 @@ const projects = await pesa.call("get_projects", {});
 
 `startPesa` accepts:
 
-- `sandbox`: `{ host?, port? }` for the sandbox HTTP server.
-- `business`: defaults for the auto-provisioned business.
+- `sandbox`: `{ host?, port?, autoStart? }` for the sandbox HTTP server.
+- `business`: defaults for the auto-provisioned business, including optional `till`.
 - `project`: defaults for the auto-provisioned project.
+- `credentials`: fixed `{ consumerKey?, consumerSecret?, passkey? }` credentials for the provisioned project.
+- `users`: deterministic user bootstrap with `{ count?, firstPhone?, balance?, pin?, explicit? }`.
 - `pesaBin`: path to the Pesa Playground test runtime binary. Development override for `PESA_BIN`. Otherwise the matching `@pesa-playground/test-runtime-*` platform package is resolved.
 - `env`: environment passed to the runtime process.
 - `readyTimeoutMs`: startup readiness timeout.
+
+Programmatic options override environment variables. `startPesa()` also reads the
+shared bootstrap environment variables directly, so a test runner and an
+external process can use the same values. The Node client writes explicit
+options as `PESA_BOOTSTRAP_OVERRIDE` for the runtime and returns the resolved
+manifest as `pesa.bootstrap`.
+
+## Separate process and environment setup
+
+When the application under test runs in another process or container, configure
+both sides with the same environment values before starting:
+
+```bash
+export PESA_SHORTCODE=600001
+export PESA_CONSUMER_KEY=fixed-consumer-key
+export PESA_CONSUMER_SECRET=fixed-consumer-secret
+export PESA_PASSKEY=fixed-passkey
+export PESA_CALLBACK_URL=http://127.0.0.1:4000/mpesa/callback
+export PESA_SANDBOX_PORT=8100
+export PESA_USER_COUNT=2
+export PESA_FIRST_USER_PHONE=254700000111
+export PESA_USER_BALANCE=1000
+export PESA_USER_PIN=1234
+```
+
+Then start the test runtime without extra options:
+
+```ts
+const pesa = await startPesa();
+// pesa.url is http://127.0.0.1:8100
+// pesa.credentials matches the environment values
+// pesa.bootstrap.users lists the generated users and IDs
+```
+
+The same variables can start `pesa serve`, the Docker image, or
+`pesa-test-runtime`. Full JSON configuration via `PESA_BOOTSTRAP` or
+`PESA_BOOTSTRAP_FILE`, flat variable names, precedence rules, and manifest
+output are documented in the [Pesa Playground CLI README](https://github.com/OmentaElvis/pesa-playground/blob/master/crates/pesa-cli/README.md#startup-bootstrap-configuration).
+
+`reset()` reapplies the same bootstrap configuration, so the configured
+shortcode, credentials, sandbox port, and generated or explicit users are
+restored between tests.
 
 ## Test lifecycle
 

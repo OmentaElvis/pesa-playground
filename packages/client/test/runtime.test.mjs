@@ -529,4 +529,106 @@ describe("Pesa Playground test client", () => {
       await Promise.all([first.stop(), second.stop()]);
     }
   });
+
+  test("bootstraps from environment with fixed credentials and users", async () => {
+    const baseEnv = { ...process.env };
+    delete baseEnv.PESA_BOOTSTRAP;
+    delete baseEnv.PESA_BOOTSTRAP_FILE;
+    delete baseEnv.PESA_BOOTSTRAP_OVERRIDE;
+    const pesa = await startPesa({
+      pesaBin: runtimeBinary,
+      env: {
+        ...baseEnv,
+        PESA_BUSINESS_NAME: "Env Business",
+        PESA_SHORTCODE: "600321",
+        PESA_CONSUMER_KEY: "fixed-consumer-key",
+        PESA_CONSUMER_SECRET: "fixed-consumer-secret",
+        PESA_CALLBACK_URL: "http://127.0.0.1:4999/callback",
+        PESA_SANDBOX_PORT: "0",
+        PESA_USER_COUNT: "2",
+        PESA_FIRST_USER_PHONE: "254700000801",
+        PESA_USER_BALANCE: "250",
+        PESA_USER_PIN: "4321",
+      },
+    });
+    try {
+      assert.equal(pesa.business.name, "Env Business");
+      assert.equal(pesa.business.shortCode, "600321");
+      assert.equal(pesa.credentials.shortCode, "600321");
+      assert.equal(pesa.credentials.consumerKey, "fixed-consumer-key");
+      assert.equal(pesa.credentials.consumerSecret, "fixed-consumer-secret");
+      assert.ok(pesa.credentials.passkey);
+      assert.equal(pesa.bootstrap.project.callbackUrl, "http://127.0.0.1:4999/callback");
+
+      const users = await pesa.users.list();
+      assert.equal(users.length, 2);
+      assert.deepEqual(
+        users.map((user) => user.phone),
+        ["254700000801", "254700000802"],
+      );
+      assert.ok(users.every((user) => user.balance === 250 && user.pin === "4321"));
+
+      const basic = Buffer.from(
+        `${pesa.credentials.consumerKey}:${pesa.credentials.consumerSecret}`,
+      ).toString("base64");
+      const tokenResponse = await fetch(
+        `${pesa.url}/oauth/v1/generate?grant_type=client_credentials`,
+        { headers: { Authorization: `Basic ${basic}` } },
+      );
+      assert.equal(tokenResponse.status, 200);
+
+      await pesa.createUser({
+        name: "Extra",
+        phone: "254700000899",
+        balance: 10,
+        pin: "1111",
+      });
+      assert.equal((await pesa.users.list()).length, 3);
+      await pesa.reset();
+      const resetUsers = await pesa.users.list();
+      assert.equal(resetUsers.length, 2);
+      assert.equal(pesa.credentials.consumerKey, "fixed-consumer-key");
+      assert.equal(pesa.credentials.shortCode, "600321");
+    } finally {
+      await pesa.stop();
+    }
+  });
+
+  test("programmatic options override bootstrap environment", async () => {
+    const baseEnv = { ...process.env };
+    delete baseEnv.PESA_BOOTSTRAP;
+    delete baseEnv.PESA_BOOTSTRAP_FILE;
+    delete baseEnv.PESA_BOOTSTRAP_OVERRIDE;
+    const pesa = await startPesa({
+      pesaBin: runtimeBinary,
+      env: {
+        ...baseEnv,
+        PESA_SHORTCODE: "600321",
+        PESA_PROJECT_NAME: "Env Project",
+        PESA_USER_COUNT: "3",
+      },
+      business: { name: "Option Business", shortCode: "600654" },
+      project: { name: "Option Project", callbackUrl: "http://127.0.0.1:4998/cb" },
+      credentials: { consumerKey: "option-key", consumerSecret: "option-secret", passkey: "option-pass" },
+      users: {
+        explicit: [{ name: "Option User", phone: "254700000901", balance: 40, pin: "8765" }],
+      },
+    });
+    try {
+      assert.equal(pesa.business.name, "Option Business");
+      assert.equal(pesa.business.shortCode, "600654");
+      assert.equal(pesa.credentials.consumerKey, "option-key");
+      assert.equal(pesa.credentials.consumerSecret, "option-secret");
+      assert.equal(pesa.credentials.passkey, "option-pass");
+      assert.equal(pesa.credentials.shortCode, "600654");
+      assert.equal(pesa.bootstrap.project.name, "Option Project");
+      assert.equal(pesa.bootstrap.project.callbackUrl, "http://127.0.0.1:4998/cb");
+      const users = await pesa.users.list();
+      assert.equal(users.length, 1);
+      assert.equal(users[0].phone, "254700000901");
+      assert.equal(users[0].pin, "8765");
+    } finally {
+      await pesa.stop();
+    }
+  });
 });

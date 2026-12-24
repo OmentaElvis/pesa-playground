@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use anyhow::Result;
 use pesa_actions::ActionError;
-use pesa_runtime::{Runtime, RuntimeConfig, RuntimeEvent};
+use pesa_runtime::{BootstrapConfig, Runtime, RuntimeConfig, RuntimeEvent};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, BufWriter, Stdout};
@@ -71,6 +71,25 @@ async fn main() -> Result<()> {
         }
     };
 
+    let bootstrap_config = match BootstrapConfig::from_env() {
+        Ok(config) => config,
+        Err(err) => {
+            eprintln!("Invalid Pesa Playground bootstrap configuration: {err:?}");
+            std::process::exit(1);
+        }
+    };
+    let bootstrap_result = if let Some(config) = &bootstrap_config {
+        match runtime.apply_bootstrap(config).await {
+            Ok(result) => Some(result),
+            Err(err) => {
+                eprintln!("Failed to apply Pesa Playground bootstrap configuration: {err:?}");
+                std::process::exit(1);
+            }
+        }
+    } else {
+        None
+    };
+
     send_frame(
         &writer,
         json!({
@@ -79,6 +98,7 @@ async fn main() -> Result<()> {
             "version": env!("CARGO_PKG_VERSION"),
             "runtime_kind": "test-runtime",
             "storage": "memory",
+            "bootstrap": bootstrap_result,
         }),
     )
     .await?;
@@ -209,6 +229,45 @@ async fn main() -> Result<()> {
                     .await?;
                 }
             },
+            "reset" => {
+                let result: anyhow::Result<Value> = if let Some(config) = &bootstrap_config {
+                    runtime
+                        .reset_and_bootstrap(config)
+                        .await
+                        .map(|result| json!(result))
+                } else {
+                    pesa_core::system::ui::clear_all_data(runtime.context())
+                        .await
+                        .map(|_| Value::Null)
+                };
+                match result {
+                    Ok(value) => {
+                        send_frame(
+                            &writer,
+                            json!({
+                                "type": "response",
+                                "id": request.id,
+                                "result": value,
+                            }),
+                        )
+                        .await?;
+                    }
+                    Err(err) => {
+                        send_frame(
+                            &writer,
+                            json!({
+                                "type": "error",
+                                "id": request.id,
+                                "error": {
+                                    "kind": "runtime",
+                                    "message": err.to_string(),
+                                }
+                            }),
+                        )
+                        .await?;
+                    }
+                }
+            }
             "shutdown" => {
                 send_frame(
                     &writer,

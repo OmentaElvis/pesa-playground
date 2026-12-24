@@ -1080,6 +1080,8 @@ async fn run_serve(options: &CliOptions, args: ServeArgs, out: Output) -> Result
     let webroot = args.webroot;
     #[cfg(not(feature = "webroot"))]
     let webroot = None;
+    let bootstrap = pesa_runtime::BootstrapConfig::from_env()
+        .map_err(|err| CliError::Runtime(err.to_string()))?;
     let config = ControlServerConfig {
         runtime: storage.runtime_config(),
         kind: RuntimeKind::Cli,
@@ -1087,6 +1089,7 @@ async fn run_serve(options: &CliOptions, args: ServeArgs, out: Output) -> Result
         port: args.port,
         webroot,
         mcp,
+        bootstrap,
     };
     let mut server = start_control_server(config)
         .await
@@ -1124,6 +1127,7 @@ async fn run_serve(options: &CliOptions, args: ServeArgs, out: Output) -> Result
         "mcp_url": mcp_status.url,
         "mcp_profile": mcp_status.profile,
         "mcp_read_only": mcp_status.read_only,
+        "bootstrap": server.bootstrap_result(),
     });
     out.ready_line(&ready)?;
 
@@ -1220,6 +1224,8 @@ async fn run_mcp(options: &CliOptions, args: McpArgs) -> Result<(), CliError> {
                 .map_err(|err| CliError::Runtime(format!("MCP stdio server failed: {err}")));
         }
 
+        let bootstrap = pesa_runtime::BootstrapConfig::from_env()
+            .map_err(|err| CliError::Runtime(err.to_string()))?;
         let mut control = start_control_server(ControlServerConfig {
             runtime: storage.runtime_config(),
             kind: RuntimeKind::Cli,
@@ -1227,6 +1233,7 @@ async fn run_mcp(options: &CliOptions, args: McpArgs) -> Result<(), CliError> {
             port: 0,
             webroot: None,
             mcp: McpHostConfig::disabled(),
+            bootstrap,
         })
         .await
         .map_err(|err| CliError::Runtime(err.to_string()))?;
