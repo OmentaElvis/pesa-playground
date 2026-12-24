@@ -10,6 +10,7 @@
 	import { listen, type UnlistenFn } from '$lib/api';
 	import { transactionLogStore } from '$lib/stores/transactionLogStore';
 	import { Button } from '../ui/button';
+	import CopyableValue from '$lib/components/CopyableValue.svelte';
 
 	let users: User[] = $state([]);
 	let generating = $state(false);
@@ -100,11 +101,13 @@
 			{@const hasUnread = $transactionLogStore.some(
 				(log) => log.to_id === user.account_id || log.from_id === user.account_id
 			)}
-			<a
-				class="block w-full border-b p-4 text-left duration-200 dark:border-none"
-				href="/users/{user.account_id}"
-			>
-				<div class="flex items-center gap-3">
+			<div class="relative border-b dark:border-none">
+				<a
+					class="absolute inset-0 z-0 rounded-sm duration-200 hover:bg-muted/50"
+					href="/users/{user.account_id}"
+					aria-label={`Open ${user.name}`}
+				></a>
+				<div class="pointer-events-none relative z-10 flex w-full items-center gap-3 p-4 text-left">
 					<div class="relative h-16 w-16">
 						{#if hasUnread}
 							<div
@@ -122,7 +125,9 @@
 						</div>
 						<div class="mt-1 flex items-center gap-2">
 							<Phone size={12} class="" />
-							<span class="text-sm">+{user.phone}</span>
+							<span class="pointer-events-auto relative z-20 text-sm">
+								<CopyableValue value={`+${user.phone}`} label="Phone number" showIcon />
+							</span>
 						</div>
 						<div class="mt-1 flex items-center gap-2">
 							<Wallet size={12} class="" />
@@ -132,7 +137,7 @@
 						</div>
 					</div>
 				</div>
-			</a>
+			</div>
 		{/each}
 	</ScrollArea>
 </div>

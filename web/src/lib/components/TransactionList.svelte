@@ -35,6 +35,7 @@
 	} from 'lucide-svelte';
 	import { Input } from '$lib/components/ui/input';
 	import { Button } from '$lib/components/ui/button';
+	import CopyableValue from '$lib/components/CopyableValue.svelte';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import * as Pagination from '$lib/components/ui/pagination/index.js';
 	import { onMount } from 'svelte';
@@ -271,7 +272,9 @@
 							{/if}
 						</TableCell>
 						<TableCell>{new Date(log.date).toLocaleString()}</TableCell>
-						<TableCell class="font-mono text-xs font-bold">{log.transaction_id}</TableCell>
+						<TableCell class="font-mono text-xs font-bold">
+							<CopyableValue value={log.transaction_id} label="Transaction code" />
+						</TableCell>
 						<TableCell>
 							{#if log.notes}
 								<div class="flex flex-col text-xs">

@@ -11,6 +11,7 @@
 		SheetIcon
 	} from 'lucide-svelte';
 	import { formatAmount, getInitials } from '$lib/utils';
+	import CopyableValue from '$lib/components/CopyableValue.svelte';
 	import TransactionMessages from '$lib/components/users/TransactionList.svelte';
 	import TransactionList from '$lib/components/TransactionList.svelte';
 	import { page } from '$app/state';
@@ -198,7 +199,12 @@
 							<div class="flex items-center gap-4 text-sm">
 								<span class="flex items-center gap-1">
 									<Phone size={14} />
-									+{user.phone}
+									<CopyableValue
+										value={`+${user.phone}`}
+										label="Phone number"
+										showIcon
+										class="font-medium"
+									/>
 								</span>
 								<span class="flex items-center gap-1">
 									<Wallet size={14} />

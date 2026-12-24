@@ -14,6 +14,7 @@
 		TransactionType
 	} from '$lib/api';
 	import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
+	import CopyableValue from '$lib/components/CopyableValue.svelte';
 	import { goto } from '$app/navigation';
 	import { tick } from 'svelte';
 
@@ -141,7 +142,7 @@
 						</div>
 						<p class="text-sm leading-relaxed">
 							{#if transaction.transaction_type === TransactionType.SendMoney && direction === 'Outflow'}
-								<b>{transactionId}</b>
+								<CopyableValue value={transactionId} label="Transaction code" class="font-bold" />
 								Confirmed.
 								<b>{amount}</b>
 								sent to
@@ -153,7 +154,7 @@
 								</button>
 								on {date} at {time}. New M-PESA balance is {newBalance}. Transaction cost, {cost}
 							{:else if transaction.transaction_type === TransactionType.SendMoney && direction === 'Inflow'}
-								<b>{transactionId}</b>
+								<CopyableValue value={transactionId} label="Transaction code" class="font-bold" />
 								Confirmed.
 								<b>{amount}</b>
 								received from
@@ -165,12 +166,12 @@
 								</button>
 								on {date} at {time}. New M-PESA balance is {newBalance}.
 							{:else if transaction.transaction_type === TransactionType.Deposit}
-								<b>{transactionId}</b>
+								<CopyableValue value={transactionId} label="Transaction code" class="font-bold" />
 								Confirmed. Deposit
 								<b>{amount}</b>
 								on {date} at {time}. New M-PESA balance is {newBalance}.
 							{:else if transaction.transaction_type === TransactionType.Paybill}
-								<b>{transactionId}</b>
+								<CopyableValue value={transactionId} label="Transaction code" class="font-bold" />
 								Confirmed.
 								<b>{amount}</b>
 								paid to Pay Bill
@@ -181,11 +182,15 @@
 									<b>{transaction.receiver_name}</b>
 								</button>
 								{#if transaction.notes?.type === 'PaybillPayment'}
-									for account {transaction.notes.data.bill_ref_number}
+									for account
+									<CopyableValue
+										value={transaction.notes.data.bill_ref_number}
+										label="Bill reference"
+									/>
 								{/if}
 								on {date} at {time}. New M-PESA balance is {newBalance}. Transaction cost, {cost}
 							{:else if transaction.transaction_type === TransactionType.BuyGoods}
-								<b>{transactionId}</b>
+								<CopyableValue value={transactionId} label="Transaction code" class="font-bold" />
 								Confirmed.
 								<b>{amount}</b>
 								paid to Buy Goods
@@ -196,17 +201,21 @@
 									<b>{transaction.receiver_name}</b>
 								</button>
 								{#if transaction.notes?.type === 'TillPayment'}
-									using Till {transaction.notes.data.till_number}
+									using Till
+									<CopyableValue
+										value={String(transaction.notes.data.till_number)}
+										label="Till number"
+									/>
 								{/if}
 								on {date} at {time}. New M-PESA balance is {newBalance}. Transaction cost, {cost}
 							{:else if transaction.transaction_type === TransactionType.Withdraw}
-								<b>{transactionId}</b>
+								<CopyableValue value={transactionId} label="Transaction code" class="font-bold" />
 								Confirmed.
 								<b>{amount}</b>
 								withdrawn at {transaction.sender_name || 'Agent'} on {date} at {time}. New M-PESA
 								balance is {newBalance}. Transaction cost, {cost}
 							{:else if transaction.transaction_type === TransactionType.Reversal && direction === 'Inflow'}
-								<b>{transactionId}</b>
+								<CopyableValue value={transactionId} label="Transaction code" class="font-bold" />
 								Confirmed.
 								<b>{amount}</b>
 								reversed from
@@ -218,7 +227,7 @@
 								</button>
 								on {date} at {time}. New M-PESA balance is {newBalance}.
 							{:else if transaction.transaction_type === TransactionType.Reversal && direction === 'Outflow'}
-								<b>{transactionId}</b>
+								<CopyableValue value={transactionId} label="Transaction code" class="font-bold" />
 								Confirmed.
 								<b>{amount}</b>
 								reversed to
@@ -230,10 +239,15 @@
 								</button>
 								on {date} at {time}. New M-PESA balance is {newBalance}. Transaction cost, {cost}
 							{:else}
-								<b>{transactionId}</b>
+								<CopyableValue value={transactionId} label="Transaction code" class="font-bold" />
 								Confirmed.
 								<b>{amount}</b>
-								transaction on {date} at {time}. Transaction ID: {transaction.transaction_id}.
+								transaction on {date} at {time}. Transaction ID:
+								<CopyableValue
+									value={transaction.transaction_id}
+									label="Transaction code"
+									class="font-bold"
+								/>.
 								Transaction cost, {cost}
 							{/if}
 						</p>
