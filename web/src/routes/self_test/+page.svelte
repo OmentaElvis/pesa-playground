@@ -217,6 +217,12 @@
 					Test execution is {uiState}.
 				</p>
 			</div>
+			{#if uiState === 'passed' || uiState === 'failed'}
+				<Button variant="outline" onclick={() => mode.set(null)}>
+					<CheckCircle class="h-4 w-4" />
+					Done
+				</Button>
+			{/if}
 		</div>
 		<div
 			class={cn('mb-2 flex flex-row items-center gap-2 p-2 text-sm', {
