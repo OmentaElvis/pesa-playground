@@ -15,6 +15,7 @@
 	} from '$lib/api';
 	import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
 	import { goto } from '$app/navigation';
+	import { tick } from 'svelte';
 
 	let {
 		transactions,
@@ -23,6 +24,21 @@
 		transactions: TransactionHistoryEntry[];
 		user: UserDetails | null;
 	} = $props();
+
+	let container: HTMLDivElement | undefined = $state();
+
+	async function scrollToBottom() {
+		await tick();
+		const viewport = container?.querySelector('[data-slot="scroll-area-viewport"]');
+		if (viewport instanceof HTMLElement) {
+			viewport.scrollTop = viewport.scrollHeight;
+		}
+	}
+
+	$effect(() => {
+		transactions.length;
+		void scrollToBottom();
+	});
 
 	function getTransactionIcon(
 		transaction: TransactionHistoryEntry,
@@ -77,7 +93,7 @@
 	}
 </script>
 
-<div class="mx-4 h-full overflow-auto">
+<div bind:this={container} class="mx-4 h-full overflow-auto">
 	<ScrollArea class="mx-auto h-full">
 		{#if transactions.length > 0}
 			{#each transactions as transaction (transaction.transaction_id)}
