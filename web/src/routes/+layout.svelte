@@ -254,7 +254,7 @@
 				<aside
 					id="right-sidebar"
 					class="h-full shrink-0 overflow-hidden transition-[width] duration-200"
-					class:w-[42px]={$isCollapsed}
+					class:w-[50px]={$isCollapsed}
 					class:w-[350px]={!$isCollapsed}
 					class:max-w-[55vw]={!$isCollapsed}
 				>
