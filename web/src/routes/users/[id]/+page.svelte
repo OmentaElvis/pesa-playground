@@ -183,7 +183,7 @@
 	{:else if !user}
 		User not found
 	{:else}
-		<div class="border-b border-gray-200 p-4 dark:border-gray-800">
+		<div class="shrink-0 border-b border-gray-200 p-4 dark:border-gray-800">
 				<div class="flex items-center justify-between">
 					<div class="flex flex-1 items-center gap-3">
 						<div class="h-12 w-12">
@@ -323,13 +323,14 @@
 			{#if $viewMode == 'messages'}
 				<TransactionMessages {transactions} {user} />
 			{:else}
-				<div class="p-4">
+				<div class="min-h-0 flex-1 p-4">
 					<TransactionList
 						scope={{
 							type: 'User',
 							id: user.account_id
 						}}
 						{transactions}
+						fillHeight
 					/>
 				</div>
 			{/if}

@@ -45,12 +45,14 @@
 		scope,
 		transactions = $bindable<TransactionHistoryEntry[]>([]),
 		isLoading = $bindable<boolean>(false),
-		showIcons: showIcon = true
+		showIcons: showIcon = true,
+		fillHeight = false
 	}: {
 		scope: HistoryScope;
 		transactions?: TransactionHistoryEntry[];
 		isLoading?: boolean;
 		showIcons?: boolean;
+		fillHeight?: boolean;
 	} = $props();
 
 	const displayTransactions: TransactionHistoryEntry[] = $derived(transactions);
@@ -169,8 +171,8 @@
 	});
 </script>
 
-<div class="min-w-0 space-y-4">
-	<div class="flex items-center justify-between gap-2">
+<div class={fillHeight ? 'flex h-full min-h-0 min-w-0 flex-col gap-4' : 'min-w-0 space-y-4'}>
+	<div class="flex shrink-0 items-center justify-between gap-2">
 		<Input placeholder="Search transactions..." bind:value={searchQuery} class="max-w-sm" />
 		<div class="flex items-center gap-2">
 			<DropdownMenu.Root>
@@ -210,9 +212,9 @@
 		</div>
 	</div>
 
-	<div class="overflow-x-auto rounded-md border">
-		<Table>
-			<TableHeader>
+	<div class={fillHeight ? 'min-h-0 flex-1 overflow-auto rounded-md border' : 'overflow-x-auto rounded-md border'}>
+		<Table containerClass={fillHeight ? 'overflow-visible' : undefined}>
+			<TableHeader class={fillHeight ? 'sticky top-0 z-10 bg-background [&_th]:bg-background' : undefined}>
 				<TableRow>
 					<TableHead class="w-[40px]"></TableHead>
 					<TableHead>
@@ -322,7 +324,11 @@
 			</TableBody>
 		</Table>
 	</div>
-	<Pagination.Root count={pagination.pageSize} bind:page={pagination.pageIndex}>
+	<Pagination.Root
+		count={pagination.pageSize}
+		bind:page={pagination.pageIndex}
+		class={fillHeight ? 'shrink-0' : undefined}
+	>
 		{#snippet children({ pages, currentPage })}
 			<Pagination.Content>
 				<Pagination.Item>
