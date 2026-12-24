@@ -42,18 +42,64 @@
 	import { writable } from 'svelte/store';
 
 	let id = $derived(page.params.id);
+	let user = $state<UserDetails | null>(null);
+	let transactions = $state<TransactionHistoryEntry[]>([]);
+	let loading = $state(true);
+	let loadError = $state<unknown>(null);
+	let requestVersion = 0;
 
-	function fetchTransactions() {
+	function fetchTransactions(targetId = Number(id)) {
 		const filter: HistoryFilter = {
-			scope: { type: 'User', id: Number(id) },
+			scope: { type: 'User', id: targetId },
 			pagination: { limit: 200, offset: 0 },
 			sorting: { by: 'date', direction: 'Asc' }
 		};
 		return getTransactionHistory(filter);
 	}
 
-	let user: Promise<UserDetails | null> = $derived(getUser(Number(id)));
-	let transactions: Promise<TransactionHistoryEntry[]> = $derived(fetchTransactions());
+	async function loadPage(targetId: number) {
+		const version = ++requestVersion;
+		loading = true;
+		loadError = null;
+		user = null;
+		transactions = [];
+		try {
+			const [loadedUser, loadedTransactions] = await Promise.all([
+				getUser(targetId),
+				fetchTransactions(targetId)
+			]);
+			if (version !== requestVersion) return;
+			user = loadedUser;
+			transactions = loadedTransactions;
+		} catch (error) {
+			if (version !== requestVersion) return;
+			loadError = error;
+		} finally {
+			if (version === requestVersion) {
+				loading = false;
+			}
+		}
+	}
+
+	async function refreshUserData() {
+		const targetId = Number(id);
+		const version = requestVersion;
+		try {
+			const [loadedUser, loadedTransactions] = await Promise.all([
+				getUser(targetId),
+				fetchTransactions(targetId)
+			]);
+			if (version !== requestVersion) return;
+			user = loadedUser;
+			transactions = loadedTransactions;
+		} catch (error) {
+			console.error(`Refreshing user ${id} failed:`, error);
+		}
+	}
+
+	$effect(() => {
+		void loadPage(Number(id));
+	});
 
 	let fundsToAdd = $state(1000);
 	let depositDialogOpen = $state(false);
@@ -61,7 +107,7 @@
 	let viewMode = writable('messages');
 
 	async function handleDepositFunds() {
-		let user_details = await user;
+		let user_details = user;
 		if (!user_details) return;
 
 		try {
@@ -81,18 +127,17 @@
 	}
 
 	$effect(() => {
-		user.then((u) => {
-			if (!u) return;
+		const currentUser = user;
+		if (!currentUser) return;
 
-			sidebarStore.register({
-				id: 'user-stk-menu',
-				title: `${u.name}'s Sim Toolkit`,
-				icon: CardSim,
-				component: SimToolkit,
-				props: {
-					user: u
-				}
-			});
+		sidebarStore.register({
+			id: 'user-stk-menu',
+			title: `${currentUser.name}'s Sim Toolkit`,
+			icon: CardSim,
+			component: SimToolkit,
+			props: {
+				user: currentUser
+			}
 		});
 	});
 
@@ -106,18 +151,19 @@
 			transactionsView: viewMode
 		});
 
-		// Listen for new transactions to refresh data
+		// Listen for new transactions to refresh data without remounting the page.
 		const unlisten = listen<FullTransactionLog>('new_transaction', (event) => {
-			const isRelated = event.payload.to_id === Number(id) || event.payload.from_id === Number(id);
+			const targetId = Number(id);
+			const isRelated = event.payload.to_id === targetId || event.payload.from_id === targetId;
 			if (isRelated) {
 				console.log(`Refreshing user ${id} due to new transaction.`);
-				user = getUser(Number(id));
-				transactions = fetchTransactions();
+				void refreshUserData();
 			}
 		});
 
 		// Cleanup on component destroy
 		return () => {
+			requestVersion += 1;
 			activeUserPageId.set(null);
 			unlisten.then((f) => f());
 			sidebarStore.unregister('user-stk-menu');
@@ -128,13 +174,16 @@
 
 <div class="flex h-full min-w-0 flex-col">
 	<!-- Header -->
-	{#await user}
+	{#if loading && !user}
 		Loading user
-	{:then user}
-		{#if !user}
-			User not found
-		{:else}
-			<div class="border-b border-gray-200 p-4 dark:border-gray-800">
+	{:else if loadError}
+		<div class="p-4">
+			Failed to get user({id}): {loadError}
+		</div>
+	{:else if !user}
+		User not found
+	{:else}
+		<div class="border-b border-gray-200 p-4 dark:border-gray-800">
 				<div class="flex items-center justify-between">
 					<div class="flex flex-1 items-center gap-3">
 						<div class="h-12 w-12">
@@ -271,25 +320,18 @@
 			</div>
 
 			<!-- Transactions -->
-			{#await transactions then transactions}
-				{#if $viewMode == 'messages'}
-					<TransactionMessages {transactions} {user} />
-				{:else}
-					<div class="p-4">
-						<TransactionList
-							scope={{
-								type: 'User',
-								id: user.account_id
-							}}
-							{transactions}
-						/>
-					</div>
-				{/if}
-			{/await}
-		{/if}
-	{:catch err}
-		<div class="p-4">
-			Failed to get user({id}): {err}
-		</div>
-	{/await}
+			{#if $viewMode == 'messages'}
+				<TransactionMessages {transactions} {user} />
+			{:else}
+				<div class="p-4">
+					<TransactionList
+						scope={{
+							type: 'User',
+							id: user.account_id
+						}}
+						{transactions}
+					/>
+				</div>
+			{/if}
+	{/if}
 </div>
