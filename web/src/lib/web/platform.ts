@@ -16,7 +16,20 @@ export async function setWindowTitle(title: string): Promise<void> {
 }
 
 export async function getMcpStatus(): Promise<McpStatus | null> {
-	return null;
+	try {
+		const response = await fetch('/health');
+		if (!response.ok) return null;
+		const data = await response.json();
+		if (typeof data?.mcp_enabled !== 'boolean') return null;
+		return {
+			enabled: data.mcp_enabled,
+			url: typeof data.mcp_url === 'string' ? data.mcp_url : null,
+			profile: typeof data.mcp_profile === 'string' ? data.mcp_profile : 'core',
+			read_only: data.mcp_read_only === true
+		};
+	} catch {
+		return null;
+	}
 }
 
 export async function getSystemTheme(): Promise<SystemTheme> {

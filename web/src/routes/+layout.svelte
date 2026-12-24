@@ -19,6 +19,7 @@
 	import SmartSidebar from '$lib/components/SmartSidebar.svelte';
 	import { sidebarStore } from '$lib/stores/sidebarStore';
 	import ApiLogWidget from '$lib/components/widgets/ApiLogWidget.svelte';
+	import McpStatusWidget from '$lib/components/widgets/McpStatusWidget.svelte';
 	import { footerWidgetStore } from '$lib/stores/footerWidgetStore';
 	import SplashScreen from '$lib/components/SplashScreen.svelte';
 	import {
@@ -281,7 +282,8 @@
 				{/each}
 			</div>
 
-			<div>
+			<div class="flex items-center gap-2">
+				<McpStatusWidget />
 				<TransactionsNotification />
 			</div>
 		</div>
