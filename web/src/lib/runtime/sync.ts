@@ -6,6 +6,7 @@ import type {
 	Business,
 	PendingStkPrompt,
 	ProjectSummary,
+	SandboxStatusPayload,
 	Status,
 	StkPromptResolvedPayload,
 	StkpushEvent,
@@ -13,7 +14,7 @@ import type {
 } from '$lib/generated/contract';
 import { connectionStore } from '$lib/stores/connectionStore';
 import { settings } from '$lib/stores/settings';
-import { hydrateSandboxes } from '$lib/stores/sandboxStatus';
+import { applySandboxStatus, hydrateSandboxes } from '$lib/stores/sandboxStatus';
 import { apiLogStore } from '$lib/stores/apiLogStore';
 import { pendingStkPrompts } from '$lib/stores/pendingStkPrompts';
 
@@ -96,6 +97,8 @@ function dispatchEvent(event: RuntimeEventEnvelope) {
 		pendingStkPrompts.upsert(event.payload as StkpushEvent, event.emitted_at);
 	} else if (event.event === 'stk_push_resolved') {
 		pendingStkPrompts.remove((event.payload as StkPromptResolvedPayload).checkout_id);
+	} else if (event.event === 'sandbox_status') {
+		applySandboxStatus(event.payload as SandboxStatusPayload);
 	}
 	for (const key of [event.event, '*']) {
 		const entries = listeners.get(key);
