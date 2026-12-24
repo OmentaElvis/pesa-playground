@@ -136,7 +136,8 @@
 			icon: CardSim,
 			component: SimToolkit,
 			props: {
-				user: currentUser
+				user: currentUser,
+				onShowTransactionsTable: () => viewMode.set('table')
 			}
 		});
 	});

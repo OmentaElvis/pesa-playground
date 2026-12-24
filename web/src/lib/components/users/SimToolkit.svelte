@@ -15,7 +15,7 @@
 	} from '$lib/api';
 	import { toast } from 'svelte-sonner';
 
-	let props: { user: UserDetails } = $props();
+	let props: { user: UserDetails; onShowTransactionsTable?: () => void } = $props();
 	let user: UserDetails = $derived(props.user || {});
 
 	interface SimMenu {
@@ -425,7 +425,10 @@
 				{
 					id: 'mini_statement',
 					label: '1. Mini Statement',
-					action: () => navigateSimMenu('mini_statement')
+					action: () => {
+						props.onShowTransactionsTable?.();
+						resetMenu();
+					}
 				},
 				{
 					id: 'account_balance',
@@ -433,12 +436,6 @@
 					action: () => navigateSimMenu('account_balance')
 				}
 			]
-		},
-		mini_statement: {
-			title: 'Mini statement',
-			message: 'Not Implemented yet',
-			isInfo: true,
-			options: []
 		},
 		account_balance: {
 			title: 'Account Balance',
