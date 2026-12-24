@@ -24,7 +24,7 @@ pub struct AppSettings {
 }
 
 fn default_theme() -> Theme {
-    Theme::Dark
+    Theme::System
 }
 
 impl Default for AppSettings {
@@ -57,9 +57,10 @@ impl Default for LogLevel {
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Theme {
-    #[default]
     Dark,
     Light,
+    #[default]
+    System,
 }
 
 impl EncryptionKeys {

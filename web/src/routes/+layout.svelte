@@ -11,7 +11,7 @@
 	import AppSidebar from '$lib/components/AppSidebar.svelte';
 	import StkPushDialog from '$lib/components/StkPushDialog.svelte';
 	import { Theme } from '$lib/api';
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { resolveStkPrompt } from '$lib/api';
 	import { Toaster } from 'svelte-sonner';
 	import { goto } from '$app/navigation';
@@ -21,7 +21,14 @@
 	import ApiLogWidget from '$lib/components/widgets/ApiLogWidget.svelte';
 	import { footerWidgetStore } from '$lib/stores/footerWidgetStore';
 	import SplashScreen from '$lib/components/SplashScreen.svelte';
-	import { WindowControls, closeSplashscreen, isDesktop } from '$runtime/platform';
+	import {
+		WindowControls,
+		closeSplashscreen,
+		getSystemTheme,
+		isDesktop,
+		onSystemThemeChanged
+	} from '$runtime/platform';
+	import type { SystemTheme } from '$lib/platform/types';
 	import { isApiReady, getUserByPhone, type UserResponse } from '$lib/api';
 	import { createKeymapManager, type KeymapManager } from '$lib/keymap';
 	import {
@@ -39,9 +46,18 @@
 
 	const keymapManager: KeymapManager = createKeymapManager();
 
-	settings.subscribe((settings) => {
-		if (settings.theme && settings.theme != mode.current) {
-			setMode(settings.theme);
+	let themeSetting: Theme = $state(Theme.System);
+	let systemTheme: SystemTheme = $state('light');
+	let unlistenSystemTheme: (() => void) | undefined;
+
+	settings.subscribe((current) => {
+		themeSetting = current.theme ?? Theme.System;
+	});
+
+	$effect(() => {
+		const effectiveTheme = themeSetting === Theme.System ? systemTheme : themeSetting;
+		if (mode.current !== effectiveTheme) {
+			setMode(effectiveTheme);
 		}
 	});
 
@@ -55,6 +71,19 @@
 	let showSplash = $state(true); // State for splash screen visibility
 
 	onMount(async () => {
+		void getSystemTheme()
+			.then((theme) => {
+				systemTheme = theme;
+			})
+			.catch((err) => console.error('Failed to read system theme:', err));
+		void onSystemThemeChanged((theme) => {
+			systemTheme = theme;
+		})
+			.then((unlisten) => {
+				unlistenSystemTheme = unlisten;
+			})
+			.catch((err) => console.error('Failed to track system theme:', err));
+
 		await waitForRuntimeReady();
 		await settings.init();
 		initSandboxStatus();
@@ -82,6 +111,11 @@
 		setTimeout(() => {
 			sidebarStore.resolvePending();
 		}, 500);
+	});
+
+	onDestroy(() => {
+		unlistenSystemTheme?.();
+		unlistenSystemTheme = undefined;
 	});
 
 	$effect(() => {

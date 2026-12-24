@@ -61,6 +61,117 @@ fn runtime_events_since(cursor: Option<u64>, state: State<'_, TauriAppState>) ->
 }
 
 #[tauri::command]
+fn system_theme() -> Option<String> {
+    detect_system_theme().map(str::to_string)
+}
+
+#[cfg(target_os = "linux")]
+fn detect_system_theme() -> Option<&'static str> {
+    use std::process::Command;
+
+    if let Ok(theme) = std::env::var("GTK_THEME")
+        && theme.to_ascii_lowercase().contains("dark")
+    {
+        return Some("dark");
+    }
+
+    if let Ok(output) = Command::new("gsettings")
+        .args(["get", "org.gnome.desktop.interface", "color-scheme"])
+        .output()
+        && output.status.success()
+    {
+        let value = String::from_utf8_lossy(&output.stdout);
+        if value.contains("prefer-dark") {
+            return Some("dark");
+        }
+        if value.contains("prefer-light") {
+            return Some("light");
+        }
+    }
+
+    if let Some(dark) = kde_color_scheme_is_dark() {
+        return Some(if dark { "dark" } else { "light" });
+    }
+
+    if let Ok(output) = Command::new("gsettings")
+        .args(["get", "org.gnome.desktop.interface", "gtk-theme"])
+        .output()
+        && output.status.success()
+        && String::from_utf8_lossy(&output.stdout)
+            .to_ascii_lowercase()
+            .contains("dark")
+    {
+        return Some("dark");
+    }
+
+    None
+}
+
+#[cfg(target_os = "linux")]
+fn kde_color_scheme_is_dark() -> Option<bool> {
+    use std::process::Command;
+
+    for binary in ["kreadconfig6", "kreadconfig5"] {
+        if let Ok(output) = Command::new(binary)
+            .args([
+                "--file",
+                "kdeglobals",
+                "--group",
+                "General",
+                "--key",
+                "ColorScheme",
+            ])
+            .output()
+            && output.status.success()
+        {
+            let value = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            if !value.is_empty() {
+                return Some(value.to_ascii_lowercase().contains("dark"));
+            }
+        }
+    }
+    None
+}
+
+#[cfg(not(target_os = "linux"))]
+fn detect_system_theme() -> Option<&'static str> {
+    None
+}
+
+#[cfg(target_os = "linux")]
+fn spawn_system_theme_watcher(handle: AppHandle) {
+    use tokio::io::{AsyncBufReadExt, BufReader};
+
+    tauri::async_runtime::spawn(async move {
+        let mut child = match tokio::process::Command::new("gsettings")
+            .args(["monitor", "org.gnome.desktop.interface", "color-scheme"])
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null())
+            .kill_on_drop(true)
+            .spawn()
+        {
+            Ok(child) => child,
+            Err(_) => return,
+        };
+        let Some(stdout) = child.stdout.take() else {
+            return;
+        };
+        let mut lines = BufReader::new(stdout).lines();
+        while let Ok(Some(line)) = lines.next_line().await {
+            let theme = if line.contains("prefer-dark") {
+                "dark"
+            } else {
+                "light"
+            };
+            let _ = handle.emit("system_theme_changed", theme);
+        }
+    });
+}
+
+#[cfg(not(target_os = "linux"))]
+fn spawn_system_theme_watcher(_handle: AppHandle) {}
+
+#[tauri::command]
 async fn mcp_status(state: State<'_, TauriAppState>) -> Result<McpStatus, String> {
     let enabled = state.context.settings.get().await.mcp_enabled;
     let control = state.control.lock().await;
@@ -77,6 +188,7 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle().clone();
             let data_dir = default_data_dir();
+            spawn_system_theme_watcher(handle.clone());
 
             tauri::async_runtime::block_on(async move {
                 let mut config = ControlServerConfig {
@@ -190,6 +302,7 @@ pub fn run() {
             reboot,
             action,
             mcp_status,
+            system_theme,
             runtime_snapshot,
             runtime_events_since
         ]);

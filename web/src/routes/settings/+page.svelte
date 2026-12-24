@@ -18,7 +18,7 @@
 	const allKeymapActions = getAllKeymapActionsStore();
 
 	let logLevels: LogLevel[] = [LogLevel.Debug, LogLevel.Info, LogLevel.Warn, LogLevel.Error];
-	let themes: Theme[] = [Theme.Light, Theme.Dark];
+	let themes: Theme[] = [Theme.System, Theme.Light, Theme.Dark];
 
 	async function handlePurge() {
 		try {

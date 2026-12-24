@@ -171,7 +171,7 @@ mod tests {
         let manager = SettingsManager::new(path).await.unwrap();
 
         let settings = manager.get().await;
-        assert_eq!(settings.theme, Theme::Dark);
+        assert_eq!(settings.theme, Theme::System);
         assert_eq!(settings.server_log_level, LogLevel::Info);
     }
 

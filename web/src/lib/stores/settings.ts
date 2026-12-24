@@ -4,7 +4,7 @@ import { toast } from 'svelte-sonner';
 
 // Default settings
 export const defaultAppSettings: AppSettings = {
-	theme: Theme.Dark,
+	theme: Theme.System,
 	server_log_level: LogLevel.Info,
 	custom_keymaps: null,
 	mcp_enabled: false

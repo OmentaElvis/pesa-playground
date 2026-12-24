@@ -357,7 +357,8 @@
           "Theme": {
             "enum": [
               "dark",
-              "light"
+              "light",
+              "system"
             ],
             "type": "string"
           }
@@ -393,7 +394,7 @@
           },
           "theme": {
             "$ref": "#/$defs/Theme",
-            "default": "dark"
+            "default": "system"
           }
         },
         "title": "AppSettings",
