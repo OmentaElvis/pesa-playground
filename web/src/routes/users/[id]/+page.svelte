@@ -126,7 +126,7 @@
 	});
 </script>
 
-<div class="flex h-full flex-col">
+<div class="flex h-full min-w-0 flex-col">
 	<!-- Header -->
 	{#await user}
 		Loading user

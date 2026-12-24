@@ -16,12 +16,9 @@
 	import { Toaster } from 'svelte-sonner';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { Pane, PaneGroup as PaneForge } from 'paneforge';
 	import SmartSidebar from '$lib/components/SmartSidebar.svelte';
 	import { sidebarStore } from '$lib/stores/sidebarStore';
 	import ApiLogWidget from '$lib/components/widgets/ApiLogWidget.svelte';
-	import { Tween } from 'svelte/motion';
-	import { cubicOut } from 'svelte/easing';
 	import { footerWidgetStore } from '$lib/stores/footerWidgetStore';
 	import SplashScreen from '$lib/components/SplashScreen.svelte';
 	import { WindowControls, closeSplashscreen, isDesktop } from '$runtime/platform';
@@ -48,23 +45,12 @@
 		}
 	});
 
-	let innerWidth = $state(0);
-	// 42 px
-	let minSmartbarWidth = $derived(Math.ceil((42 / innerWidth) * 100));
-	let width = $derived(
-		new Tween(minSmartbarWidth, {
-			duration: 200,
-			easing: cubicOut
-		})
-	);
-
 	let { children } = $props();
 
 	let stkPushOpened: boolean = $state(false);
 	let activeStkPrompt = $derived($activePendingStkPrompt);
 	let activeStkUser = $state<Awaited<ReturnType<typeof getUserByPhone>>>(null);
 	let titlebar: HTMLDivElement | null = $state(null);
-	let rightPane: Pane | undefined = $state();
 
 	let showSplash = $state(true); // State for splash screen visibility
 
@@ -156,17 +142,6 @@
 		}
 	});
 
-	// Reactive effect to control pane size
-	$effect(() => {
-		if (!rightPane) return;
-
-		if ($isCollapsed) {
-			width.target = minSmartbarWidth;
-		} else {
-			width.target = Math.ceil((350 / innerWidth) * 100);
-		}
-	});
-
 	async function stkPushAction(e: CustomEvent) {
 		let detail: { action: string; checkout_id: string } = e.detail;
 		const prompt = get(pendingStkPrompts).find(
@@ -208,7 +183,7 @@
 	}
 </script>
 
-<svelte:window bind:innerWidth on:keydown={keymapManager.handleKeyDown} />
+<svelte:window on:keydown={keymapManager.handleKeyDown} />
 
 {#if showSplash}
 	<SplashScreen show={showSplash} />
@@ -237,28 +212,20 @@
 		</div>
 		<AppSidebar variant="sidebar" />
 
-		<div class="mt-[36px] mb-[32px] h-[calc(100vh-72px)] w-full">
-			<div class="h-full">
-				<PaneForge direction="horizontal" class="h-full w-full">
-					<Pane id="main-content" class="h-full">
-						<div class="h-full overflow-y-auto">
-							{@render children()}
-						</div>
-					</Pane>
-					<Pane
-						id="right-sidebar"
-						bind:this={rightPane}
-						defaultSize={width.current}
-						minSize={width.current}
-						collapsible={true}
-						collapsedSize={minSmartbarWidth}
-						onCollapse={() => isCollapsed.set(true)}
-						onExpand={() => isCollapsed.set(false)}
-						class="h-full overflow-hidden"
-					>
-						<SmartSidebar />
-					</Pane>
-				</PaneForge>
+		<div class="mt-[36px] mb-[32px] h-[calc(100vh-72px)] w-full min-w-0">
+			<div class="flex h-full w-full min-w-0 overflow-hidden">
+				<div id="main-content" class="h-full min-w-0 flex-1 overflow-y-auto">
+					{@render children()}
+				</div>
+				<aside
+					id="right-sidebar"
+					class="h-full shrink-0 overflow-hidden transition-[width] duration-200"
+					class:w-[42px]={$isCollapsed}
+					class:w-[350px]={!$isCollapsed}
+					class:max-w-[55vw]={!$isCollapsed}
+				>
+					<SmartSidebar />
+				</aside>
 			</div>
 		</div>
 

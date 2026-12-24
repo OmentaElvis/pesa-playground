@@ -169,7 +169,7 @@
 	});
 </script>
 
-<div class="space-y-4">
+<div class="min-w-0 space-y-4">
 	<div class="flex items-center justify-between gap-2">
 		<Input placeholder="Search transactions..." bind:value={searchQuery} class="max-w-sm" />
 		<div class="flex items-center gap-2">
