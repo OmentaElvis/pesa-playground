@@ -82,7 +82,8 @@ export default defineConfig(({ mode }) => {
 		resolve: {
 			alias: {
 				'$runtime/api-provider': path.resolve(`src/lib/${target}/api-provider.ts`),
-				'$runtime/event': path.resolve(`src/lib/${target}/event.ts`)
+				'$runtime/event': path.resolve(`src/lib/${target}/event.ts`),
+				'$runtime/platform': path.resolve(`src/lib/${target}/platform.ts`)
 			}
 		},
 		// Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`

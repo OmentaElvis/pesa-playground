@@ -24,7 +24,8 @@
 	import { cubicOut } from 'svelte/easing';
 	import { footerWidgetStore } from '$lib/stores/footerWidgetStore';
 	import SplashScreen from '$lib/components/SplashScreen.svelte';
-	import { closeSplashscreen, isApiReady, getUserByPhone, type UserResponse } from '$lib/api';
+	import { WindowControls, closeSplashscreen, isDesktop } from '$runtime/platform';
+	import { isApiReady, getUserByPhone, type UserResponse } from '$lib/api';
 	import { createKeymapManager, type KeymapManager } from '$lib/keymap';
 	import {
 		generateProjectSandboxKeymaps,
@@ -40,13 +41,6 @@
 	import { get } from 'svelte/store';
 
 	const keymapManager: KeymapManager = createKeymapManager();
-
-	let WindowControls: any = $state(null);
-	if (import.meta.env.MODE === 'tauri') {
-		import('$lib/components/WindowControls.svelte').then((mod) => {
-			WindowControls = mod.default;
-		});
-	}
 
 	settings.subscribe((settings) => {
 		if (settings.theme && settings.theme != mode.current) {
@@ -85,9 +79,7 @@
 		// Hide splash screen after a delay
 		setTimeout(() => {
 			showSplash = false;
-			if (import.meta.env.MODE === 'tauri') {
-				closeSplashscreen();
-			}
+			void closeSplashscreen();
 		}, 1000); // Adjust delay as needed
 
 		sidebarStore.register({
@@ -239,7 +231,7 @@
 				/>
 				<span class="sr-only">Toggle theme</span>
 			</Button>
-			{#if WindowControls}
+			{#if isDesktop}
 				<WindowControls {titlebar} />
 			{/if}
 		</div>

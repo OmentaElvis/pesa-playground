@@ -106,10 +106,6 @@ export async function resolveAccountAndNavigate(
 	}
 }
 
-export async function closeSplashscreen(): Promise<void> {
-	return invoke<void>('close_splashscreen');
-}
-
 export type CalculatedDirection = 'Inflow' | 'Outflow' | 'Internal' | 'None';
 
 export function getTransactionDirection(

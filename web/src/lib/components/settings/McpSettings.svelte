@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { invoke } from '$lib/api';
+	import { isDesktop, getMcpStatus } from '$runtime/platform';
+	import type { McpStatus } from '$lib/platform/types';
 	import { settings } from '$lib/stores/settings';
 	import * as Item from '$lib/components/ui/item/index.js';
 	import { Switch } from '$lib/components/ui/switch';
@@ -8,21 +9,13 @@
 	import { Copy, Plug } from 'lucide-svelte';
 	import { toast } from 'svelte-sonner';
 
-	type McpStatus = {
-		enabled: boolean;
-		url: string | null;
-		profile: string;
-		read_only: boolean;
-	};
-
-	let isDesktop = import.meta.env.MODE === 'tauri';
 	let status = $state<McpStatus | null>(null);
 	let saving = $state(false);
 
 	async function refreshStatus() {
 		if (!isDesktop) return;
 		try {
-			status = await invoke<McpStatus>('mcp_status');
+			status = await getMcpStatus();
 		} catch (error) {
 			console.error('Failed to read MCP status:', error);
 		}

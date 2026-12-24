@@ -1,23 +1,26 @@
 <script lang="ts">
 	import { getCurrentWindow } from '@tauri-apps/api/window';
-	import { Button } from './ui/button';
+	import { Button } from '$lib/components/ui/button';
 	import { Maximize2, Minus, X } from 'lucide-svelte';
 
 	const appWindow = getCurrentWindow();
-	let props: {
-		titlebar: HTMLDivElement;
-	} = $props();
-
-	let titlebar = props.titlebar;
+	let { titlebar }: { titlebar: HTMLDivElement | null } = $props();
 
 	$effect(() => {
-		if (titlebar) {
-			titlebar.addEventListener('mousedown', (e) => {
-				if (e.buttons === 1) {
-					e.detail == 2 ? appWindow.toggleMaximize() : appWindow.startDragging();
-				}
-			});
-		}
+		const element = titlebar;
+		if (!element) return;
+
+		const handleMouseDown = (event: MouseEvent) => {
+			if (event.buttons !== 1) return;
+			if (event.detail === 2) {
+				appWindow.toggleMaximize();
+			} else {
+				appWindow.startDragging();
+			}
+		};
+
+		element.addEventListener('mousedown', handleMouseDown);
+		return () => element.removeEventListener('mousedown', handleMouseDown);
 	});
 </script>
 

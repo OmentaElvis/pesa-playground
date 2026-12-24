@@ -1,20 +1,18 @@
 import { writable } from 'svelte/store';
+import { setWindowTitle } from '$runtime/platform';
 
 const defaultTitle = 'Pesa Playground';
 const titleStore = writable(defaultTitle);
-
-const isTauri = import.meta.env.MODE === 'tauri';
 
 export async function setTitle(newTitle: string) {
 	titleStore.set(newTitle);
 
 	try {
-		if (isTauri) {
-			const { getCurrentWindow } = await import('@tauri-apps/api/window');
-			getCurrentWindow().setTitle(newTitle).catch(console.error);
-		}
+		await setWindowTitle(newTitle);
 	} catch {
-		document.title = newTitle;
+		if (typeof document !== 'undefined') {
+			document.title = newTitle;
+		}
 	}
 }
 
@@ -22,12 +20,11 @@ export async function resetTitle() {
 	titleStore.set(defaultTitle);
 
 	try {
-		if (isTauri) {
-			const { getCurrentWindow } = await import('@tauri-apps/api/window');
-			getCurrentWindow().setTitle(defaultTitle).catch(console.error);
-		}
+		await setWindowTitle(defaultTitle);
 	} catch {
-		document.title = defaultTitle;
+		if (typeof document !== 'undefined') {
+			document.title = defaultTitle;
+		}
 	}
 }
 
