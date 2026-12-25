@@ -1,7 +1,7 @@
 use std::{collections::HashMap, time::Duration};
 
 use anyhow::Context;
-use axum::http::{HeaderMap, HeaderValue, StatusCode};
+use axum::http::StatusCode;
 use serde_json::{Number, Value, json};
 
 use crate::{
@@ -14,7 +14,10 @@ use crate::{
         context::TestContext,
         events::EventWatcher,
         runner::TestStep,
-        tests::get_access_token,
+        tests::{
+            bearer_headers, generate_security_credential, get_access_token,
+            wait_for_transaction_job,
+        },
     },
     server::api::{
         b2c::{B2CCallbackResponse, B2CRequest, B2CRequestResponse, CommandID},
@@ -23,7 +26,6 @@ use crate::{
             TxnStatusRequestResponse,
         },
     },
-    settings,
     transactions_log::FullTransactionLog,
 };
 
@@ -42,27 +44,11 @@ impl TestStep for TransactionStatusQueryTest {
             .log("== Running Transaction Status Query Suite ==")
             .await;
 
-        let project: ProjectDetails = context
-            .get("project")
-            .context("Failed to get project from TestContext")?
-            .unwrap();
-        let business: BusinessSummary = context
-            .get("business")
-            .context("Failed to get business from TestContext")?
-            .unwrap();
-        let rich_user: User = context
-            .get("rich_user")
-            .context("Failed to get rich_user from TestContext")?
-            .unwrap();
-        let base_url: String = context
-            .get("base_url")
-            .context("Failed to get base_url from TestContext")?
-            .unwrap();
-
-        let operator: BusinessOperator = context
-            .get("operator")
-            .context("Failed to get operator from TestContext")?
-            .unwrap();
+        let project: ProjectDetails = context.require("project")?;
+        let business: BusinessSummary = context.require("business")?;
+        let rich_user: User = context.require("rich_user")?;
+        let base_url: String = context.require("base_url")?;
+        let operator: BusinessOperator = context.require("operator")?;
 
         let token = get_access_token(context, &base_url, &project)
             .await
@@ -86,6 +72,10 @@ impl TestStep for TransactionStatusQueryTest {
         let transaction_id = await_b2c_transaction_success(context, handles)
             .await
             .context("Failed to complete B2C transaction for testing")?;
+        let job = wait_for_transaction_job(context, &transaction_id, Duration::from_secs(5))
+            .await
+            .context("Failed to wait for completed transaction job")?;
+        assert_eq!(job.status, crate::transactions::TransactionStatus::Completed);
 
         happy_path_transaction_status_query(
             context,
@@ -222,12 +212,7 @@ async fn create_b2c_transaction(
         .event_manager
         .listen_for::<FullTransactionLog>("new_transaction", Duration::from_secs(5));
 
-    let security_credential = settings::ui::generate_security_credential(
-        &context.app_context,
-        args.operator.password.to_string(),
-    )
-    .await
-    .context("Failed to generate security credential")?;
+    let security_credential = generate_security_credential(context, args.operator).await?;
 
     let request = B2CRequest {
         originator_conversation_id: args.originator_id.to_string(),
@@ -243,12 +228,7 @@ async fn create_b2c_transaction(
         occassion: "Test".to_string(),
     };
 
-    let mut headers = HeaderMap::new();
-    headers.insert(
-        "Authorization",
-        HeaderValue::from_str(&format!("Bearer {}", args.token))
-            .context("Failed to create Authorization header")?,
-    );
+    let headers = bearer_headers(args.token)?;
     let url = format!("{}/mpesa/b2c/v3/paymentrequest", args.base_url);
 
     let response = context
@@ -328,9 +308,7 @@ async fn happy_path_transaction_status_query(
         .context("Failed to register Transaction Status callback")?;
 
     let security_credential =
-        settings::ui::generate_security_credential(&context.app_context, operator.password.clone())
-            .await
-            .context("Failed to generate security credential")?;
+        generate_security_credential(context, operator).await?;
 
     let request = TxnStatusRequest {
         initiator: operator.username.clone(),
@@ -365,12 +343,7 @@ async fn happy_path_transaction_status_query(
         .log(&format!("  ResultURL: {}", request.result_url))
         .await;
 
-    let mut headers = HeaderMap::new();
-    headers.insert(
-        "Authorization",
-        HeaderValue::from_str(&format!("Bearer {}", token))
-            .context("Failed to create Authorization header")?,
-    );
+    let headers = bearer_headers(token)?;
     let url = format!("{}/mpesa/transactionstatus/v1/query", base_url);
 
     let response = context
@@ -468,9 +441,7 @@ async fn transaction_not_found_test(
         .context("Failed to register Transaction Status callback")?;
 
     let security_credential =
-        settings::ui::generate_security_credential(&context.app_context, operator.password.clone())
-            .await
-            .context("Failed to generate security credential")?;
+        generate_security_credential(context, operator).await?;
 
     let request = TxnStatusRequest {
         initiator: operator.username.clone(),
@@ -486,12 +457,7 @@ async fn transaction_not_found_test(
         occassion: "Test occasion".to_string(),
     };
 
-    let mut headers = HeaderMap::new();
-    headers.insert(
-        "Authorization",
-        HeaderValue::from_str(&format!("Bearer {}", token))
-            .context("Failed to create Authorization header")?,
-    );
+    let headers = bearer_headers(token)?;
     let url = format!("{}/mpesa/transactionstatus/v1/query", base_url);
 
     let response = context
@@ -546,12 +512,7 @@ async fn pending_transaction_test(
         .register_callback::<TxnStatusCallbackPayload>("/transaction_status_callback")
         .context("Failed to register Transaction Status callback")?;
 
-    let security_credential = settings::ui::generate_security_credential(
-        &context.app_context,
-        operator.password.to_string(),
-    )
-    .await
-    .context("Failed to generate security credential")?;
+    let security_credential = generate_security_credential(context, operator).await?;
 
     let request = TxnStatusRequest {
         initiator: operator.username.clone(),
@@ -567,12 +528,7 @@ async fn pending_transaction_test(
         occassion: "Test occasion".to_string(),
     };
 
-    let mut headers = HeaderMap::new();
-    headers.insert(
-        "Authorization",
-        HeaderValue::from_str(&format!("Bearer {}", token))
-            .context("Failed to create Authorization header")?,
-    );
+    let headers = bearer_headers(token)?;
     let url = format!("{}/mpesa/transactionstatus/v1/query", base_url);
 
     let response = context
@@ -653,12 +609,7 @@ async fn originator_id_test(
         .register_callback::<TxnStatusCallbackPayload>("/transaction_status_callback")
         .context("Failed to register Transaction Status callback")?;
 
-    let security_credential = settings::ui::generate_security_credential(
-        &context.app_context,
-        operator.password.to_string(),
-    )
-    .await
-    .context("Failed to generate security credential")?;
+    let security_credential = generate_security_credential(context, operator).await?;
 
     let request = TxnStatusRequest {
         initiator: operator.username.clone(),
@@ -674,12 +625,7 @@ async fn originator_id_test(
         occassion: "Test occasion".to_string(),
     };
 
-    let mut headers = HeaderMap::new();
-    headers.insert(
-        "Authorization",
-        HeaderValue::from_str(&format!("Bearer {}", token))
-            .context("Failed to create Authorization header")?,
-    );
+    let headers = bearer_headers(token)?;
     let url = format!("{}/mpesa/transactionstatus/v1/query", base_url);
 
     let response = context

@@ -1,23 +1,23 @@
 use std::time::Duration;
 
 use anyhow::{Context, anyhow};
-use axum::http::{HeaderMap, HeaderValue};
 use serde_json::Value;
 
 use crate::{
-    accounts::{Account, user_profiles::User},
-    business::{self, BusinessSummary},
+    accounts::user_profiles::User,
+    business::BusinessSummary,
     business_operators::BusinessOperator,
     projects::ProjectDetails,
     self_test::{
         callback::{CallbackCall, CallbackManager},
         context::TestContext,
         runner::TestStep,
-        tests::get_access_token,
+        tests::{
+            account_balance, assert_balance_delta, bearer_headers, generate_security_credential,
+            get_access_token, get_business_state, new_transaction_watcher,
+        },
     },
     server::api::b2c::{B2CCallbackResponse, B2CRequest, B2CRequestResponse, CommandID},
-    settings,
-    transactions_log::FullTransactionLog,
 };
 
 pub struct B2CTest;
@@ -42,27 +42,11 @@ impl TestStep for B2CTest {
     ) -> anyhow::Result<()> {
         context.log("== Running B2C Suite ==").await;
 
-        let project: ProjectDetails = context
-            .get("project")
-            .context("Failed to get project from TestContext")?
-            .unwrap();
-        let business: BusinessSummary = context
-            .get("business")
-            .context("Failed to get business from TestContext")?
-            .unwrap();
-        let rich_user: User = context
-            .get("rich_user")
-            .context("Failed to get rich_user from TestContext")?
-            .unwrap();
-        let base_url: String = context
-            .get("base_url")
-            .context("Failed to get base_url from TestContext")?
-            .unwrap();
-
-        let operator: BusinessOperator = context
-            .get("operator")
-            .context("Failed to get operator from TestContext")?
-            .unwrap();
+        let project: ProjectDetails = context.require("project")?;
+        let business: BusinessSummary = context.require("business")?;
+        let rich_user: User = context.require("rich_user")?;
+        let base_url: String = context.require("base_url")?;
+        let operator: BusinessOperator = context.require("operator")?;
 
         context
             .log(&format!("Using operator: {:#?}", operator))
@@ -152,16 +136,8 @@ async fn execute_b2c_test_case(
     let callback = callback_manager
         .register_callback::<B2CCallbackResponse>("/b2c_callback")
         .context("Failed to register B2C callback")?;
-    let new_transaction_event = context
-        .event_manager
-        .listen_for::<FullTransactionLog>("new_transaction", Duration::from_secs(5));
-
-    let security_credential = settings::ui::generate_security_credential(
-        &context.app_context,
-        operator.password.to_string(),
-    )
-    .await
-    .context("Failed to generate security credential from password.")?;
+    let new_transaction_event = new_transaction_watcher(context, Duration::from_secs(5));
+    let security_credential = generate_security_credential(context, operator).await?;
 
     context
         .log(&format!(
@@ -170,10 +146,7 @@ async fn execute_b2c_test_case(
         ))
         .await;
 
-    let initial_business_state =
-        business::ui::get_business(&context.app_context, business_summary.id)
-            .await
-            .context("Failed to get initial business state")?;
+    let initial_business_state = get_business_state(context, business_summary.id).await?;
 
     let initial_charges_amount = initial_business_state.charges_amount;
     let initial_utility_balance = initial_business_state.utility_account.balance;
@@ -252,12 +225,7 @@ async fn execute_b2c_test_case(
         .await;
 
     // --- Execution ---
-    let mut headers = HeaderMap::new();
-    headers.insert(
-        "Authorization",
-        HeaderValue::from_str(&format!("Bearer {}", token))
-            .context("Failed to create Authorization header")?,
-    );
+    let headers = bearer_headers(token)?;
     let url = format!("{}/mpesa/b2c/v3/paymentrequest", base_url);
 
     let response = context
@@ -338,10 +306,7 @@ async fn execute_b2c_test_case(
             ))
             .await;
 
-        let final_business_state =
-            business::ui::get_business(&context.app_context, business_summary.id)
-                .await
-                .context("Failed to get final business state")?;
+        let final_business_state = get_business_state(context, business_summary.id).await?;
 
         context
             .log(&format!(
@@ -357,18 +322,19 @@ async fn execute_b2c_test_case(
             .await;
 
         // 1. Check utility account debit
-        let expected_utility_balance =
-            initial_utility_balance - transaction_event.transaction_amount;
-        assert_eq!(
-            final_business_state.utility_account.balance, expected_utility_balance,
-            "Utility account balance mismatch"
+        assert_balance_delta(
+            "Utility account",
+            initial_utility_balance,
+            final_business_state.utility_account.balance,
+            -transaction_event.transaction_amount,
         );
 
         // 2. Check charges amount
-        let expected_charges_amount = initial_charges_amount - transaction_event.fee;
-        assert_eq!(
-            final_business_state.charges_amount, expected_charges_amount,
-            "Business charges amount mismatch"
+        assert_balance_delta(
+            "Business charges",
+            initial_charges_amount,
+            final_business_state.charges_amount,
+            -transaction_event.fee,
         );
 
         // 3. Check recipient balance
@@ -377,16 +343,12 @@ async fn execute_b2c_test_case(
                 .await
                 .context("Failed to get recipient user by phone")?
                 .unwrap();
-        let recipient_account =
-            Account::get_account(&context.app_context.db, recipient_user.account_id)
-                .await
-                .context("Failed to get recipient account")?
-                .unwrap();
-        let expected_recipient_balance =
-            recipient_user_initial_balance.unwrap() + transaction_event.transaction_amount;
-        assert_eq!(
-            recipient_account.balance, expected_recipient_balance,
-            "Recipient account balance mismatch"
+        let recipient_balance = account_balance(context, recipient_user.account_id).await?;
+        assert_balance_delta(
+            "Recipient account",
+            recipient_user_initial_balance.unwrap(),
+            recipient_balance,
+            transaction_event.transaction_amount,
         );
 
         // 4. Check ResultParameters
@@ -407,10 +369,7 @@ async fn execute_b2c_test_case(
         );
     } else {
         // For failures, ensure balances haven't changed
-        let final_business_state =
-            business::ui::get_business(&context.app_context, business_summary.id)
-                .await
-                .context("Failed to get final business state for failure case")?;
+        let final_business_state = get_business_state(context, business_summary.id).await?;
         assert_eq!(
             final_business_state.utility_account.balance, initial_utility_balance,
             "Utility account balance should not change on failure"

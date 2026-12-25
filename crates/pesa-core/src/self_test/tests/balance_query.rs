@@ -1,5 +1,4 @@
 use anyhow::Context;
-use axum::http::{HeaderMap, HeaderValue};
 
 use crate::{
     business::BusinessSummary,
@@ -9,13 +8,14 @@ use crate::{
         callback::{CallbackCall, CallbackManager},
         context::TestContext,
         runner::TestStep,
-        tests::get_access_token,
+        tests::{
+            bearer_headers, generate_security_credential, get_access_token, get_business_state,
+        },
     },
     server::api::balance_query::{
         BalanceQueryCallbackResponse, BalanceQueryRequest, BalanceQueryRequestResponse, CommandID,
         IdentifierType,
     },
-    settings,
 };
 
 pub struct BalanceQueryTest;
@@ -38,23 +38,10 @@ impl TestStep for BalanceQueryTest {
     ) -> anyhow::Result<()> {
         context.log("== Running Balance Query Suite ==").await;
 
-        let project: ProjectDetails = context
-            .get("project")
-            .context("Failed to get project from TestContext")?
-            .unwrap();
-        let business: BusinessSummary = context
-            .get("business")
-            .context("Failed to get business from TestContext")?
-            .unwrap();
-        let base_url: String = context
-            .get("base_url")
-            .context("Failed to get base_url from TestContext")?
-            .unwrap();
-
-        let operator: BusinessOperator = context
-            .get("operator")
-            .context("Failed to get operator from TestContext")?
-            .unwrap();
+        let project: ProjectDetails = context.require("project")?;
+        let business: BusinessSummary = context.require("business")?;
+        let base_url: String = context.require("base_url")?;
+        let operator: BusinessOperator = context.require("operator")?;
 
         let token = get_access_token(context, &base_url, &project)
             .await
@@ -106,10 +93,7 @@ async fn execute_balance_query_test_case(
         .register_callback::<BalanceQueryCallbackResponse>("/balance_query_callback")
         .context("Failed to register Balance Query callback")?;
 
-    let security_credential =
-        settings::ui::generate_security_credential(&context.app_context, operator.password.clone())
-            .await
-            .context("Failed to generate security credential")?;
+    let security_credential = generate_security_credential(context, operator).await?;
 
     let request = BalanceQueryRequest {
         initiator: operator.username.clone(),
@@ -139,12 +123,7 @@ async fn execute_balance_query_test_case(
         .log(&format!("  ResultURL: {}", request.result_url))
         .await;
 
-    let mut headers = HeaderMap::new();
-    headers.insert(
-        "Authorization",
-        HeaderValue::from_str(&format!("Bearer {}", token))
-            .context("Failed to create Authorization header")?,
-    );
+    let headers = bearer_headers(token)?;
     let url = format!("{}/mpesa/accountbalance/v1/query", base_url);
 
     let response = context
@@ -173,10 +152,7 @@ async fn execute_balance_query_test_case(
     }
 
     // --- Get initial state for successful cases ---
-    let initial_business_state =
-        crate::business::ui::get_business(&context.app_context, business.id)
-            .await
-            .context("Failed to get initial business state")?;
+    let initial_business_state = get_business_state(context, business.id).await?;
 
     context.log(">> Initial Business State:").await;
     context

@@ -254,6 +254,12 @@ impl TestContext {
             Ok(None)
         }
     }
+
+    pub fn require<T: DeserializeOwned>(&self, key: &str) -> anyhow::Result<T> {
+        self.get(key)?.ok_or_else(|| {
+            anyhow::anyhow!("Missing required value '{key}' in shared test state")
+        })
+    }
     async fn setup_test_settings_path(
         mode: &TestMode,
         app_root: &Path,

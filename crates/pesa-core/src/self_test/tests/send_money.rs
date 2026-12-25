@@ -5,7 +5,10 @@ use chrono::Utc;
 
 use crate::{
     accounts::user_profiles::{self, User},
-    self_test::{callback::CallbackManager, context::TestContext, runner::TestStep},
+    self_test::{
+        callback::CallbackManager, context::TestContext, runner::TestStep,
+        tests::new_transaction_watcher,
+    },
     transaction_costs::get_fee,
     transactions::{TransactionEngineError, TransactionStatus, TransactionType, ui::transfer},
     transactions_log::FullTransactionLog,
@@ -94,9 +97,7 @@ async fn execute_p2p_test_case(
         .log(&format!("-- Running Test Case: {} --", case.name))
         .await;
 
-    let new_transaction_event = context
-        .event_manager
-        .listen_for::<FullTransactionLog>("new_transaction", Duration::from_secs(5));
+    let new_transaction_event = new_transaction_watcher(context, Duration::from_secs(5));
 
     let transfer_result = transfer(
         &context.app_context,

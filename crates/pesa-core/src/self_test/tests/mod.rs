@@ -1,13 +1,8 @@
-use anyhow::Context;
-use axum::http::{HeaderMap, HeaderValue};
-use base64::{Engine, engine::general_purpose};
+mod common;
 
-use crate::{
-    define_tests,
-    projects::ProjectDetails,
-    self_test::{context::TestContext, runner::TestStep},
-    server::api::auth::AuthResponse,
-};
+use crate::{define_tests, self_test::runner::TestStep};
+
+use common::*;
 
 pub mod b2c;
 pub mod balance_query;
@@ -73,39 +68,3 @@ define_tests!(
     },
 );
 
-pub(super) async fn get_access_token(
-    context: &TestContext,
-    base_url: &str,
-    project: &ProjectDetails,
-) -> anyhow::Result<AuthResponse> {
-    let token = general_purpose::STANDARD.encode(format!(
-        "{}:{}",
-        project.consumer_key, project.consumer_secret
-    ));
-
-    let url = format!(
-        "{}/oauth/v1/generate?grant_type=client_credentials",
-        base_url
-    );
-
-    let mut headers = HeaderMap::new();
-    headers.insert(
-        "Authorization",
-        HeaderValue::from_str(&format!("Basic {token}"))?,
-    );
-
-    let res: AuthResponse = context
-        .api_client
-        .get_json(&url, Some(headers))
-        .await
-        .context("Failed to obtain access token from server")?;
-
-    context
-        .log(&format!(
-            "------- Auth Access Token -----\n token: {} \n expiry: {} \n------------------------",
-            res.access_token, res.expires_in
-        ))
-        .await;
-
-    Ok(res)
-}

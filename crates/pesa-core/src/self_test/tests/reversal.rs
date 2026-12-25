@@ -1,7 +1,6 @@
 use std::time::Duration;
 
 use anyhow::{Context, anyhow};
-use axum::http::{HeaderMap, HeaderValue};
 
 use crate::{
     accounts::{user_profiles, utility_accounts::UtilityAccount},
@@ -12,10 +11,12 @@ use crate::{
         callback::{CallbackEntry, CallbackManager},
         context::TestContext,
         runner::TestStep,
-        tests::get_access_token,
+        tests::{
+            bearer_headers, generate_security_credential, get_access_token,
+        },
     },
     server::api::reversal::{ReversalCallbackResponse, ReversalRequest, ReversalResponse},
-    settings, transaction_costs,
+    transaction_costs,
     transactions::{Ledger, TransactionStatus, TransactionType, db as txn_db},
 };
 
@@ -48,10 +49,10 @@ impl TestStep for ReversalTest {
     ) -> anyhow::Result<()> {
         context.log("== Running Reversal Suite ==").await;
 
-        let project: ProjectDetails = context.get("project")?.unwrap();
-        let business: BusinessSummary = context.get("business")?.unwrap();
-        let operator: BusinessOperator = context.get("operator")?.unwrap();
-        let base_url: String = context.get("base_url")?.unwrap();
+        let project: ProjectDetails = context.require("project")?;
+        let business: BusinessSummary = context.require("business")?;
+        let operator: BusinessOperator = context.require("operator")?;
+        let base_url: String = context.require("base_url")?;
 
         let token = get_access_token(context, &base_url, &project)
             .await
@@ -348,12 +349,7 @@ async fn make_reversal_request(
 
     let security_credential: String = match &case.security_credential_override {
         Some(cred) => cred.to_string(),
-        None => settings::ui::generate_security_credential(
-            &context.app_context,
-            operator.password.to_string(),
-        )
-        .await
-        .context("Failed to generate security credential")?,
+        None => generate_security_credential(context, operator).await?,
     };
 
     let callback_entry = if case.expected_callback_result_code.is_some() {
@@ -387,12 +383,7 @@ async fn make_reversal_request(
         remarks: format!("Self-test: {}", case.name),
     };
 
-    let mut headers = HeaderMap::new();
-    headers.insert(
-        "Authorization",
-        HeaderValue::from_str(&format!("Bearer {}", token))
-            .context("Failed to create Authorization header")?,
-    );
+    let headers = bearer_headers(token)?;
 
     let url = format!("{}/mpesa/reversal/v1/request", base_url);
     let response = context

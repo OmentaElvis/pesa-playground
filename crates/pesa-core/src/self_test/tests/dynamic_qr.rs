@@ -1,10 +1,13 @@
 use anyhow::Context;
-use axum::http::{HeaderMap, HeaderValue};
 use base64::Engine;
 
 use crate::{
+    projects::ProjectDetails,
     self_test::{
-        callback::CallbackManager, context::TestContext, runner::TestStep, tests::get_access_token,
+        callback::CallbackManager,
+        context::TestContext,
+        runner::TestStep,
+        tests::{bearer_headers, get_access_token},
     },
     server::api::dynamic_qr::{DynamicQrRequest, DynamicQrResponse, TrxCode},
 };
@@ -19,14 +22,8 @@ impl TestStep for DynamicQrTest {
     ) -> anyhow::Result<()> {
         context.log("== Running Dynamic QR Suite ==").await;
 
-        let project = context
-            .get("project")
-            .context("Failed to get project from TestContext")?
-            .unwrap();
-        let base_url: String = context
-            .get("base_url")
-            .context("Failed to get base_url from TestContext")?
-            .unwrap();
+        let project: ProjectDetails = context.require("project")?;
+        let base_url: String = context.require("base_url")?;
 
         let token = get_access_token(context, &base_url, &project)
             .await
@@ -63,12 +60,7 @@ async fn happy_path(context: &mut TestContext, token: &str, base_url: &str) -> a
         size: "300".to_string(),
     };
 
-    let mut headers = HeaderMap::new();
-    headers.insert(
-        "Authorization",
-        HeaderValue::from_str(&format!("Bearer {}", token))
-            .context("Failed to create Authorization header")?,
-    );
+    let headers = bearer_headers(token)?;
 
     let url = format!("{}/mpesa/qrcode/v1/generate", base_url);
     let response = context
@@ -133,12 +125,7 @@ async fn zero_amount_test(
         size: "200".to_string(),
     };
 
-    let mut headers = HeaderMap::new();
-    headers.insert(
-        "Authorization",
-        HeaderValue::from_str(&format!("Bearer {}", token))
-            .context("Failed to create Authorization header")?,
-    );
+    let headers = bearer_headers(token)?;
 
     let url = format!("{}/mpesa/qrcode/v1/generate", base_url);
     let response = context
@@ -174,12 +161,7 @@ async fn empty_cpi_test(
         size: "200".to_string(),
     };
 
-    let mut headers = HeaderMap::new();
-    headers.insert(
-        "Authorization",
-        HeaderValue::from_str(&format!("Bearer {}", token))
-            .context("Failed to create Authorization header")?,
-    );
+    let headers = bearer_headers(token)?;
 
     let url = format!("{}/mpesa/qrcode/v1/generate", base_url);
     let response = context

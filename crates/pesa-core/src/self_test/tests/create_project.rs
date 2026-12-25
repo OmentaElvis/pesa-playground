@@ -7,10 +7,13 @@ use tokio::{
 };
 
 use crate::{
-    AppContext,
     accounts::user_profiles,
-    business, projects,
-    self_test::{callback::CallbackManager, context::TestContext, runner::TestStep},
+    self_test::{
+        callback::CallbackManager,
+        context::TestContext,
+        runner::TestStep,
+        tests::{create_business, create_operator, create_project},
+    },
 };
 
 pub struct InitProjectTest;
@@ -27,31 +30,21 @@ impl TestStep for InitProjectTest {
         context: &mut TestContext,
         _callback_manager: &mut CallbackManager,
     ) -> anyhow::Result<()> {
-        let app: &AppContext = &context.app_context;
         context.log("Creating test business...").await;
 
         let initial_working_balance = 100_000.0;
         let initial_utility_balance = 5000.0;
-        let shortcode = "9999991".to_string();
-        let name = "Test Framework biz".to_string();
 
         // ==== Business =====
-        let business = business::ui::create_business(
-            app,
-            business::CreateBusiness {
-                name: name.clone(),
-                short_code: shortcode.clone(),
-                initial_working_balance,
-                initial_utility_balance,
-            },
+        let business = create_business(
+            context,
+            "Test Framework biz",
+            "9999991",
+            initial_working_balance,
+            initial_utility_balance,
         )
         .await
         .context("Failed to create a new business with shortcode: 9999991")?;
-
-        let business = business::ui::get_business(app, business.id)
-            .await
-            .context("Failed to fetch business from db")
-            .expect("Business not found. Expected to be created but missing");
 
         context.log(&format!("{:#?}", business)).await;
 
@@ -68,34 +61,13 @@ impl TestStep for InitProjectTest {
         );
 
         context.log("Creating test operator...").await;
-        let operator = crate::business_operators::ui::create_operator(
-            app,
-            crate::business_operators::ui::CreateOperatorPayload {
-                username: "test_operator".to_string(),
-                password: "test_password".to_string(),
-                business_id: business.id,
-            },
-        )
-        .await
-        .context("Failed to create test operator")?;
+        let operator =
+            create_operator(context, business.id, "test_operator", "test_password").await?;
 
         context.log("Creating test project...").await;
 
         // ==== Project =====
-        let project = projects::ui::create_project(
-            app,
-            projects::CreateProject {
-                business_id: business.id,
-                name: "Test Framework Biz Project".to_string(),
-                callback_url: None,
-                simulation_mode: projects::SimulationMode::Realistic,
-                stk_delay: 0,
-                txn_delay: 0,
-                prefix: None,
-            },
-        )
-        .await
-        .context("Failed to create project")?;
+        let project = create_project(context, business.id, "Test Framework Biz Project").await?;
         context.log(&format!("{:#?}", project)).await;
 
         // ==== Users =====
@@ -110,7 +82,7 @@ impl TestStep for InitProjectTest {
         let average_user = users.pop().unwrap();
 
         let broke_user = user_profiles::ui::create_user(
-            app,
+            &context.app_context,
             broke_user.name,
             broke_user.phone,
             0.0,
@@ -121,7 +93,7 @@ impl TestStep for InitProjectTest {
         context.log(&format!("Poor {:#?}", broke_user)).await;
 
         let rich_user = user_profiles::ui::create_user(
-            app,
+            &context.app_context,
             rich_user.name,
             rich_user.phone,
             100_000.0,
@@ -132,7 +104,7 @@ impl TestStep for InitProjectTest {
         context.log(&format!("Rich {:#?}", rich_user)).await;
 
         let average_user = user_profiles::ui::create_user(
-            app,
+            &context.app_context,
             average_user.name,
             average_user.phone,
             5000.0,
@@ -147,7 +119,7 @@ impl TestStep for InitProjectTest {
         // === Start project sandbox ===
         let start = Instant::now();
         let url = crate::sandboxes::ui::start_sandbox(
-            app,
+            &context.app_context,
             project.id,
             Some("127.0.0.1".to_string()),
             None,
