@@ -1,309 +1,235 @@
-# Pesa Playground Testing Philosophy
+# Pesa Playground Testing Guide
 
-One rule of this project is: **Test anything that is testable.**
+One rule of this project: **test anything that is testable.**
 
-A robust test suite is essential for the maintainability and reliability of this project. It allows us to add new features and refactor existing code with confidence. This document outlines the structure of our tests and the utilities we use to write them.
+Tests cover domain behavior, generated contracts, runtime isolation, HTTP APIs, asynchronous work, callbacks, CLI and MCP flows, and the UI build. Use the layer closest to the behavior you are changing, then add integration coverage when the change crosses boundaries.
 
-## Test Structure
+## Test layers and commands
 
-We use a two-tiered approach to testing in this project, leveraging Rust's built-in support for both unit and integration tests.
+### Core and API tests
 
-### 1. Unit Tests
+Run the core crate tests:
 
-Unit tests are for testing a small, isolated piece of logic.
-
-- **What to test:** A single function, a specific algorithm, or a small, self-contained component. These tests should be "pure" and not have external dependencies like a database or network requests.
-- **Where to place them:** In a `#[cfg(test)]` module at the bottom of the same file as the code being tested.
-- **Example:**
-
-  ```rust
-  // in src-tauri/src/some_module.rs
-
-  fn my_utility_function(a: i32, b: i32) -> i32 {
-      a + b
-  }
-
-  #[cfg(test)]
-  mod tests {
-      use super::*;
-
-      #[test]
-      fn test_my_utility_function() {
-          assert_eq!(my_utility_function(2, 2), 4);
-      }
-  }
-  ```
-
-### 2. Integration Tests
-
-Integration tests are for testing how different parts of the application work together.
-
-- **What to test:** API endpoints, database interactions, and full user flows. These tests will verify that the core features of the application are working correctly from end to end.
-- **Where to place them:** In the `src-tauri/tests/` directory. Each file in this directory is a separate integration test.
-- **Structure:**
-
-  ```
-  src-tauri/
-  ├── src/
-  └── tests/
-      ├── common/         // Shared testing utilities
-      │   └── mod.rs
-      └── c2b_api.rs      // Tests for the C2B API
-  ```
-
-## Testing Utilities
-
-This section documents the various testing utilities we have designed to make writing tests easier and more consistent. All of these utilities are available in the `tests/common/` module.
-
-### Test Database
-
-The `setup_db()` function creates a new, isolated, in-memory SQLite database for each test run. It handles running all the necessary schema migrations.
-
-**Usage:**
-
-```rust
-use crate::common;
-
-#[tokio::test]
-async fn my_test() -> anyhow::Result<()> {
-    let db = common::setup_db().await?;
-    // ... your test logic using the db connection
-    Ok(())
-}
+```bash
+cargo test -p pesa-core
 ```
 
-### Data Factories
+Core tests use `TestDb::in_memory()` for an isolated SQLite database. Each test receives a fresh database with migrations and default transaction costs applied.
 
-Data factories are functions that populate the test database with entities. They are designed to be flexible and configurable to suit different test scenarios.
+### Action and event contract tests
 
-#### `create_test_business`
-
-Creates a new business.
-
-**Options (`CreateTestBusinessOptions`):**
-- `name: Option<String>`: The name of the business. Defaults to a random company name.
-- `short_code: Option<String>`: The business shortcode. Defaults to "600000".
-
-**Usage:**
-
-```rust
-// Create a business with default values
-let business = common::create_test_business(&db, None).await?;
-
-// Create a business with a specific shortcode
-let business_with_options = common::create_test_business(
-    &db,
-    Some(common::CreateTestBusinessOptions {
-        short_code: Some("123456".to_string()),
-        ..Default::default()
-    }),
-)
-.await?;
+```bash
+cargo test -p pesa-actions --test contract
 ```
 
-#### `create_test_project`
+These tests verify:
 
-Creates a new project associated with a business.
+- action and event descriptor uniqueness and metadata
+- checked-in schemas and generated TypeScript files match the Rust contract
+- action dispatch round-trips and reports structured errors
+- removed legacy adapters stay absent
 
-**Options (`CreateTestProjectOptions`):**
-- `name: Option<String>`: The name of the project. Defaults to a random company name.
-- `simulation_mode: Option<SimulationMode>`: The simulation mode for the project. Defaults to `SimulationMode::AlwaysSuccess`.
+### Runtime tests
 
-**Usage:**
-
-```rust
-let business = common::create_test_business(&db, None).await?;
-
-// Create a project with default values
-let project = common::create_test_project(&db, business.id, None).await?;
-
-// Create a project with a specific simulation mode
-let project_with_options = common::create_test_project(
-    &db,
-    business.id,
-    Some(common::CreateTestProjectOptions {
-        simulation_mode: Some(SimulationMode::AlwaysFail),
-        ..Default::default()
-    }),
-)
-.await?;
+```bash
+cargo test -p pesa-runtime
 ```
 
-#### `create_test_user`
+Runtime tests cover file and memory storage, event ordering and replay, prompt resolution, sandbox lifecycle, bootstrap configuration, and parallel runtime isolation.
 
-Creates a new user with a linked account.
+### CLI and MCP tests
 
-**Options (`CreateTestUserOptions`):**
-- `name: Option<String>`: The user's name. Defaults to a random name.
-- `phone: Option<String>`: The user's phone number. Defaults to a random phone number.
-- `pin: Option<String>`: The user's PIN. Defaults to "1234".
-- `balance: Option<i64>`: The user's account balance. Defaults to 10,000.
-
-**Usage:**
-
-```rust
-// Create a user with a specific balance
-let user = common::create_test_user(
-    &db,
-    Some(common::CreateTestUserOptions {
-        balance: Some(5000),
-        ..Default::default()
-    }),
-)
-.await?;
+```bash
+cargo test -p pesa-cli --test cli
+cargo test -p pesa-cli --test mcp
 ```
 
-#### `create_test_paybill`
+These tests exercise readiness, JSON output, action dispatch, persistence, runtime discovery and attachment, MCP tools and resources, and live event synchronization. MCP tests are sensitive to shared runtime state and should be run with `--test-threads=1` when investigating failures.
 
-Creates a new paybill account linked to a business.
+### Web checks and builds
 
-**Options (`CreateTestPaybillOptions`):**
-- `business_id: u32`: (Required) The ID of the business this paybill belongs to.
-- `paybill_number: Option<u32>`: The paybill number. Defaults to 600000.
-- `balance: Option<i64>`: The paybill's account balance. Defaults to 1,000,000.
-
-**Usage:**
-
-```rust
-let business = common::create_test_business(&db, None).await?;
-let paybill = common::create_test_paybill(
-    &db,
-    common::CreateTestPaybillOptions {
-        business_id: business.id,
-        balance: Some(100000),
-        paybill_number: Some(123456),
-    },
-)
-.await?;
+```bash
+pnpm --dir web check
+pnpm --dir web build:web
+pnpm --dir web build
 ```
 
-#### `create_test_till`
+`build:web` builds the browser adapter. `build` builds the Tauri adapter. Both run generated-contract export first.
 
-Creates a new till account linked to a business.
+### Node test client tests
 
-**Options (`CreateTestTillOptions`):**
-- `business_id: u32`: (Required) The ID of the business this till belongs to.
-- `till_number: Option<u32>`: The till number. Defaults to 123456.
-- `balance: Option<i64>`: The till's account balance. Defaults to 1,000,000.
+Build the dedicated test runtime and run the Node client suite:
 
-**Usage:**
-
-```rust
-let business = common::create_test_business(&db, None).await?;
-let till = common::create_test_till(
-    &db,
-    common::CreateTestTillOptions {
-        business_id: business.id,
-        balance: Some(50000),
-        till_number: Some(654321),
-    },
-)
-.await?;
+```bash
+cargo build -p pesa-cli --no-default-features --features test-runtime --bin pesa-test-runtime
+PESA_BIN=target/debug/pesa-test-runtime pnpm --dir packages/client test
 ```
 
-#### `create_test_api_key`
+The client suite covers runtime startup and reset, bootstrap configuration, parallel isolation, STK prompts, idle tracking, B2C and C2B helpers, callbacks, and accounting assertions.
 
-Creates a new API key for a project.
+### Workspace check
 
-**Usage:**
-
-```rust
-let project = common::create_test_project(&db, business.id, None).await?;
-let api_key = common::create_test_api_key(&db, project.id).await?;
+```bash
+cargo check --workspace
 ```
 
-### API Test Harness
+## Shared test fixtures
 
-The `TestApp` struct provides a convenient way to test Axum API endpoints without running a full web server. It encapsulates the Axum `Router` and the database connection, allowing you to send simulated HTTP requests and inspect the responses.
+### Rust self-tests
 
-**`TestApp` Struct:**
+Pesa Playground includes a built-in diagnostic suite in `crates/pesa-core/src/self_test`. Self-tests run against a temporary or in-memory test context and exercise the real HTTP API, background jobs, and callback dispatch.
 
-```rust
-pub struct TestApp {
-    pub router: Router,
-    pub db: DatabaseConnection,
-}
+Shared helpers live in `crates/pesa-core/src/self_test/tests/common.rs` and include:
+
+- access token acquisition and bearer headers
+- business, operator, project, and security credential setup
+- business state lookup
+- account balance lookup and balance delta assertions
+- transaction event watchers and transaction job waits
+
+Run the full built-in diagnostic suite with:
+
+```bash
+cargo test -p pesa-core self_test::test::run
 ```
 
-**`TestApp::new(project_id: u32)`:**
+### Node test client resources
 
-Initializes a new `TestApp` instance. It sets up an in-memory database, runs migrations, creates a mock `AppHandle`, and builds the Axum router with the provided `project_id`.
+`packages/client` exposes runner-agnostic helpers for external application tests:
 
-**Usage:**
+- `startPesa`, `reset`, and `stop` for runtime lifecycle
+- `createBusiness`, `createUser`, and account helpers
+- `pesa.b2c.setup` for B2C operator, security credential, and payout request setup
+- `pesa.c2b.setup` and `pesa.c2b.registerUrls` for paybill or till callback setup and payments
+- `pesa.accounting` for balance snapshots, diffs, and delta assertions
+- `pesa.stk` for STK prompt handlers and manual prompt control
+- `pesa.transactions.waitFor`, `pesa.events`, and `pesa.waitForIdle` for asynchronous outcomes
 
-```rust
-use crate::common::TestApp;
+External application tests should let the application under test own its C2B validation and confirmation endpoints and B2C result callback endpoint.
 
-#[tokio::test]
-async fn my_api_test() -> anyhow::Result<()> {
-    // Initialize TestApp with a project ID (e.g., 1 for a default project)
-    let app = TestApp::new(1).await?;
-    // ... rest of your API test logic
-    Ok(())
-}
+## Adding a Daraja API
+
+Use this checklist when adding a new API under `crates/pesa-core/src/server/api`.
+
+### 1. Define request, response, callback, and error models
+
+Create the API module and define:
+
+- incoming request fields with the exact Daraja wire names
+- synchronous response payload and response fields
+- callback result and error payloads
+- result codes and their wire values
+
+Keep API-specific deserialization details in the API module.
+
+### 2. Implement synchronous or asynchronous behavior
+
+Use a direct handler for synchronous APIs.
+
+For asynchronous APIs, implement `PpgAsyncRequest`:
+
+- `init` validates the request, authenticates initiator credentials, resolves database state, and returns the synchronous acknowledgement. It must not perform the long-running work.
+- `execute` performs the real work and returns either the success callback payload or an API-specific error payload.
+- `get_callback_url` returns the result callback URL and `get_originator_id` returns the external correlation ID.
+- `api_name` identifies the operation for logs.
+
+Use the existing operator lookup and `SecurityCredential` validation patterns for initiator-authenticated APIs.
+
+When the API creates a real background transaction or queryable job, use `TransactionChannel`, `TransactionManager`, and `TransactionJob`. Status queries should read the actual job state. Do not simulate a background operation by returning a precomputed callback payload.
+
+Callbacks are dispatched through `CallbackOrchestrator` by the shared async handler. Do not manage callback HTTP requests inside individual API tasks.
+
+### 3. Extend ledger and accounting behavior
+
+When an API moves money or changes account state:
+
+- extend `TransactionType` and `TransactionNote` if needed
+- add database migrations for new persistent models
+- apply transaction costs through the existing fee configuration
+- keep balance updates and transaction logs consistent
+- verify success, rejection, insufficient funds, and failure outcomes do not leave partial ledger changes
+
+### 4. Register the route and lifecycle metadata
+
+Update all route metadata locations:
+
+- add the path constant in `crates/pesa-core/src/request_lifecycle/paths.rs`
+- register the route in `crates/pesa-core/src/server/mod.rs`
+- add a `RequestType` variant in `request_lifecycle/db.rs` and map its path in `RequestType::from_path`
+- for async APIs, add the callback type used by callback logs and map the API to it
+
+Every public API path should map to a specific request type rather than `Other`, and every async API should map to a specific callback type.
+
+### 5. Add built-in documentation
+
+Add an `.svx` article under `web/src/lib/documentation` with:
+
+- frontmatter `title`, `order`, and `summary`
+- endpoint method and path
+- request body and field descriptions
+- synchronous response example
+- success and error callback examples
+- result code explanations
+
+### 6. Add self-test coverage
+
+Add a test step under `crates/pesa-core/src/self_test/tests` and register it in `define_tests!`.
+
+Use the shared helpers in `self_test/tests/common.rs`. Cover at least:
+
+- happy path and callback payload
+- validation or authentication failures
+- domain failures such as insufficient funds or invalid accounts
+- ledger balance and fee assertions
+- query behavior when the API produces background jobs
+
+### 7. Update the action and event contract when needed
+
+If the API requires new control-plane actions, events, or client resource methods, declare them in `crates/pesa-actions` and regenerate the contract as described below.
+
+### 8. Add external client coverage when useful
+
+When third-party tests need setup or inspection helpers, add them to `packages/client` and document the integration scenario. Prefer helpers that prepare sandbox state and verify outcomes while keeping application logic inside the application under test.
+
+### 9. Run the relevant verification
+
+Minimum checks for an API change:
+
+```bash
+cargo test -p pesa-core
+cargo test -p pesa-actions --test contract
+cargo check --workspace
 ```
 
-**`TestApp::get(&self, url: &str, headers: Option<HeaderMap>)`:**
+Add runtime, CLI, MCP, web, or Node client tests when the change touches those layers.
 
-Sends a simulated `GET` request to the specified URL.
+## Generated contract workflow
 
-- `url`: The path of the API endpoint (e.g., "/oauth/v1/generate").
-- `headers`: An optional `HeaderMap` to include custom headers (e.g., `Authorization`).
+The Rust action and event declarations are the source of truth:
 
-**Usage:**
+- actions and metadata: `crates/pesa-actions/src/lib.rs`
+- events and payload schemas: `crates/pesa-actions/src/events.rs`
+- TypeScript generator: `crates/pesa-actions/src/ts.rs`
 
-```rust
-use axum::http::header::HeaderMap;
+Regenerate all checked-in contract artifacts after changing actions or events:
 
-// ... inside an async test function with `app` initialized ...
-
-let mut headers = HeaderMap::new();
-headers.insert(
-    axum::http::header::AUTHORIZATION,
-    "Basic some_base64_token".parse()?,
-);
-
-let mut response = app.get("/some/api/path", Some(headers)).await?;
-assert_eq!(response.status(), 200);
-
-let body = axum::body::to_bytes(response.into_body(), usize::MAX).await?;
-let json_response: serde_json::Value = serde_json::from_slice(&body)?;
-// ... assert on json_response ...
+```bash
+cargo run -q -p pesa-actions --bin export_contract
 ```
 
-**`TestApp::post(&self, url: &str, body: Body, headers: Option<HeaderMap>)`:**
+The same exporter is wrapped by:
 
-Sends a simulated `POST` request to the specified URL with a request body.
-
-- `url`: The path of the API endpoint (e.g., "/mpesa/c2b/v1/registerurl").
-- `body`: The request body, typically `axum::body::Body::from(json_payload.to_string())`.
-- `headers`: An optional `HeaderMap` to include custom headers.
-
-**Usage:**
-
-```rust
-use axum::{body, body::Body, http::header::HeaderMap};
-use serde_json::json;
-
-// ... inside an async test function with `app` initialized ...
-
-let request_body = json!({ "key": "value" });
-let mut headers = HeaderMap::new();
-headers.insert(
-    axum::http::header::AUTHORIZATION,
-    "Bearer some_access_token".parse()?,
-);
-
-let mut response = app
-    .post(
-        "/some/api/path",
-        Body::from(request_body.to_string()),
-        Some(headers),
-    )
-    .await?;
-assert_eq!(response.status(), 200);
-
-let body = body::to_bytes(response.into_body(), usize::MAX).await?;
-let json_response: serde_json::Value = serde_json::from_slice(&body)?;
-// ... assert on json_response ...
+```bash
+pnpm --dir web gen:contract
 ```
+
+The exporter writes:
+
+- `schema/actions.json`
+- `schema/events.json`
+- `web/src/lib/generated/contract.ts`
+- `packages/client/src/generated/contract.ts`
+
+Do not edit generated files by hand. When adding or removing an action, update `EXPECTED_ACTION_COUNT` in `crates/pesa-actions/tests/contract.rs`. Contract tests fail if any checked-in artifact is stale.
+
+Actions and events use camelCase at the JSON wire boundary. Rust structs and function arguments remain snake_case. Use the existing action macros and metadata attributes for exposure, MCP ordering, and read-only or destructive markers so the CLI, RPC, UI, and MCP surfaces stay aligned.

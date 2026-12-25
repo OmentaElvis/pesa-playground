@@ -39,28 +39,29 @@ pub async fn some_operation(
 
 Some functions may not require the `AppContext` and will omit it.
 
-## Adapters & Code Generation (`pesa-macros`)
+## Action and Event Contract (`pesa-actions`)
 
-The `pesa-axum` and `pesa-tauri` crates are intentionally lightweight. Their primary job is to translate incoming requests (HTTP or Tauri IPC) into calls to `pesa-core` functions and format the responses.
+All control-plane actions and events are declared once in `pesa-actions`. The crate generates the shared dispatcher used by HTTP RPC and Tauri IPC, JSON schemas, and generated TypeScript clients for the web app and the Node test library.
 
-This is achieved with minimal code thanks to the `pesa-macros` crate. This crate provides macros like `generate_axum_rpc_handler` and `generate_tauri_wrappers` that automatically generate the necessary wrapper and boilerplate code.
+Action declarations include argument and result types, implementation path, and metadata such as exposure, MCP ordering, read-only, and destructive markers. Events declare canonical names, payload schemas, and versions.
 
-The developer simply provides a declarative mapping:
+After changing actions or events, regenerate all checked-in artifacts:
 
-```rust
-// Example from `pesa-axum/src/main.rs`
-generate_axum_rpc_handler! {
-    // The name of the public-facing RPC method.
-    //       |
-    //       |        The arguments it accepts.
-    //       |                |
-    //       v                v
-    create_project(input: CreateProject) => pesa_core::projects::ui::create_project,
-    get_users() => pesa_core::accounts::user_profiles::ui::get_users,
-    //   ^
-    //   |
-    //   The actual function in `pesa-core` that implements the logic.
-}
+```bash
+cargo run -q -p pesa-actions --bin export_contract
 ```
 
-This approach makes it trivial to expose new functionality. Once a function is written in `pesa-core`, adding a single line to the macro invocation in `pesa-axum` and/or `pesa-tauri` is all that's needed to make it accessible to the frontend.
+The exporter updates:
+
+- `schema/actions.json`
+- `schema/events.json`
+- `web/src/lib/generated/contract.ts`
+- `packages/client/src/generated/contract.ts`
+
+Do not edit generated files by hand. `cargo test -p pesa-actions --test contract` verifies that checked-in artifacts are current and that action/event metadata is complete.
+
+See [`TESTING.md`](../TESTING.md) for the full API development checklist and contract workflow.
+
+## Adapters
+
+`pesa-axum` and `pesa-tauri` are intentionally lightweight. They call the shared `pesa_actions::dispatch` function instead of maintaining separate action mappings. Public sandbox API routes live in `pesa-core::server::api`, while control-plane actions are exposed through the generated contract.
