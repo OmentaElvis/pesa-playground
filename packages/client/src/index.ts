@@ -9,8 +9,11 @@ import {
   type ActionArgsMap,
   type ActionName,
   type ActionResultMap,
+  type BusinessOperator as WireBusinessOperator,
+  type BusinessSummary as WireBusinessSummary,
   type ContractActions,
   type CreateProject,
+  type PaybillAccountDetails as WirePaybillAccountDetails,
   type EventName,
   type EventPayload,
   type Invoke,
@@ -311,11 +314,166 @@ export interface IdleStatus {
   pendingTransactionJobs: number;
 }
 
+export interface AccountingSnapshotOptions {
+  businessId?: number;
+  phones?: string[];
+}
+
+export interface BusinessAccounting {
+  id: number;
+  name: string;
+  shortCode: string;
+  workingBalance: number;
+  utilityBalance: number;
+  chargesAmount: number;
+  workingAccountId: number;
+  utilityAccountId: number;
+}
+
+export interface AccountingUser {
+  id: number;
+  name: string;
+  phone: string;
+  balance: number;
+}
+
+export interface AccountingSnapshot {
+  business: BusinessAccounting;
+  users: Record<string, AccountingUser>;
+}
+
+export interface BusinessAccountingDelta {
+  workingBalance?: number;
+  utilityBalance?: number;
+  chargesAmount?: number;
+}
+
+export interface AccountingDeltaInput {
+  business?: BusinessAccountingDelta;
+  users?: Record<string, number>;
+}
+
+export interface AccountingDelta {
+  business: {
+    workingBalance: number;
+    utilityBalance: number;
+    chargesAmount: number;
+  };
+  users: Record<string, number>;
+}
+
+export interface AccountingResource {
+  snapshot(options?: AccountingSnapshotOptions): Promise<AccountingSnapshot>;
+  diff(before: AccountingSnapshot, after: AccountingSnapshot): AccountingDelta;
+  expectDeltas(
+    before: AccountingSnapshot,
+    after: AccountingSnapshot,
+    expected: AccountingDeltaInput,
+  ): void;
+}
+
+export interface B2cOperator {
+  id: number;
+  businessId: number;
+  username: string;
+  password: string;
+}
+
+export interface B2cSetupOptions {
+  businessId?: number;
+  username?: string;
+  password?: string;
+}
+
+export type B2cCommandId = "BusinessPayment" | "SalaryPayment" | "PromotionPayment";
+
+export interface B2cRequestOptions {
+  phone: string;
+  amount: number;
+  resultUrl: string;
+  queueTimeoutUrl?: string;
+  commandId?: B2cCommandId;
+  originatorConversationId?: string;
+  remarks?: string;
+  occasion?: string;
+}
+
+export interface B2cRequestResult {
+  status: number;
+  ok: boolean;
+  body: unknown;
+}
+
+export interface B2cSetup {
+  businessId: number;
+  shortCode: string;
+  operator: B2cOperator;
+  securityCredential: string;
+  request(options: B2cRequestOptions): Promise<B2cRequestResult>;
+}
+
+export interface B2cResource {
+  setup(options?: B2cSetupOptions): Promise<B2cSetup>;
+}
+
+export type C2bAccountType = "paybill" | "till";
+
+export interface C2bSetupOptions {
+  businessId?: number;
+  accountType?: C2bAccountType;
+  accountNumber?: number | string;
+  validationUrl?: string | null;
+  confirmationUrl?: string | null;
+  responseType?: ResponseType;
+  locationDescription?: string | null;
+}
+
+export interface C2bPayOptions {
+  phone: string;
+  amount: number;
+  accountReference?: string;
+}
+
+export interface C2bSetup {
+  businessId: number;
+  shortCode: string;
+  accountType: C2bAccountType;
+  accountId: number;
+  accountNumber: number;
+  pay(options: C2bPayOptions): Promise<void>;
+}
+
+export interface C2bRegisterUrlsOptions {
+  businessId?: number;
+  accountType?: C2bAccountType;
+  accountNumber?: number | string;
+  validationUrl: string;
+  confirmationUrl: string;
+  responseType?: ResponseType;
+}
+
+export interface C2bRegisterUrlsResult {
+  businessId: number;
+  shortCode: string;
+  accountType: C2bAccountType;
+  accountId: number;
+  accountNumber: number;
+  response: unknown;
+}
+
+export interface C2bResource {
+  setup(options?: C2bSetupOptions): Promise<C2bSetup>;
+  registerUrls(options: C2bRegisterUrlsOptions): Promise<C2bRegisterUrlsResult>;
+}
+
 type PesaOverrides = {
   readonly url: string;
   readonly credentials: PesaCredentials;
   readonly business: Business;
   readonly bootstrap: PesaBootstrap;
+  readonly accounting: AccountingResource;
+  readonly b2c: B2cResource;
+  readonly c2b: C2bResource;
   readonly users: UsersResource;
   readonly transactions: TransactionsResource;
   readonly stk: StkResource;
@@ -767,6 +925,15 @@ function resolveRuntimeBinary(explicitBinary?: string): string {
   throw new Error(
     `Could not find the Pesa Playground test runtime package '${packageName}'. Install it with @pesa-playground/test or set PESA_BIN / pesaBin.`,
   );
+}
+
+function mapBusinessOperator(raw: WireBusinessOperator): B2cOperator {
+  return {
+    id: raw.id,
+    businessId: raw.business_id,
+    username: raw.username,
+    password: raw.password,
+  };
 }
 
 function buildBootstrapOverride(options: StartPesaOptions): Json {
@@ -1297,6 +1464,378 @@ export async function startPesa(options: StartPesaOptions = {}): Promise<Pesa> {
     },
   };
 
+  const accounting: AccountingResource = {
+    async snapshot(options = {}) {
+      const businessId = options.businessId ?? state.business.id;
+      const rawBusiness = (await actions.getBusiness(
+        businessId,
+      )) as unknown as WireBusinessSummary;
+      const rawUsers = await actions.getUsers();
+      const selectedPhones = options.phones
+        ? new Set(options.phones.map(String))
+        : undefined;
+      const snapshotUsers: Record<string, AccountingUser> = {};
+      for (const rawUser of rawUsers) {
+        if (selectedPhones && !selectedPhones.has(rawUser.phone)) {
+          continue;
+        }
+        snapshotUsers[rawUser.phone] = {
+          id: rawUser.account_id,
+          name: rawUser.name,
+          phone: rawUser.phone,
+          balance: rawUser.balance / 100,
+        };
+      }
+      return {
+        business: {
+          id: rawBusiness.id,
+          name: rawBusiness.name,
+          shortCode: rawBusiness.short_code,
+          workingBalance: rawBusiness.mmf_account.balance / 100,
+          utilityBalance: rawBusiness.utility_account.balance / 100,
+          chargesAmount: rawBusiness.charges_amount / 100,
+          workingAccountId: rawBusiness.mmf_account.account_id,
+          utilityAccountId: rawBusiness.utility_account.account_id,
+        },
+        users: snapshotUsers,
+      };
+    },
+    diff(before, after) {
+      const users: Record<string, number> = {};
+      for (const phone of Object.keys(before.users)) {
+        const beforeUser = before.users[phone];
+        const afterUser = after.users[phone];
+        if (afterUser) {
+          users[phone] = afterUser.balance - beforeUser.balance;
+        }
+      }
+      return {
+        business: {
+          workingBalance:
+            after.business.workingBalance - before.business.workingBalance,
+          utilityBalance:
+            after.business.utilityBalance - before.business.utilityBalance,
+          chargesAmount: after.business.chargesAmount - before.business.chargesAmount,
+        },
+        users,
+      };
+    },
+    expectDeltas(before, after, expected) {
+      const delta = accounting.diff(before, after);
+      const failures: string[] = [];
+      const approxEqual = (left: number, right: number) =>
+        Math.abs(left - right) < 1e-6;
+      for (const field of [
+        "workingBalance",
+        "utilityBalance",
+        "chargesAmount",
+      ] as const) {
+        const expectedValue = expected.business?.[field];
+        if (expectedValue === undefined) continue;
+        if (!approxEqual(delta.business[field], expectedValue)) {
+          failures.push(
+            `business.${field}: expected delta ${expectedValue}, got ${delta.business[field]}`,
+          );
+        }
+      }
+      for (const [phone, expectedDelta] of Object.entries(expected.users ?? {})) {
+        if (!before.users[phone]) {
+          failures.push(`user ${phone}: missing from before snapshot`);
+          continue;
+        }
+        if (!after.users[phone]) {
+          failures.push(`user ${phone}: missing from after snapshot`);
+          continue;
+        }
+        const actualDelta = after.users[phone].balance - before.users[phone].balance;
+        if (!approxEqual(actualDelta, expectedDelta)) {
+          failures.push(
+            `user ${phone}: expected delta ${expectedDelta}, got ${actualDelta}`,
+          );
+        }
+      }
+      if (failures.length > 0) {
+        throw new Error(`Accounting delta mismatch:\n${failures.join("\n")}`);
+      }
+    },
+  };
+
+  const fetchSandboxAccessToken = async (): Promise<string> => {
+    if (!state.url) {
+      throw new PesaControlError("Sandbox is not running", "runtime");
+    }
+    const basic = Buffer.from(
+      `${state.credentials.consumerKey}:${state.credentials.consumerSecret}`,
+    ).toString("base64");
+    const tokenResponse = await fetch(
+      `${state.url}/oauth/v1/generate?grant_type=client_credentials`,
+      { headers: { Authorization: `Basic ${basic}` } },
+    );
+    const tokenBody = (await tokenResponse.json().catch(() => ({}))) as Json;
+    if (!tokenResponse.ok || typeof tokenBody.access_token !== "string") {
+      throw new PesaControlError(
+        `OAuth token request failed (${tokenResponse.status}): ${JSON.stringify(tokenBody)}`,
+        "api",
+      );
+    }
+    return tokenBody.access_token;
+  };
+
+  const b2c: B2cResource = {
+    async setup(options = {}) {
+      const businessId = options.businessId ?? state.business.id;
+      const username = options.username ?? "test_operator";
+      const password = options.password ?? "test_password";
+      const rawBusiness = (await actions.getBusiness(
+        businessId,
+      )) as unknown as WireBusinessSummary;
+      const rawOperator = await actions.createOperator({
+        business_id: businessId,
+        username,
+        password,
+      });
+      const operator = mapBusinessOperator(rawOperator);
+      const securityCredential = await actions.generateSecurityCredential(password);
+      const shortCode = rawBusiness.short_code;
+      return {
+        businessId,
+        shortCode,
+        operator,
+        securityCredential,
+        async request(requestOptions) {
+          if (!state.url) {
+            throw new PesaControlError("Sandbox is not running", "runtime");
+          }
+          const accessToken = await fetchSandboxAccessToken();
+          const timestamp = new Date().toISOString().replace(/[-:TZ.]/g, "").slice(0, 14);
+          const passwordValue = Buffer.from(
+            `${shortCode}${state.credentials.passkey}${timestamp}`,
+          ).toString("base64");
+          const requestBody = {
+            OriginatorConversationID:
+              requestOptions.originatorConversationId ?? `test-${Date.now()}`,
+            InitiatorName: operator.username,
+            SecurityCredential: securityCredential,
+            CommandID: requestOptions.commandId ?? "BusinessPayment",
+            Amount: requestOptions.amount.toFixed(2),
+            PartyA: shortCode,
+            PartyB: String(requestOptions.phone),
+            Remarks: requestOptions.remarks ?? "Test B2C payout",
+            QueueTimeOutURL:
+              requestOptions.queueTimeoutUrl ?? requestOptions.resultUrl,
+            ResultURL: requestOptions.resultUrl,
+            Occassion: requestOptions.occasion ?? "",
+          };
+          const response = await fetch(`${state.url}/mpesa/b2c/v3/paymentrequest`, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              "content-type": "application/json",
+            },
+            body: JSON.stringify(requestBody),
+          });
+          const text = await response.text();
+          let body: unknown = text;
+          if (text.length > 0) {
+            try {
+              body = JSON.parse(text);
+            } catch {
+              body = text;
+            }
+          }
+          return { status: response.status, ok: response.ok, body };
+        },
+      };
+    },
+  };
+
+  type ResolvedC2bAccount = {
+    businessId: number;
+    shortCode: string;
+    accountType: C2bAccountType;
+    accountId: number;
+    accountNumber: number;
+    validationUrl?: string | null;
+    confirmationUrl?: string | null;
+  };
+
+  const resolveC2bAccount = async (
+    options: C2bSetupOptions,
+  ): Promise<ResolvedC2bAccount> => {
+    const businessId = options.businessId ?? state.business.id;
+    const rawBusiness = (await actions.getBusiness(
+      businessId,
+    )) as unknown as WireBusinessSummary;
+    const shortCode = rawBusiness.short_code;
+    const accountType = options.accountType ?? "paybill";
+    const accountNumber = Number(options.accountNumber ?? shortCode);
+    if (!Number.isInteger(accountNumber) || accountNumber < 0) {
+      throw new Error("C2B account number must be a non-negative integer");
+    }
+    if (accountType === "till") {
+      const tills = await actions.getTillAccountsByBusinessId(businessId);
+      const existing = tills.find((till) => till.till_number === accountNumber);
+      if (existing) {
+        return {
+          businessId,
+          shortCode,
+          accountType,
+          accountId: existing.id,
+          accountNumber,
+          validationUrl: existing.validation_url,
+          confirmationUrl: existing.confirmation_url,
+        };
+      }
+      const created = await actions.createTillAccount({
+        business_id: businessId,
+        till_number: accountNumber,
+        response_type: options.responseType ?? "Completed",
+        validation_url: null,
+        confirmation_url: null,
+        location_description: options.locationDescription ?? null,
+      });
+      return {
+        businessId,
+        shortCode,
+        accountType,
+        accountId: created.id,
+        accountNumber,
+        validationUrl: null,
+        confirmationUrl: null,
+      };
+    }
+    const paybills = await actions.getPaybillAccountsByBusinessId(businessId);
+    const existing = paybills.find(
+      (paybill) => paybill.paybill_number === accountNumber,
+    );
+    if (existing) {
+      return {
+        businessId,
+        shortCode,
+        accountType,
+        accountId: existing.id,
+        accountNumber,
+        validationUrl: existing.validation_url,
+        confirmationUrl: existing.confirmation_url,
+      };
+    }
+    const created = await actions.createPaybillAccount({
+      business_id: businessId,
+      paybill_number: accountNumber,
+      response_type: options.responseType ?? "Completed",
+      validation_url: null,
+      confirmation_url: null,
+    });
+    return {
+      businessId,
+      shortCode,
+      accountType,
+      accountId: created.id,
+      accountNumber,
+      validationUrl: null,
+      confirmationUrl: null,
+    };
+  };
+
+  const registerC2bUrls = async (
+    options: C2bRegisterUrlsOptions,
+  ): Promise<C2bRegisterUrlsResult> => {
+    const resolved = await resolveC2bAccount(options);
+    if (!state.url) {
+      throw new PesaControlError("Sandbox is not running", "runtime");
+    }
+    const accessToken = await fetchSandboxAccessToken();
+    const response = await fetch(`${state.url}/mpesa/c2b/v2/registerurl`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        ShortCode: resolved.accountNumber,
+        ResponseType: options.responseType ?? "Completed",
+        ConfirmationURL: options.confirmationUrl,
+        ValidationURL: options.validationUrl,
+      }),
+    });
+    const text = await response.text();
+    let body: unknown = text;
+    if (text.length > 0) {
+      try {
+        body = JSON.parse(text);
+      } catch {
+        body = text;
+      }
+    }
+    if (!response.ok) {
+      throw new PesaControlError(
+        `C2B register URL failed (${response.status}): ${JSON.stringify(body)}`,
+        "api",
+      );
+    }
+    return {
+      businessId: resolved.businessId,
+      shortCode: resolved.shortCode,
+      accountType: resolved.accountType,
+      accountId: resolved.accountId,
+      accountNumber: resolved.accountNumber,
+      response: body,
+    };
+  };
+
+  const c2b: C2bResource = {
+    registerUrls: registerC2bUrls,
+    async setup(options = {}) {
+      const resolved = await resolveC2bAccount(options);
+      const validationUrl = options.validationUrl ?? undefined;
+      const confirmationUrl = options.confirmationUrl ?? undefined;
+      if (
+        (validationUrl !== undefined || confirmationUrl !== undefined) &&
+        (validationUrl === undefined || confirmationUrl === undefined)
+      ) {
+        throw new Error(
+          "C2B setup requires both validationUrl and confirmationUrl when registering callbacks",
+        );
+      }
+      if (
+        validationUrl !== undefined &&
+        confirmationUrl !== undefined &&
+        !(
+          resolved.validationUrl === validationUrl &&
+          resolved.confirmationUrl === confirmationUrl
+        )
+      ) {
+        await registerC2bUrls({
+          businessId: resolved.businessId,
+          accountType: resolved.accountType,
+          accountNumber: resolved.accountNumber,
+          validationUrl,
+          confirmationUrl,
+          responseType: options.responseType,
+        });
+      }
+      return {
+        businessId: resolved.businessId,
+        shortCode: resolved.shortCode,
+        accountType: resolved.accountType,
+        accountId: resolved.accountId,
+        accountNumber: resolved.accountNumber,
+        async pay(payOptions) {
+          await actions.lipa({
+            user_phone: String(payOptions.phone),
+            amount: Math.round(payOptions.amount * 100),
+            payment_type: options.accountType === "till" ? "Till" : "Paybill",
+            business_number: resolved.accountNumber,
+            account_number:
+              options.accountType === "till"
+                ? null
+                : (payOptions.accountReference ?? "TEST"),
+          });
+        },
+      };
+    },
+  };
+
   const startSandbox = (
     projectId: number,
     sandboxOptions: { host?: string; port?: number } = {},
@@ -1377,6 +1916,9 @@ export async function startPesa(options: StartPesaOptions = {}): Promise<Pesa> {
     get bootstrap() {
       return state.bootstrap;
     },
+    accounting,
+    b2c,
+    c2b,
     users,
     transactions,
     stk,

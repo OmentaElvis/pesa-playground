@@ -48,6 +48,10 @@ try {
 - `pesa.credentials`: `{ consumerKey, consumerSecret, passkey, shortCode, tillNumber? }`.
 - `pesa.business`: the default provisioned business.
 - `pesa.bootstrap`: resolved startup bootstrap manifest with `business`, `project`, `credentials`, `sandbox`, and `users`.
+- `pesa.accounting`: `snapshot({ businessId?, phones? })`, `diff(before, after)`, and `expectDeltas(before, after, expected)` for balance accounting assertions in KES.
+- `pesa.b2c.setup({ businessId?, username?, password? })`: create a B2C operator, generate its `SecurityCredential`, and return a `request(...)` helper for B2C payout API calls.
+- `pesa.c2b.setup({ businessId?, accountType?, accountNumber?, validationUrl?, confirmationUrl?, responseType?, locationDescription? })`: prepare a paybill or till account, optionally register the application callback URLs, and return a `pay(...)` helper for C2B payments.
+- `pesa.c2b.registerUrls({ businessId?, accountType?, accountNumber?, validationUrl, confirmationUrl, responseType? })`: register the application's C2B validation and confirmation URLs through the sandbox register URL API.
 - `pesa.createBusiness({ name, shortCode, workingBalance, utilityBalance, till })`
 - `pesa.createUser({ name, phone, balance, pin })`
 - `pesa.users`: `create`, `list`, `get`, `findByPhone`
@@ -132,6 +136,136 @@ output are documented in the [Pesa Playground CLI README](https://github.com/Ome
 `reset()` reapplies the same bootstrap configuration, so the configured
 shortcode, credentials, sandbox port, and generated or explicit users are
 restored between tests.
+
+## B2C payouts and C2B payments
+
+### B2C payout setup
+
+`pesa.b2c.setup()` prepares the sandbox side of a B2C integration. It creates a business operator, generates the encrypted `SecurityCredential`, and returns the shortcode and operator details needed by the application under test. The application under test makes the B2C API call to `pesa.url` with its own `ResultURL` and `QueueTimeOutURL`, then handles the result callback in its own server.
+
+```ts
+/*
+Scenario: a customer requests a withdrawal from their application wallet.
+Your application pays the customer through the B2C API, sending funds to the
+customer's M-Pesa account, and marks the withdrawal as paid when its ResultURL
+callback arrives. This test checks that the payout reaches the customer's
+M-Pesa account and that sandbox accounting matches the disbursement.
+*/
+import { startPesa } from "@pesa-playground/test";
+
+const pesa = await startPesa();
+
+try {
+  const user = await pesa.createUser({
+    name: "Payout User",
+    phone: "254700001101",
+    balance: 500,
+    pin: "1234",
+  });
+
+  const b2c = await pesa.b2c.setup();
+  // Configure the application under test with:
+  // sandboxUrl: pesa.url
+  // credentials: pesa.credentials
+  // shortCode: b2c.shortCode
+  // operator: b2c.operator
+  // securityCredential: b2c.securityCredential
+
+  const before = await pesa.accounting.snapshot({ phones: [user.phone] });
+  // Replace yourApp with the API or client for your application under test.
+  const withdrawal = await yourApp.requestWithdrawal({
+    sandboxUrl: pesa.url,
+    credentials: pesa.credentials,
+    businessShortCode: b2c.shortCode,
+    operator: b2c.operator,
+    securityCredential: b2c.securityCredential,
+    phone: user.phone,
+    amount: 100,
+  });
+
+  const transaction = await pesa.transactions.waitFor({
+    phone: user.phone,
+    amount: 100,
+  });
+  await pesa.waitForIdle();
+  await yourApp.waitForWithdrawalStatus(withdrawal.id, "paid");
+
+  const after = await pesa.accounting.snapshot({ phones: [user.phone] });
+  pesa.accounting.expectDeltas(before, after, {
+    business: {
+      utilityBalance: -100,
+      chargesAmount: -transaction.fee,
+    },
+    users: {
+      [user.phone]: 100,
+    },
+  });
+} finally {
+  await pesa.stop();
+}
+```
+
+`b2c.request(...)` is also available on the setup result for direct sandbox API tests where the test itself is acting as the B2C API caller. In an application integration test, the application under test makes the API call and receives the result at its own `ResultURL`.
+
+### C2B payment setup
+
+In a C2B integration, the application under test owns the validation and confirmation endpoints. In normal operation the application registers those URLs during startup. For tests that start from a fresh sandbox runtime, either pass the application's callback URLs to `pesa.c2b.setup(...)` or call `pesa.c2b.registerUrls(...)` so the sandbox knows where to send validation and confirmation callbacks.
+
+Registration follows the sandbox register URL API. On an already registered account, calling `registerUrls` again returns the already-registered error. `c2b.setup()` skips registration when the account already has the exact same validation and confirmation URLs.
+
+```ts
+/*
+Scenario: a tenant pays rent through a paybill using the room number as the
+account reference. The rent application exposes validation and confirmation
+endpoints: validation checks that the room number is valid, and confirmation
+records the rent payment. Pesa Playground calls those endpoints while the
+simulated customer payment runs.
+*/
+const pesa = await startPesa();
+
+try {
+  const payer = await pesa.createUser({
+    name: "Tenant",
+    phone: "254700001102",
+    balance: 500,
+    pin: "1234",
+  });
+
+  // Validation checks the room number, and confirmation records the rent payment.
+  // Replace these URLs with the callback endpoints of the rent application.
+  const c2b = await pesa.c2b.setup({
+    validationUrl: "http://127.0.0.1:4000/c2b/validation",
+    confirmationUrl: "http://127.0.0.1:4000/c2b/confirmation",
+  });
+  const before = await pesa.accounting.snapshot({ phones: [payer.phone] });
+  await c2b.pay({
+    phone: payer.phone,
+    amount: 100,
+    accountReference: "ROOM-12",
+  });
+
+  const transaction = await pesa.transactions.waitFor({
+    phone: payer.phone,
+    amount: 100,
+  });
+  await pesa.waitForIdle();
+
+  // Replace yourApp with the API or database used by the rent application.
+  await yourApp.assertRentPaymentRecorded("ROOM-12", 100);
+
+  const after = await pesa.accounting.snapshot({ phones: [payer.phone] });
+  pesa.accounting.expectDeltas(before, after, {
+    business: { utilityBalance: 100 },
+    users: {
+      [payer.phone]: -(100 + transaction.fee),
+    },
+  });
+} finally {
+  await pesa.stop();
+}
+```
+
+For till payments, pass `accountType: "till"` and the till account number to `pesa.c2b.setup()` or `pesa.c2b.registerUrls()`. The validation and confirmation URLs should be the endpoints exposed by the application under test. `pesa.accounting.expectDeltas` throws when a configured business or user delta differs from the expected amount; use `pesa.accounting.diff(before, after)` when you want raw deltas for your test framework's assertions.
 
 ## Test lifecycle
 

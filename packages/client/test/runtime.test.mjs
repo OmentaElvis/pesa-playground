@@ -47,15 +47,23 @@ async function startCallbackServer() {
       body += chunk;
     });
     request.on("end", () => {
-      requests.push({ method: request.method, url: request.url, body });
+      let parsedBody = body;
+      try {
+        parsedBody = JSON.parse(body);
+      } catch {
+        // Keep string body for non-JSON requests.
+      }
+      requests.push({ method: request.method, url: request.url, body, json: parsedBody });
       response.writeHead(200, { "content-type": "application/json" });
-      response.end("{}");
+      response.end(JSON.stringify({ ResultCode: "0", ResultDesc: "Accepted" }));
     });
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
+  const baseUrl = `http://127.0.0.1:${address.port}`;
   return {
-    url: `http://127.0.0.1:${address.port}/callback`,
+    baseUrl,
+    url: `${baseUrl}/callback`,
     requests,
     close: () => new Promise((resolve) => server.close(resolve)),
   };
@@ -591,6 +599,105 @@ describe("Pesa Playground test client", () => {
       assert.equal(pesa.credentials.shortCode, "600321");
     } finally {
       await pesa.stop();
+    }
+  });
+
+  test("sets up B2C and C2B flows with accounting checks", async () => {
+    const callback = await startCallbackServer();
+    const pesa = await startPesa({ pesaBin: runtimeBinary });
+    try {
+      const payoutUser = await pesa.createUser({
+        name: "Payout User",
+        phone: "254700001101",
+        balance: 500,
+        pin: "1234",
+      });
+      const b2c = await pesa.b2c.setup();
+      assert.equal(b2c.shortCode, pesa.credentials.shortCode);
+      assert.equal(b2c.operator.username, "test_operator");
+      assert.ok(b2c.securityCredential.length > 0);
+
+      const beforeB2c = await pesa.accounting.snapshot({ phones: [payoutUser.phone] });
+      const response = await b2c.request({
+        phone: payoutUser.phone,
+        amount: 100,
+        resultUrl: `${callback.baseUrl}/b2c/result`,
+      });
+      assert.equal(response.status, 200);
+      assert.equal(String(response.body.ResponseCode), "0");
+      const b2cCallback = await waitForValue(() =>
+        callback.requests.find((request) => request.url === "/b2c/result"),
+      );
+      assert.equal(b2cCallback.json.Result.ResultCode, "0");
+
+      const b2cTransaction = await pesa.transactions.waitFor({
+        phone: payoutUser.phone,
+        amount: 100,
+        timeoutMs: 10_000,
+      });
+      await pesa.waitForIdle({ timeoutMs: 5_000 });
+      const afterB2c = await pesa.accounting.snapshot({ phones: [payoutUser.phone] });
+      pesa.accounting.expectDeltas(beforeB2c, afterB2c, {
+        business: { utilityBalance: -100, chargesAmount: -b2cTransaction.fee },
+        users: { [payoutUser.phone]: 100 },
+      });
+
+      const payer = await pesa.createUser({
+        name: "C2B Payer",
+        phone: "254700001102",
+        balance: 500,
+        pin: "1234",
+      });
+      const c2b = await pesa.c2b.setup({
+        validationUrl: `${callback.baseUrl}/c2b/validation`,
+        confirmationUrl: `${callback.baseUrl}/c2b/confirmation`,
+      });
+      assert.equal(c2b.accountNumber, Number(pesa.credentials.shortCode));
+
+      const beforeC2b = await pesa.accounting.snapshot({ phones: [payer.phone] });
+      await c2b.pay({
+        phone: payer.phone,
+        amount: 100,
+        accountReference: "INV-101",
+      });
+      const validation = await waitForValue(() =>
+        callback.requests.find((request) => request.url === "/c2b/validation"),
+      );
+      assert.equal(validation.json.BillRefNumber, "INV-101");
+      assert.equal(validation.json.TransAmount, "100.00");
+      const confirmation = await waitForValue(() =>
+        callback.requests.find((request) => request.url === "/c2b/confirmation"),
+      );
+      assert.equal(confirmation.json.BillRefNumber, "INV-101");
+
+      const c2bTransaction = await pesa.transactions.waitFor({
+        phone: payer.phone,
+        amount: 100,
+        timeoutMs: 10_000,
+      });
+      await pesa.waitForIdle({ timeoutMs: 5_000 });
+      const afterC2b = await pesa.accounting.snapshot({ phones: [payer.phone] });
+      pesa.accounting.expectDeltas(beforeC2b, afterC2b, {
+        business: { utilityBalance: 100 },
+        users: { [payer.phone]: -(100 + c2bTransaction.fee) },
+      });
+
+      const tillRegistration = await pesa.c2b.registerUrls({
+        accountType: "till",
+        accountNumber: 601999,
+        validationUrl: `${callback.baseUrl}/c2b/till-validation`,
+        confirmationUrl: `${callback.baseUrl}/c2b/till-confirmation`,
+      });
+      assert.equal(tillRegistration.accountType, "till");
+      assert.equal(tillRegistration.accountNumber, 601999);
+      assert.equal(tillRegistration.response.ResponseCode, "0");
+
+      // The helper server above is only a local test fixture for direct sandbox API
+      // checks. External app tests should route callbacks to the application itself.
+      assert.ok(callback.requests.length >= 3);
+    } finally {
+      await pesa.stop();
+      await callback.close();
     }
   });
 
