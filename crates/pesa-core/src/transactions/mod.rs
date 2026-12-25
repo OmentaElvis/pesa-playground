@@ -1,6 +1,5 @@
 use chrono::{DateTime, Utc};
 pub use db::{TransactionStatus, TransactionType};
-use once_cell::sync::Lazy;
 use schemars::JsonSchema;
 use sea_orm::prelude::DateTimeUtc;
 use sea_orm::{
@@ -87,7 +86,6 @@ pub enum TransactionNote {
     },
 }
 
-static GLOBAL_LEDGER_LOCK: Lazy<Mutex<()>> = Lazy::new(|| Mutex::new(()));
 
 #[derive(Debug, Serialize, Deserialize, Clone, JsonSchema)]
 pub struct Transaction {
@@ -269,6 +267,32 @@ impl Ledger {
         .await
     }
 
+    pub async fn transfer_locked<C>(
+        conn: &C,
+        lock: &Mutex<()>,
+        source: Option<u32>,
+        destination: u32,
+        amount: i64,
+        txn_type: &TransactionType,
+        notes: Option<&TransactionNote>,
+    ) -> Result<(Transaction, Vec<crate::events::DomainEvent>), TransactionEngineError>
+    where
+        C: ConnectionTrait,
+    {
+        let transaction_id = Ledger::generate_receipt();
+        Ledger::transfer_with_id_locked(
+            conn,
+            lock,
+            &transaction_id,
+            source,
+            destination,
+            amount,
+            txn_type,
+            notes,
+        )
+        .await
+    }
+
     pub async fn transfer_with_id<C>(
         conn: &C,
         transaction_id: &str,
@@ -281,7 +305,62 @@ impl Ledger {
     where
         C: ConnectionTrait,
     {
-        let _guard = GLOBAL_LEDGER_LOCK.lock().await;
+        Self::transfer_with_id_inner(
+            conn,
+            None,
+            transaction_id,
+            source,
+            destination,
+            amount,
+            txn_type,
+            notes,
+        )
+        .await
+    }
+
+    pub async fn transfer_with_id_locked<C>(
+        conn: &C,
+        lock: &Mutex<()>,
+        transaction_id: &str,
+        source: Option<u32>,
+        destination: u32,
+        amount: i64,
+        txn_type: &TransactionType,
+        notes: Option<&TransactionNote>,
+    ) -> Result<(Transaction, Vec<crate::events::DomainEvent>), TransactionEngineError>
+    where
+        C: ConnectionTrait,
+    {
+        Self::transfer_with_id_inner(
+            conn,
+            Some(lock),
+            transaction_id,
+            source,
+            destination,
+            amount,
+            txn_type,
+            notes,
+        )
+        .await
+    }
+
+    async fn transfer_with_id_inner<C>(
+        conn: &C,
+        lock: Option<&Mutex<()>>,
+        transaction_id: &str,
+        source: Option<u32>,
+        destination: u32,
+        amount: i64,
+        txn_type: &TransactionType,
+        notes: Option<&TransactionNote>,
+    ) -> Result<(Transaction, Vec<crate::events::DomainEvent>), TransactionEngineError>
+    where
+        C: ConnectionTrait,
+    {
+        let _guard = match lock {
+            Some(lock) => Some(lock.lock().await),
+            None => None,
+        };
         let mut events = Vec::new();
 
         let mut source_account = if let Some(source) = source {
@@ -391,8 +470,6 @@ impl Ledger {
         .await?;
         events.push(event);
 
-        drop(_guard);
-
         Ok((txn, events))
     }
 
@@ -404,7 +481,34 @@ impl Ledger {
     where
         C: ConnectionTrait,
     {
-        let _guard = GLOBAL_LEDGER_LOCK.lock().await;
+        Self::reverse_inner(conn, None, original_id, reversal_id).await
+    }
+
+    pub async fn reverse_locked<C>(
+        conn: &C,
+        lock: &Mutex<()>,
+        original_id: &str,
+        reversal_id: &str,
+    ) -> Result<(Transaction, Vec<crate::events::DomainEvent>), TransactionEngineError>
+    where
+        C: ConnectionTrait,
+    {
+        Self::reverse_inner(conn, Some(lock), original_id, reversal_id).await
+    }
+
+    async fn reverse_inner<C>(
+        conn: &C,
+        lock: Option<&Mutex<()>>,
+        original_id: &str,
+        reversal_id: &str,
+    ) -> Result<(Transaction, Vec<crate::events::DomainEvent>), TransactionEngineError>
+    where
+        C: ConnectionTrait,
+    {
+        let _guard = match lock {
+            Some(lock) => Some(lock.lock().await),
+            None => None,
+        };
         let mut events = Vec::new();
 
         let transaction_model = db::Entity::find_by_id(original_id).one(conn).await?;
@@ -492,7 +596,6 @@ impl Ledger {
         txn_model.updated_at = Set(Some(DateTimeUtc::UNIX_EPOCH));
         txn_model.update(conn).await?;
 
-        drop(_guard);
         Ok((txn, events))
     }
 

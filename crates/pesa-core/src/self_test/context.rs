@@ -87,8 +87,8 @@ pub struct TestContext {
     pub event_manager: Arc<TestEventManager>,
     main_ui_emitter: MainUiEmitter,
     callback_timeout: Duration,
-    /// Link lifetime to TestContext
-    _tmp_dir: Arc<TempDir>,
+    /// Link lifetime to TestContext when clone mode uses temporary files.
+    _tmp_dir: Option<Arc<TempDir>>,
     /// API client for making HTTP requests during tests.
     pub api_client: TestApiClient,
     // The PesaApp instance, which manages background tasks
@@ -102,37 +102,62 @@ impl TestContext {
         callback_timeout: Duration,
         app_root: PathBuf,
     ) -> anyhow::Result<Self> {
-        let temp_dir = tempdir().context("Failed to create temporary directory")?;
-        let temp_path = temp_dir.path().to_path_buf();
+        let (app_db, settings_manager, tmp_dir, runtime_root) = match mode {
+            TestMode::Fresh => {
+                let mut app_db = Database::in_memory()
+                    .await
+                    .context("Failed to initialize in-memory test database")?;
+                main_ui_emitter.log_runner(
+                    "Initializing test context: Installing database, migrations and default value",
+                );
+                app_db.init().await?;
+                let settings_manager = crate::settings::SettingsManager::in_memory()
+                    .await
+                    .context("Failed to initialize in-memory settings manager")?;
+                (app_db, settings_manager, None, app_root.clone())
+            }
+            TestMode::Clone => {
+                if app_root.as_os_str().is_empty() {
+                    anyhow::bail!(
+                        "Clone self-test mode requires a file-backed runtime"
+                    );
+                }
+                let temp_dir =
+                    tempdir().context("Failed to create temporary directory")?;
+                let temp_path = temp_dir.path().to_path_buf();
 
-        main_ui_emitter.log_runner(&format!(
-            "Initializing test context: tempdir {}",
-            temp_path.display()
-        ));
-        let db_path = Self::setup_test_db_path(&mode, &app_root, &temp_path)
-            .await
-            .context(format!("Failed to setup db path for mode: {:#?}", mode))?;
+                main_ui_emitter.log_runner(&format!(
+                    "Initializing test context: tempdir {}",
+                    temp_path.display()
+                ));
+                let db_path = Self::setup_test_db_path(&mode, &app_root, &temp_path)
+                    .await
+                    .context(format!("Failed to setup db path for mode: {:#?}", mode))?;
 
-        main_ui_emitter.log_runner(&format!(
-            "Initializing test context: Temp db setup complete {}",
-            db_path.display()
-        ));
-        let settings_path = Self::setup_test_settings_path(&mode, &app_root, &temp_path)
-            .await
-            .context(format!(
-                "Failed to setup test settings path for mode: {:#?}",
-                mode
-            ))?;
+                main_ui_emitter.log_runner(&format!(
+                    "Initializing test context: Temp db setup complete {}",
+                    db_path.display()
+                ));
+                let settings_path =
+                    Self::setup_test_settings_path(&mode, &app_root, &temp_path)
+                        .await
+                        .context(format!(
+                            "Failed to setup test settings path for mode: {:#?}",
+                            mode
+                        ))?;
 
-        let mut app_db = Database::new(&db_path).await?;
-        main_ui_emitter.log_runner(
-            "Initializing test context: Installing database, migrations and default value",
-        );
-        app_db.init().await?;
+                let mut app_db = Database::new(&db_path).await?;
+                main_ui_emitter.log_runner(
+                    "Initializing test context: Installing database, migrations and default value",
+                );
+                app_db.init().await?;
 
-        let settings_manager = crate::settings::SettingsManager::new(settings_path)
-            .await
-            .context("Failed to initialize settings manager")?;
+                let settings_manager = crate::settings::SettingsManager::new(settings_path)
+                    .await
+                    .context("Failed to initialize settings manager")?;
+                (app_db, settings_manager, Some(Arc::new(temp_dir)), temp_path)
+            }
+        };
 
         let test_event_manager = Arc::new(TestEventManager::default());
         let test_stk_prompts = Arc::new(TestStkPromptBroker::default());
@@ -142,7 +167,7 @@ impl TestContext {
             settings_manager,
             test_event_manager.clone(),
             test_stk_prompts,
-            &temp_path,
+            &runtime_root,
         )
         .await
         .context("Failed to create PesaApp for test context")?;
@@ -156,7 +181,7 @@ impl TestContext {
             main_ui_emitter,
             callback_timeout,
             current_test: None,
-            _tmp_dir: Arc::new(temp_dir),
+            _tmp_dir: tmp_dir,
             api_client: TestApiClient::new(),
             app: Some(pesa_app),
         })
@@ -237,6 +262,11 @@ impl TestContext {
         let dest = temp_dir.join("settings.json");
         match mode {
             TestMode::Clone => {
+                if app_root.as_os_str().is_empty() {
+                    anyhow::bail!(
+                        "Clone self-test mode requires a file-backed runtime"
+                    );
+                }
                 let settings = app_root.join("settings.json");
                 if settings.exists() {
                     tokio::fs::copy(settings, &dest).await?;
@@ -258,6 +288,11 @@ impl TestContext {
                 Ok(db_path)
             }
             TestMode::Clone => {
+                if app_root.as_os_str().is_empty() {
+                    anyhow::bail!(
+                        "Clone self-test mode requires a file-backed runtime"
+                    );
+                }
                 let main_db_path = app_root.join("database.sqlite");
                 if !main_db_path.exists() {
                     return Err(anyhow!(
@@ -324,3 +359,25 @@ impl Drop for TestContext {
 
 // Re-expose TestContext
 pub use TestContext as TestFrameworkContext;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn clone_mode_rejects_memory_runtime_root() {
+        let temp = tempdir().unwrap();
+        let err = TestContext::setup_test_db_path(&TestMode::Clone, Path::new(""), temp.path())
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("file-backed runtime"));
+        let err = TestContext::setup_test_settings_path(
+            &TestMode::Clone,
+            Path::new(""),
+            temp.path(),
+        )
+        .await
+        .unwrap_err();
+        assert!(err.to_string().contains("file-backed runtime"));
+    }
+}

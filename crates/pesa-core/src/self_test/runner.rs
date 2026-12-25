@@ -170,10 +170,12 @@ impl TestRunner {
 
             let mut callback_manager = CallbackManager::new(self.callback_timeout).await?;
 
-            emitter.emit_start(&TestStartPayload {
-                mode,
-                working_dir: context.app_context.app_root.to_string_lossy().to_string(),
-            })?;
+            let working_dir = if context.app_context.app_root.as_os_str().is_empty() {
+                "memory".to_string()
+            } else {
+                context.app_context.app_root.to_string_lossy().to_string()
+            };
+            emitter.emit_start(&TestStartPayload { mode, working_dir })?;
 
             let panic_report_mx = Arc::new(Mutex::new(None));
 

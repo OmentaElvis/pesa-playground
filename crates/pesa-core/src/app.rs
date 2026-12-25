@@ -59,6 +59,7 @@ impl PesaApp {
         let request_lifecycle_manager = Arc::new(
             crate::request_lifecycle::RequestLifecycleManager::new(db_conn.clone()),
         );
+        let ledger_lock = Arc::new(tokio::sync::Mutex::new(()));
 
         let context = Arc::new(AppContext {
             db: db_conn.clone(),
@@ -71,10 +72,15 @@ impl PesaApp {
             txn_manager: TransactionChannel { transaction_tx },
             request_lifecycle_manager,
             activity: crate::ActivityTracker::new(),
+            ledger_lock: Arc::clone(&ledger_lock),
         });
 
-        let mut transaction_manager =
-            TransactionManager::new(db_conn, transaction_rx, Arc::clone(&stats));
+        let mut transaction_manager = TransactionManager::new(
+            db_conn,
+            transaction_rx,
+            Arc::clone(&stats),
+            ledger_lock,
+        );
 
         let stats_clone = Arc::clone(&stats);
         let manager_handle = tokio::spawn(async move {

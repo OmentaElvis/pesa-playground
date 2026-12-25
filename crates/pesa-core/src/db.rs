@@ -133,6 +133,9 @@ impl Database {
     }
 
     async fn backup_and_reset(&mut self) -> anyhow::Result<PathBuf> {
+        if self.db_path == Path::new(":memory:") {
+            anyhow::bail!("Cannot back up and reset an in-memory database");
+        }
         let timestamp = chrono::Local::now().format("%Y-%m-%d_%H-%M-%S");
         let backup_name = format!("data.db.backup.{}", timestamp);
         let backup_path = self.db_path.with_file_name(backup_name);
@@ -302,5 +305,18 @@ mod init_tests {
 
         assert!(result.is_none());
         assert!(db_path.exists());
+    }
+}
+
+#[cfg(test)]
+mod memory_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn in_memory_database_never_backs_up_to_disk() {
+        let mut db = Database::in_memory().await.unwrap();
+        db.init().await.unwrap();
+        let err = db.backup_and_reset().await.unwrap_err();
+        assert!(err.to_string().contains("in-memory database"));
     }
 }

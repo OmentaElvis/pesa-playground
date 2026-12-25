@@ -3672,7 +3672,6 @@ dependencies = [
  "image",
  "indoc",
  "nanoid",
- "once_cell",
  "qrcode",
  "rand 0.8.5",
  "reqwest",

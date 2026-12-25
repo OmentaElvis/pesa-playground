@@ -48,10 +48,8 @@ struct CliArgs {
 
 #[tokio::main]
 async fn main() {
-    unsafe {
-        std::env::set_var("RUST_LOG", "info,sqlx=warn");
-    }
-    env_logger::init();
+    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info,sqlx=warn"))
+        .init();
 
     let cli_args = CliArgs::parse();
 

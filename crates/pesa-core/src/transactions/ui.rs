@@ -181,8 +181,9 @@ pub async fn transfer(
     txn_type: TransactionType,
     notes: Option<TransactionNote>,
 ) -> Result<Transaction> {
-    let (txn, events) = Ledger::transfer(
+    let (txn, events) = Ledger::transfer_locked(
         &ctx.db,
+        &ctx.ledger_lock,
         source,
         destination,
         amount,
@@ -199,7 +200,8 @@ pub async fn transfer(
 
 pub async fn reverse(ctx: &AppContext, id: String) -> Result<Transaction> {
     let reversal_id = Identifiers::generate_transaction_id();
-    let (txn, events) = Ledger::reverse(&ctx.db, &id, &reversal_id)
+    let (txn, events) =
+        Ledger::reverse_locked(&ctx.db, &ctx.ledger_lock, &id, &reversal_id)
         .await
         .context("Transfer Error")?;
 

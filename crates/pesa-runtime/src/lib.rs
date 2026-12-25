@@ -137,7 +137,7 @@ impl Runtime {
                     .await
                     .context("Failed to initialize in-memory settings")?;
 
-                (db, settings, PathBuf::from("."))
+                (db, settings, PathBuf::new())
             }
         };
 

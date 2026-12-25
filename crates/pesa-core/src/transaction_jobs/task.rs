@@ -74,10 +74,12 @@ pub struct TransactionManager<C: ConnectionTrait> {
     receiver: mpsc::Receiver<ScheduledTransactionTask>,
     pending_jobs: BinaryHeap<std::cmp::Reverse<ScheduledTransactionTask>>,
     stats: Arc<RwLock<TransactionManagerStats>>,
+    ledger_lock: Arc<tokio::sync::Mutex<()>>,
 }
 
 async fn process_single_transaction_job<C: ConnectionTrait>(
     conn: &C,
+    ledger_lock: &tokio::sync::Mutex<()>,
     job: ScheduledTransactionTask,
 ) {
     let job_id = job.job_id;
@@ -95,10 +97,17 @@ async fn process_single_transaction_job<C: ConnectionTrait>(
             })
             .unwrap_or(job.identifiers.transaction_id.clone());
 
-        Ledger::reverse(conn, &original_txn_id, &job.identifiers.transaction_id).await
-    } else {
-        Ledger::transfer_with_id(
+        Ledger::reverse_locked(
             conn,
+            ledger_lock,
+            &original_txn_id,
+            &job.identifiers.transaction_id,
+        )
+        .await
+    } else {
+        Ledger::transfer_with_id_locked(
+            conn,
+            ledger_lock,
             &job.identifiers.transaction_id,
             job.source,
             job.destination,
@@ -158,12 +167,14 @@ impl<C: ConnectionTrait> TransactionManager<C> {
         conn: C,
         receiver: mpsc::Receiver<ScheduledTransactionTask>,
         stats: Arc<RwLock<TransactionManagerStats>>,
+        ledger_lock: Arc<tokio::sync::Mutex<()>>,
     ) -> Self {
         TransactionManager {
             conn,
             receiver,
             pending_jobs: BinaryHeap::new(),
             stats,
+            ledger_lock,
         }
     }
 
@@ -173,7 +184,7 @@ impl<C: ConnectionTrait> TransactionManager<C> {
             while let Some(Reverse(job)) = self.pending_jobs.peek() {
                 if job.process_after <= Instant::now() {
                     let Reverse(job) = self.pending_jobs.pop().unwrap(); // Pop it from the heap
-                    process_single_transaction_job(&self.conn, job).await;
+                    process_single_transaction_job(&self.conn, &self.ledger_lock, job).await;
 
                     // Update stats
                     let mut stats = self.stats.write().unwrap();
@@ -205,7 +216,7 @@ impl<C: ConnectionTrait> TransactionManager<C> {
                     // Check for immediate processing if delay is zero
                     if job.delay == Duration::ZERO {
                         // process immediately so that we dont waste cpu cycles scheduling only to be woken up immediately
-                        process_single_transaction_job(&self.conn, job).await;
+                        process_single_transaction_job(&self.conn, &self.ledger_lock, job).await;
                         // Update stats
                         let mut stats = self.stats.write().unwrap();
                         stats.processed_jobs_count += 1;

@@ -57,4 +57,5 @@ pub struct AppContext {
     pub txn_manager: TransactionChannel,
     pub request_lifecycle_manager: Arc<request_lifecycle::RequestLifecycleManager>,
     pub activity: ActivityTracker,
+    pub ledger_lock: Arc<tokio::sync::Mutex<()>>,
 }
