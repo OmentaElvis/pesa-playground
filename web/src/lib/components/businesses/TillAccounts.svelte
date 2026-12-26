@@ -31,6 +31,7 @@
 		create: () => void;
 		edit: (params: { id: number }) => void;
 		cancel: () => void;
+		readOnly?: boolean;
 	}
 
 	let {
@@ -41,7 +42,8 @@
 		refresh,
 		create,
 		edit,
-		cancel
+		cancel,
+		readOnly = false
 	}: TillAccountsProps = $props();
 
 	let saving = $state(false);
@@ -113,30 +115,45 @@
 			<CardTitle>Till Accounts</CardTitle>
 			<CardDescription>Till accounts associated with this business.</CardDescription>
 		</div>
-		<Button onclick={() => create()}><PlusCircle class="mr-2 h-4 w-4" /> Add</Button>
+		{#if !readOnly}
+			<Button onclick={() => create()}><PlusCircle class="mr-2 h-4 w-4" /> Add</Button>
+		{/if}
 	</CardHeader>
 	<CardContent>
 		{#if tillAccounts.filter((acc: TillAccountDetails) => acc.business_id === businessId).length > 0}
 			<div class="space-y-4">
 				{#each tillAccounts.filter((acc: TillAccountDetails) => acc.business_id === businessId) as account}
-					<div
-						onclick={() => edit({ id: account.id })}
-						class="w-full cursor-pointer rounded-md p-2 hover:bg-muted"
-						role="button"
-						tabindex="0"
-						onkeydown={(e) => e.key === 'Enter' && edit({ id: account.id })}
-					>
-						<div class="flex w-full items-center justify-between">
-							<div class="text-left">
-								<p class="text-sm font-medium">
-									{account.till_number}
-								</p>
-								<p class="text-xs text-muted-foreground">
-									Created: {new Date(account.created_at).toLocaleDateString()}
-								</p>
+					{#if readOnly}
+						<div class="w-full rounded-md p-2">
+							<div class="flex w-full items-center justify-between">
+								<div class="text-left">
+									<p class="text-sm font-medium">
+										{account.till_number}
+									</p>
+									<p class="text-xs text-muted-foreground">
+										Created: {new Date(account.created_at).toLocaleDateString()}
+									</p>
+								</div>
 							</div>
 						</div>
-					</div>
+					{:else}
+						<button
+							type="button"
+							onclick={() => edit({ id: account.id })}
+							class="w-full cursor-pointer rounded-md p-2 text-left hover:bg-muted"
+						>
+							<div class="flex w-full items-center justify-between">
+								<div class="text-left">
+									<p class="text-sm font-medium">
+										{account.till_number}
+									</p>
+									<p class="text-xs text-muted-foreground">
+										Created: {new Date(account.created_at).toLocaleDateString()}
+									</p>
+								</div>
+							</div>
+						</button>
+					{/if}
 				{/each}
 			</div>
 		{:else}
@@ -145,7 +162,7 @@
 	</CardContent>
 </Card>
 
-{#if formData}
+{#if formData && !readOnly}
 	<Dialog.Root open={isCreating || !!editingId} onOpenChange={(open) => !open && cancel()}>
 		<Dialog.Content>
 			<Dialog.Header>

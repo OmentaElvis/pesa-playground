@@ -230,11 +230,13 @@ Core M-Pesa API coverage roadmap for **Pesa Playground**.
 
 - ✅ **Authentication** - OAuth token generation and validation
 - ✅ **STK Push (C2B Payment Simulation)** - full request/response flow with interactive prompt
+- [ ] STK Push Query - query the status of an STK Push request
 
 #### Customer to Business (C2B)
 - ✅ Register URL - simulate callback registration
 - ✅ C2B Payment - simulate customer-initiated payment to paybill/till
 - ✅ C2B Validation and Confirmation callbacks
+- [ ] C2B Payment Simulation endpoint - public Daraja simulation API
 
 #### Business to Customer (B2C)
 This is a unified api that is used by Business To Pochi and Business To Customer (B2C)
@@ -247,11 +249,15 @@ This is a unified api that is used by Business To Pochi and Business To Customer
 - ✅ **Dynamic QR Code** - Generate QR codes for M-Pesa payments
 
 #### Business to Business (B2B)
-This is a unified api that is used by Tax remitance, Business Paybill, Business Buy Goods and B2C Account Top Up
+The B2B payment request endpoint supports Business Pay Bill, Business Buy Goods, and B2C Account Top Up.
 
-- ✅ B2B Payment Request - simulate transfers between business accounts
-- ✅ B2B Transaction Status query
-- ✅ Balance query
+- ✅ Business Pay Bill (`BusinessPayBill`)
+- ✅ Business Buy Goods (`BusinessBuyGoods`)
+- ✅ B2C Account Top Up (`BusinessPayToBulk`)
+- ✅ B2B Transaction Status query through the general Transaction Status API
+- ✅ Balance query through the general Balance Query API
+- ✅ Tax Remittance (`POST /mpesa/b2b/v1/remittax`, `PayTaxToKRA`)
+- [ ] B2B Express Checkout (USSD Push)
 
 #### Account Management & Queries
 - ✅ Reversal Request - simulate transaction reversals

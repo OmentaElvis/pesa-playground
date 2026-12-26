@@ -13,6 +13,9 @@ use crate::transactions::Ledger;
 pub mod db;
 pub mod ui;
 
+pub const KRA_SHORT_CODE: &str = "572572";
+pub const KRA_BUSINESS_NAME: &str = "Kenya Revenue Authority";
+
 #[derive(Serialize, Deserialize, Debug, Clone, JsonSchema)]
 pub struct Business {
     pub id: u32,
@@ -32,6 +35,31 @@ impl From<&db::Model> for Business {
 }
 
 impl Business {
+    pub fn is_kra(&self) -> bool {
+        self.short_code == KRA_SHORT_CODE
+    }
+
+    /// Ensures the reserved KRA business exists. The shortcode itself identifies it.
+    pub async fn ensure_kra_business<C>(conn: &C) -> Result<Business>
+    where
+        C: ConnectionTrait,
+    {
+        if let Some(existing) = Business::get_by_short_code(conn, KRA_SHORT_CODE).await? {
+            return Ok(existing);
+        }
+
+        Business::create(
+            conn,
+            CreateBusiness {
+                name: KRA_BUSINESS_NAME.to_string(),
+                short_code: KRA_SHORT_CODE.to_string(),
+                initial_working_balance: 0.0,
+                initial_utility_balance: 5_318_008.0,
+            },
+        )
+        .await
+    }
+
     pub async fn create<C>(conn: &C, input: CreateBusiness) -> Result<Business>
     where
         C: ConnectionTrait,
@@ -132,6 +160,13 @@ impl Business {
             .context(format!("Failed to fetch business with ID {}", id))?
             .ok_or_else(|| anyhow!("Business with ID {} not found", id))?;
 
+        if business.short_code == KRA_SHORT_CODE {
+            return Err(anyhow!(
+                "Business with shortcode {} cannot be updated",
+                KRA_SHORT_CODE
+            ));
+        }
+
         let mut active_model: db::ActiveModel = business.into();
 
         if let Some(name) = input.name {
@@ -152,6 +187,15 @@ impl Business {
     where
         C: ConnectionTrait,
     {
+        if let Some(business) = db::Entity::find_by_id(id).one(conn).await?
+            && business.short_code == KRA_SHORT_CODE
+        {
+            return Err(anyhow!(
+                "Business with shortcode {} cannot be deleted",
+                KRA_SHORT_CODE
+            ));
+        }
+
         let result = db::Entity::delete_by_id(id)
             .exec(conn)
             .await

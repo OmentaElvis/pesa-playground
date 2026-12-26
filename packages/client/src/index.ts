@@ -454,6 +454,7 @@ export interface B2bSetup {
 
 export interface B2bResource {
   setup(options?: B2bSetupOptions): Promise<B2bSetup>;
+  kra(): Promise<Business>;
 }
 
 export type C2bAccountType = "paybill" | "till";
@@ -1759,6 +1760,24 @@ export async function startPesa(options: StartPesaOptions = {}): Promise<Pesa> {
           }
           return { status: response.status, ok: response.ok, body };
         },
+      };
+    },
+    async kra() {
+      const businesses = await actions.getBusinesses();
+      const kra = businesses.find((business) => business.short_code === "572572");
+      if (!kra) {
+        throw new PesaControlError("Generated KRA business was not found", "runtime");
+      }
+      const raw = (await actions.getBusiness(
+        kra.id,
+      )) as unknown as WireBusinessSummary;
+      return {
+        id: raw.id,
+        name: raw.name,
+        shortCode: raw.short_code,
+        chargesAmount: raw.charges_amount,
+        workingBalance: raw.mmf_account.balance / 100,
+        utilityBalance: raw.utility_account.balance / 100,
       };
     },
   };

@@ -762,6 +762,19 @@ describe("Pesa Playground test client", () => {
     }
   });
 
+  test("exposes the generated KRA business helper", async () => {
+    const pesa = await startPesa({ pesaBin: runtimeBinary });
+    try {
+      const kra = await pesa.b2b.kra();
+      assert.equal(kra.shortCode, "572572");
+      assert.equal(kra.name, "Kenya Revenue Authority");
+      const snapshot = await pesa.accounting.snapshot({ businessId: kra.id });
+      assert.equal(snapshot.business.shortCode, "572572");
+    } finally {
+      await pesa.stop();
+    }
+  });
+
   test("programmatic options override bootstrap environment", async () => {
     const baseEnv = { ...process.env };
     delete baseEnv.PESA_BOOTSTRAP;

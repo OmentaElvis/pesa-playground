@@ -1,7 +1,10 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::server::{api::b2b::task::B2B, async_handler::IntoCallbackPayload};
+use crate::{
+    server::{api::b2b::task::B2B, async_handler::IntoCallbackPayload},
+    utils::identifiers::Identifiers,
+};
 
 pub mod task;
 
@@ -169,6 +172,107 @@ impl IntoCallbackPayload<B2B, B2BCallbackResponse> for B2BResultCodes {
     }
 }
 
+pub(crate) struct B2BPaymentCallbackDetails<'a> {
+    pub ids: &'a Identifiers,
+    pub sender_mmf_balance: i64,
+    pub amount: i64,
+    pub fee: i64,
+    pub recipient_short_code: &'a str,
+    pub recipient_name: &'a str,
+    pub account_reference: Option<&'a str>,
+    pub queue_time_out_url: &'a str,
+}
+
+pub(crate) fn build_b2b_callback_response(
+    code: &B2BResultCodes,
+    transaction_id: &str,
+    details: B2BPaymentCallbackDetails<'_>,
+) -> B2BCallbackResponse {
+    let result_parameters = if matches!(code, B2BResultCodes::Success) {
+        let completed_time = chrono::Local::now().format("%Y%m%d%H%M%S").to_string();
+        let available_balance = details.sender_mmf_balance as f64 / 100.0;
+        let balance_string = format!(
+            "{{Amount={{CurrencyCode=KES, MinimumAmount={}, BasicAmount={:.2}}}}}",
+            details.sender_mmf_balance, available_balance
+        );
+
+        Some(ResultParameters {
+            result_parameter: vec![
+                KeyValueEntry {
+                    key: "DebitAccountBalance".to_string(),
+                    value: balance_string.clone().into(),
+                },
+                KeyValueEntry {
+                    key: "Amount".to_string(),
+                    value: format!("{:.2}", details.amount as f64 / 100.0).into(),
+                },
+                KeyValueEntry {
+                    key: "DebitPartyAffectedAccountBalance".to_string(),
+                    value: format!(
+                        "Working Account|KES|{:.2}|{:.2}|0.00|0.00",
+                        available_balance, available_balance
+                    )
+                    .into(),
+                },
+                KeyValueEntry {
+                    key: "TransCompletedTime".to_string(),
+                    value: completed_time.into(),
+                },
+                KeyValueEntry {
+                    key: "DebitPartyCharges".to_string(),
+                    value: format!("{:.2}", details.fee as f64 / 100.0).into(),
+                },
+                KeyValueEntry {
+                    key: "ReceiverPartyPublicName".to_string(),
+                    value: format!(
+                        "{} - {}",
+                        details.recipient_short_code, details.recipient_name
+                    )
+                    .into(),
+                },
+                KeyValueEntry {
+                    key: "Currency".to_string(),
+                    value: "KES".into(),
+                },
+                KeyValueEntry {
+                    key: "InitiatorAccountCurrentBalance".to_string(),
+                    value: balance_string.into(),
+                },
+            ],
+        })
+    } else {
+        None
+    };
+
+    B2BCallbackResponse {
+        result: CallbackResult {
+            result_type: 0,
+            result_code: code.code().to_string(),
+            result_desc: code.to_string(),
+            originator_conversation_id: details.ids.originator_conversation_id.clone(),
+            conversation_id: details.ids.conversation_id.clone(),
+            transaction_id: transaction_id.to_string(),
+            result_parameters,
+            reference_data: ReferenceData {
+                reference_item: vec![
+                    KeyValueEntry {
+                        key: "BillReferenceNumber".to_string(),
+                        value: details
+                            .account_reference
+                            .unwrap_or_default()
+                            .to_string()
+                            .into(),
+                    },
+                    KeyValueEntry {
+                        key: "QueueTimeoutURL".to_string(),
+                        value: details.queue_time_out_url.to_string().into(),
+                    },
+                ],
+            },
+        },
+    }
+}
+
 impl B2B {
     pub(crate) fn create_response(
         &self,
@@ -176,85 +280,20 @@ impl B2B {
         transaction_id: &str,
         fee: i64,
     ) -> B2BCallbackResponse {
-        let result_parameters = if matches!(code, B2BResultCodes::Success) {
-            let completed_time = chrono::Local::now().format("%Y%m%d%H%M%S").to_string();
-            let available_balance = self.sender_mmf.balance as f64 / 100.0;
-            let balance_string = format!(
-                "{{Amount={{CurrencyCode=KES, MinimumAmount={}, BasicAmount={:.2}}}}}",
-                self.sender_mmf.balance, available_balance
-            );
-
-            Some(ResultParameters {
-                result_parameter: vec![
-                    KeyValueEntry {
-                        key: "DebitAccountBalance".to_string(),
-                        value: balance_string.clone().into(),
-                    },
-                    KeyValueEntry {
-                        key: "Amount".to_string(),
-                        value: format!("{:.2}", self.amount as f64 / 100.0).into(),
-                    },
-                    KeyValueEntry {
-                        key: "DebitPartyAffectedAccountBalance".to_string(),
-                        value: format!(
-                            "Working Account|KES|{:.2}|{:.2}|0.00|0.00",
-                            available_balance, available_balance
-                        )
-                        .into(),
-                    },
-                    KeyValueEntry {
-                        key: "TransCompletedTime".to_string(),
-                        value: completed_time.into(),
-                    },
-                    KeyValueEntry {
-                        key: "DebitPartyCharges".to_string(),
-                        value: format!("{:.2}", fee as f64 / 100.0).into(),
-                    },
-                    KeyValueEntry {
-                        key: "ReceiverPartyPublicName".to_string(),
-                        value: format!(
-                            "{} - {}",
-                            self.recipient_business.short_code, self.recipient_business.name
-                        )
-                        .into(),
-                    },
-                    KeyValueEntry {
-                        key: "Currency".to_string(),
-                        value: "KES".into(),
-                    },
-                    KeyValueEntry {
-                        key: "InitiatorAccountCurrentBalance".to_string(),
-                        value: balance_string.into(),
-                    },
-                ],
-            })
-        } else {
-            None
-        };
-
-        B2BCallbackResponse {
-            result: CallbackResult {
-                result_type: 0,
-                result_code: code.code().to_string(),
-                result_desc: code.to_string(),
-                originator_conversation_id: self.ids.originator_conversation_id.clone(),
-                conversation_id: self.ids.conversation_id.clone(),
-                transaction_id: transaction_id.to_string(),
-                result_parameters,
-                reference_data: ReferenceData {
-                    reference_item: vec![
-                        KeyValueEntry {
-                            key: "BillReferenceNumber".to_string(),
-                            value: self.account_reference.clone().unwrap_or_default().into(),
-                        },
-                        KeyValueEntry {
-                            key: "QueueTimeoutURL".to_string(),
-                            value: self.queue_time_out_url.clone().into(),
-                        },
-                    ],
-                },
+        build_b2b_callback_response(
+            code,
+            transaction_id,
+            B2BPaymentCallbackDetails {
+                ids: &self.ids,
+                sender_mmf_balance: self.sender_mmf.balance,
+                amount: self.amount,
+                fee,
+                recipient_short_code: &self.recipient_business.short_code,
+                recipient_name: &self.recipient_business.name,
+                account_reference: self.account_reference.as_deref(),
+                queue_time_out_url: &self.queue_time_out_url,
             },
-        }
+        )
     }
 }
 

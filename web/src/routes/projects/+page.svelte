@@ -79,7 +79,9 @@
 		const loadData = async () => {
 			try {
 				projects = (await getProjects()) as ProjectSummary[];
-				businesses = await getBusinesses();
+				businesses = (await getBusinesses()).filter(
+					(business) => business.short_code !== '572572'
+				);
 			} finally {
 				loading = false;
 			}

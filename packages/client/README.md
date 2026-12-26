@@ -50,6 +50,7 @@ try {
 - `pesa.bootstrap`: resolved startup bootstrap manifest with `business`, `project`, `credentials`, `sandbox`, and `users`.
 - `pesa.accounting`: `snapshot({ businessId?, phones? })`, `diff(before, after)`, and `expectDeltas(before, after, expected)` for balance accounting assertions in KES.
 - `pesa.b2b.setup({ businessId?, username?, password? })`: create a B2B operator, generate its `SecurityCredential`, and return a `request(...)` helper for B2B payment request API calls.
+- `pesa.b2b.kra()`: return the generated KRA business with shortcode `572572` and its current sandbox balances.
 - `pesa.b2c.setup({ businessId?, username?, password? })`: create a B2C operator, generate its `SecurityCredential`, and return a `request(...)` helper for B2C payout API calls.
 - `pesa.c2b.setup({ businessId?, accountType?, accountNumber?, validationUrl?, confirmationUrl?, responseType?, locationDescription? })`: prepare a paybill or till account, optionally register the application callback URLs, and return a `pay(...)` helper for C2B payments.
 - `pesa.c2b.registerUrls({ businessId?, accountType?, accountNumber?, validationUrl, confirmationUrl, responseType? })`: register the application's C2B validation and confirmation URLs through the sandbox register URL API.
@@ -338,6 +339,64 @@ try {
 Use `BusinessPayBill` with a registered paybill number, `BusinessBuyGoods` with a registered till number, or `BusinessPayToBulk` with a business shortcode. The request helper sends the documented `RecieverIdentifierType` and optional `Occassion` wire field names exactly.
 
 B2B transactions can be queried with the general Transaction Status API using the callback `TransactionID` or the initial response `OriginatorConversationID` as `OriginalConversationID`. Use the general Balance Query API with the sender or recipient shortcode to check the B2B working balance, utility balance, and charges account.
+
+### Tax remittance
+
+Pesa Playground automatically provisions the KRA business with shortcode `572572`. `b2b.setup()` prepares the operator and `SecurityCredential` that the application under test needs to submit a `PayTaxToKRA` request to `/mpesa/b2b/v1/remittax`.
+
+```ts
+/*
+Scenario: an accounting application remits monthly tax to KRA for a business.
+Your application builds the Tax Remittance request for a PRN and sends it to
+the sandbox with its own ResultURL. When the ResultURL callback arrives, the
+application marks the tax obligation as paid. This test checks that the
+application records the payment and that sandbox accounting reflects the
+remittance to the generated KRA account.
+*/
+import { startPesa } from "@pesa-playground/test";
+
+const pesa = await startPesa();
+
+try {
+  const b2b = await pesa.b2b.setup();
+  const kra = await pesa.b2b.kra();
+
+  const beforeSender = await pesa.accounting.snapshot();
+  const beforeKra = await pesa.accounting.snapshot({ businessId: kra.id });
+
+  // Replace yourApp with the API or client for your accounting application.
+  const filing = await yourApp.remitTax({
+    sandboxUrl: pesa.url,
+    credentials: pesa.credentials,
+    shortCode: b2b.shortCode,
+    operator: b2b.operator,
+    securityCredential: b2b.securityCredential,
+    amount: 125,
+    accountReference: "PRN1234XN",
+    resultUrl: "http://127.0.0.1:4000/tax/result",
+  });
+
+  const transaction = await pesa.transactions.waitFor({
+    amount: 125,
+    transactionType: "tax_remittance",
+  });
+  await pesa.waitForIdle();
+  await yourApp.waitForTaxRemittanceStatus(filing.id, "paid");
+
+  const afterSender = await pesa.accounting.snapshot();
+  const afterKra = await pesa.accounting.snapshot({ businessId: kra.id });
+  pesa.accounting.expectDeltas(beforeSender, afterSender, {
+    business: { workingBalance: -125, chargesAmount: -transaction.fee },
+  });
+  pesa.accounting.expectDeltas(beforeKra, afterKra, {
+    business: { utilityBalance: 125 },
+  });
+} finally {
+  await pesa.stop();
+}
+```
+
+The application under test makes the Tax Remittance API call and receives the result at its own `ResultURL`.
 
 ## Test lifecycle
 

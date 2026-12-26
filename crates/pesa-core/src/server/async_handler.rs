@@ -149,7 +149,7 @@ mod tests {
         request_lifecycle::paths,
         server::api::{
             b2b::task::B2B, b2c::task::B2C, balance_query::task::BalanceQuery,
-            reversal::task::Reversal, stkpush::task::Stkpush,
+            reversal::task::Reversal, stkpush::task::Stkpush, tax_remittance::task::TaxRemittance,
             transaction_status::task::TransactionStatusQuery,
         },
     };
@@ -171,6 +171,10 @@ mod tests {
     fn async_api_metadata_matches_routes_and_callback_types() {
         assert_async_api_metadata::<Stkpush>(paths::STK_PUSH, CallbackType::StkPush);
         assert_async_api_metadata::<B2B>(paths::B2B_PAYMENT, CallbackType::B2bResult);
+        assert_async_api_metadata::<TaxRemittance>(
+            paths::B2B_TAX_REMITTANCE,
+            CallbackType::TaxRemittance,
+        );
         assert_async_api_metadata::<B2C>(paths::B2C_PAYMENT, CallbackType::B2cResult);
         assert_async_api_metadata::<BalanceQuery>(paths::BALANCE_QUERY, CallbackType::BalanceQuery);
         assert_async_api_metadata::<TransactionStatusQuery>(

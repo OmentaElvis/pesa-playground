@@ -4,6 +4,8 @@
 	import * as Card from '$lib/components/ui/card/index.js';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
 	import { Separator } from '$lib/components/ui/separator';
+	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
+	import { Info } from 'lucide-svelte';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import {
@@ -52,6 +54,7 @@
 	import TransactionList from '$lib/components/TransactionList.svelte';
 
 	let business: BusinessDetails | null = $state(null);
+	let isKra = $state(false);
 	let paybillAccounts: PaybillAccountDetails[] = $state([]);
 	let tillAccounts: TillAccountDetails[] = $state([]);
 	let projects: ProjectSummary[] = $state([]);
@@ -75,6 +78,7 @@
 	async function loadBusinessDetails() {
 		if (businessId) {
 			business = await getBusiness(businessId);
+			isKra = business.short_code === '572572';
 			paybillAccounts = await getPaybillAccountsByBusinessId(businessId);
 			tillAccounts = await getTillAccountsByBusinessId(businessId);
 			projects = await getProjectsByBusinessId(businessId);
@@ -242,6 +246,16 @@
 				</div>
 			</div>
 		</div>
+		{#if isKra}
+			<Alert class="border-amber-500/60 bg-amber-50 text-amber-950 dark:border-amber-400/50 dark:bg-amber-950/40 dark:text-amber-100 [&>svg]:text-amber-600 dark:[&>svg]:text-amber-400">
+				<Info class="size-4" />
+				<AlertTitle>System generated KRA account</AlertTitle>
+				<AlertDescription>
+					This business is generated automatically for Tax Remittance. It cannot be edited or
+					deleted and is not linked to a project.
+				</AlertDescription>
+			</Alert>
+		{/if}
 		<div class="grid grid-cols-3 gap-4 max-md:grid-cols-2 max-sm:grid-cols-1">
 			<Card.Root class="flex flex-col">
 				<Card.Header>
@@ -314,9 +328,13 @@
 			<Tabs.List>
 				<Tabs.Trigger value="accounts"><WalletMinimal /> Accounts</Tabs.Trigger>
 				<Tabs.Trigger value="operators"><Users /> Operators</Tabs.Trigger>
-				<Tabs.Trigger value="projects"><ChevronsLeftRightEllipsis /> Projects</Tabs.Trigger>
+				{#if !isKra}
+					<Tabs.Trigger value="projects"><ChevronsLeftRightEllipsis /> Projects</Tabs.Trigger>
+				{/if}
 				<Tabs.Trigger value="transactions"><DollarSign /> Transactions</Tabs.Trigger>
-				<Tabs.Trigger value="settings"><Settings /> Settings</Tabs.Trigger>
+				{#if !isKra}
+					<Tabs.Trigger value="settings"><Settings /> Settings</Tabs.Trigger>
+				{/if}
 			</Tabs.List>
 			<Tabs.Content value="accounts">
 				<h3 class="mt-6 text-lg font-medium">Associated Accounts</h3>
@@ -333,6 +351,7 @@
 						isCreating={page.url.searchParams.get('biz_action') === 'new_paybill'}
 						editingId={page.url.searchParams.get('biz_edit_paybill')}
 						cancel={clearActionParams}
+						readOnly={isKra}
 					/>
 					<TillAccounts
 						{tillAccounts}
@@ -346,16 +365,19 @@
 						isCreating={page.url.searchParams.get('biz_action') === 'new_till'}
 						editingId={page.url.searchParams.get('biz_edit_till')}
 						cancel={clearActionParams}
+						readOnly={isKra}
 					/>
 				</div>
 			</Tabs.Content>
 			<Tabs.Content value="operators">
 				<Operators {operators} businessId={business.id} onrefresh={onRefreshOperators} />
 			</Tabs.Content>
-			<Tabs.Content value="projects">
-				<h3 class="mt-6 text-lg font-medium">Associated Projects</h3>
-				<Projects {projects} {businessId} on:refresh={loadBusinessDetails} />
-			</Tabs.Content>
+			{#if !isKra}
+				<Tabs.Content value="projects">
+					<h3 class="mt-6 text-lg font-medium">Associated Projects</h3>
+					<Projects {projects} {businessId} on:refresh={loadBusinessDetails} />
+				</Tabs.Content>
+			{/if}
 			<Tabs.Content value="transactions">
 				<TransactionList
 					scope={{
@@ -364,8 +386,9 @@
 					}}
 				/>
 			</Tabs.Content>
-			<Tabs.Content value="settings" class="flex flex-col gap-4">
-				<form>
+			{#if !isKra}
+				<Tabs.Content value="settings" class="flex flex-col gap-4">
+					<form>
 					<Card.Root>
 						<Card.Header>
 							<Card.Title>Update business</Card.Title>
@@ -396,15 +419,16 @@
 						</Card.Footer>
 					</Card.Root>
 				</form>
-				<DangerAction
-					title="Delete Business"
-					description="This will delete this businesses, associated projects and transaction history. This action cannot be undone."
-					buttonLabel="Delete"
-					dialogTitle="Are you absolutely sure?"
-					dialogDescription="This action is irreversible. All your data will be permanently deleted."
-					onConfirm={handleDeleteBusiness}
-				></DangerAction>
-			</Tabs.Content>
+					<DangerAction
+						title="Delete Business"
+						description="This will delete this businesses, associated projects and transaction history. This action cannot be undone."
+						buttonLabel="Delete"
+						dialogTitle="Are you absolutely sure?"
+						dialogDescription="This action is irreversible. All your data will be permanently deleted."
+						onConfirm={handleDeleteBusiness}
+					></DangerAction>
+				</Tabs.Content>
+			{/if}
 		</Tabs.Root>
 
 		<AlertDialog.Root bind:open={showDepositDialog}>

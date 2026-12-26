@@ -215,6 +215,38 @@
                   "data"
                 ],
                 "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "account_reference": {
+                        "type": "string"
+                      },
+                      "receiver_short_code": {
+                        "type": "string"
+                      },
+                      "sender_short_code": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sender_short_code",
+                      "receiver_short_code",
+                      "account_reference"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "TaxRemittance",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
               }
             ]
           },
@@ -240,7 +272,8 @@
               "revenue_sweep",
               "topup_utility",
               "disbursment",
-              "b2b_payment"
+              "b2b_payment",
+              "tax_remittance"
             ],
             "type": "string"
           }

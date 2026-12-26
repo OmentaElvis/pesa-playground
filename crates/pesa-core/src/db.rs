@@ -118,6 +118,7 @@ impl Database {
             .context("Failed to start migration transaction")?;
         Migrator::up(&txn, None).await?;
         transaction_costs::init_default_costs(&txn).await?;
+        crate::business::Business::ensure_kra_business(&txn).await?;
         txn.commit().await?;
         Ok(())
     }

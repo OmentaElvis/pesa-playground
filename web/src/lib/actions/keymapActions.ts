@@ -3,7 +3,7 @@ import type { KeymapAction } from '$lib/keymap';
 import { sandboxes } from '$lib/stores/sandboxStatus';
 import { get } from 'svelte/store';
 
-import { getProjects, startSandbox, type ProjectSummary, stopSandbox } from '$lib/api';
+import { getBusinesses, getProjects, startSandbox, type ProjectSummary, stopSandbox } from '$lib/api';
 import { toast } from 'svelte-sonner';
 
 export function back() {
@@ -48,6 +48,24 @@ export const globalKeymapActions: Omit<KeymapAction, 'shortcut'>[] = [
 		name: 'Manage Businesses',
 		defaultShortcut: 'ctrl+shift+b',
 		callback: () => goto('/businesses')
+	},
+	{
+		id: 'kra.transactions',
+		name: 'Open KRA Transactions',
+		defaultShortcut: 'ctrl+shift+k',
+		callback: async () => {
+			try {
+				const businesses = await getBusinesses();
+				const kra = businesses.find((business) => business.short_code === '572572');
+				if (!kra) {
+					toast.error('Generated KRA business was not found.');
+					return;
+				}
+				await goto(`/businesses/${kra.id}?biz_tab=transactions`);
+			} catch (error) {
+				toast.error(`Failed to open KRA transactions: ${error}`);
+			}
+		}
 	},
 	// Settings
 	{

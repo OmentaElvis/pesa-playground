@@ -5,7 +5,7 @@ use crate::{
     accounts::db::Entity as AccountsEntity,
     accounts::user_profiles::db::Entity as UserProfilesEntity,
     api_keys::db::Entity as ApiKeysEntity,
-    business::db::Entity as BusinessEntity,
+    business::{Business, KRA_SHORT_CODE, db::Entity as BusinessEntity},
     business_operators::db::Entity as BusinessOperatorsEntity,
     projects::db::Entity as ProjectsEntity,
     self_test::{callback::CallbackManager, context::TestContext, runner::TestStep},
@@ -57,8 +57,14 @@ impl TestStep for SystemPurgeTest {
             .await;
 
         assert_eq!(
-            final_counts.businesses, 0,
-            "Expected businesses table to be empty after purge"
+            final_counts.businesses, 1,
+            "Expected only the generated KRA business after purge"
+        );
+        assert!(
+            Business::get_by_short_code(&context.app_context.db, KRA_SHORT_CODE)
+                .await?
+                .is_some(),
+            "Expected generated KRA business to remain available after purge"
         );
         assert_eq!(
             final_counts.user_profiles, 0,
@@ -69,16 +75,16 @@ impl TestStep for SystemPurgeTest {
             "Expected projects table to be empty after purge"
         );
         assert_eq!(
-            final_counts.accounts, 0,
-            "Expected accounts table to be empty after purge"
+            final_counts.accounts, 2,
+            "Expected only the generated KRA business accounts after purge"
         );
         assert_eq!(
             final_counts.api_keys, 0,
             "Expected api_keys table to be empty after purge"
         );
         assert_eq!(
-            final_counts.business_operators, 0,
-            "Expected business_operators table to be empty after purge"
+            final_counts.business_operators, 1,
+            "Expected only the generated KRA business operator after purge"
         );
 
         assert!(

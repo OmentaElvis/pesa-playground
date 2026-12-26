@@ -23,6 +23,7 @@ pub enum CallbackType {
     C2bValidation,
     C2bConfirmation,
     Reversal,
+    TaxRemittance,
     TransactionStatus,
 }
 
@@ -404,6 +405,10 @@ mod tests {
         assert_eq!(
             "reversal".parse::<CallbackType>(),
             Ok(CallbackType::Reversal)
+        );
+        assert_eq!(
+            "tax_remittance".parse::<CallbackType>(),
+            Ok(CallbackType::TaxRemittance)
         );
         assert_eq!(
             "transaction_status".parse::<CallbackType>(),

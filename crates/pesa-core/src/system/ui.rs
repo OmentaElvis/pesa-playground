@@ -25,6 +25,9 @@ async fn reset_database(db: &DatabaseConnection) -> anyhow::Result<()> {
     transaction_costs::init_default_costs(&txn)
         .await
         .context("Failed to re-seed default data after clearing")?;
+    crate::business::Business::ensure_kra_business(&txn)
+        .await
+        .context("Failed to re-seed generated KRA business")?;
 
     txn.commit()
         .await

@@ -146,6 +146,16 @@ impl Project {
         use sea_orm::ActiveModelTrait;
         use sea_orm::ActiveValue::Set;
 
+        let business = crate::business::Business::get_by_id(db, input.business_id)
+            .await?
+            .ok_or_else(|| anyhow::anyhow!("Business with ID {} not found", input.business_id))?;
+        if business.short_code == crate::business::KRA_SHORT_CODE {
+            return Err(anyhow::anyhow!(
+                "Projects cannot be created for business shortcode {}",
+                crate::business::KRA_SHORT_CODE
+            ));
+        }
+
         let create = db::ActiveModel {
             business_id: Set(input.business_id),
             name: Set(input.name.clone()),

@@ -7,4 +7,5 @@ pub mod dynamic_qr;
 pub mod initiator;
 pub mod reversal;
 pub mod stkpush;
+pub mod tax_remittance;
 pub mod transaction_status;

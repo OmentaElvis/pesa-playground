@@ -47,7 +47,8 @@ where
         | TransactionType::BuyGoods
         | TransactionType::SendMoney
         | TransactionType::Disbursment
-        | TransactionType::B2bPayment => TransactionType::SendMoney,
+        | TransactionType::B2bPayment
+        | TransactionType::TaxRemittance => TransactionType::SendMoney,
         TransactionType::Withdraw => TransactionType::Withdraw,
         TransactionType::Deposit => TransactionType::Deposit,
         TransactionType::Airtime => TransactionType::Airtime,

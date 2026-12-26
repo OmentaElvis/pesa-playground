@@ -1,7 +1,7 @@
 <script lang="ts">
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
 	import { type ComponentProps } from 'svelte';
-	import { Users, Settings, LayoutDashboard, Info, KeyIcon } from 'lucide-svelte';
+	import { Users, Settings, LayoutDashboard, Info, KeyIcon, Building2 } from 'lucide-svelte';
 	import { sandboxes, type SandboxStatus } from '$lib/stores/sandboxStatus';
 	import { getAllKeymapActionsStore } from '$lib/keymap';
 	import Separator from './ui/separator/separator.svelte';
@@ -59,6 +59,16 @@
 								<a {...props} href="/projects">
 									<LayoutDashboard class="size-4" />
 									<span>Projects</span>
+								</a>
+							{/snippet}
+						</Sidebar.MenuButton>
+					</Sidebar.MenuItem>
+					<Sidebar.MenuItem>
+						<Sidebar.MenuButton>
+							{#snippet child({ props })}
+								<a {...props} href="/businesses">
+									<Building2 class="size-4" />
+									<span>Businesses</span>
 								</a>
 							{/snippet}
 						</Sidebar.MenuButton>

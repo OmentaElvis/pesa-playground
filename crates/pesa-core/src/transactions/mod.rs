@@ -92,6 +92,11 @@ pub enum TransactionNote {
         requester: Option<String>,
         occassion: Option<String>,
     },
+    TaxRemittance {
+        sender_short_code: String,
+        receiver_short_code: String,
+        account_reference: String,
+    },
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone, JsonSchema)]
@@ -418,7 +423,9 @@ impl Ledger {
             // charges_amount, matching B2C accounting.
             if matches!(
                 txn_type,
-                TransactionType::Disbursment | TransactionType::B2bPayment
+                TransactionType::Disbursment
+                    | TransactionType::B2bPayment
+                    | TransactionType::TaxRemittance
             ) {
                 source.balance -= amount;
             } else {

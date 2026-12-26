@@ -15,6 +15,7 @@ pub mod reversal;
 pub mod send_money;
 pub mod stkpush;
 pub mod system_purge;
+pub mod tax_remittance;
 pub mod transaction_status_query;
 
 define_tests!(
@@ -72,6 +73,11 @@ define_tests!(
         name: "reversal",
         description: "Reverses a legitimate C2B Paybill transaction via the Reversal API, including error cases",
         ctor: reversal::ReversalTest
+    },
+    TaxRemittance {
+        name: "tax_remittance",
+        description: "Performs Tax Remittance tests and verifies generated KRA business protections",
+        ctor: tax_remittance::TaxRemittanceTest
     },
     SystemPurge {
         name: "system_purge",

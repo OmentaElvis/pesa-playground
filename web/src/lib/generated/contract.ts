@@ -906,7 +906,7 @@ export const TransactionManagerStatus = {
 } as const;
 export type TransactionManagerStatus = (typeof TransactionManagerStatus)[keyof typeof TransactionManagerStatus];
 
-export type TransactionNote = { data: { bill_ref_number: string; paybill_number: number }; type: 'PaybillPayment' } | { data: { till_number: number }; type: 'TillPayment' } | { data: { account_type: AccountTypeForFunding }; type: 'AccountSetupFunding' } | { data: { kind: CommandID }; type: 'Disbursment' } | { data: { original_transaction_id: string }; type: 'Reversal' } | { data: { account_reference?: string | null; command_id: CommandID2; occassion?: string | null; receiver_short_code: string; requester?: string | null; sender_short_code: string }; type: 'B2bPayment' };
+export type TransactionNote = { data: { bill_ref_number: string; paybill_number: number }; type: 'PaybillPayment' } | { data: { till_number: number }; type: 'TillPayment' } | { data: { account_type: AccountTypeForFunding }; type: 'AccountSetupFunding' } | { data: { kind: CommandID }; type: 'Disbursment' } | { data: { original_transaction_id: string }; type: 'Reversal' } | { data: { account_reference?: string | null; command_id: CommandID2; occassion?: string | null; receiver_short_code: string; requester?: string | null; sender_short_code: string }; type: 'B2bPayment' } | { data: { account_reference: string; receiver_short_code: string; sender_short_code: string }; type: 'TaxRemittance' };
 
 export interface TransactionStats {
 	failed_count: number;
@@ -938,6 +938,7 @@ export const TransactionType = {
 	TopupUtility: 'topup_utility',
 	Disbursment: 'disbursment',
 	B2bPayment: 'b2b_payment',
+	TaxRemittance: 'tax_remittance',
 } as const;
 export type TransactionType = (typeof TransactionType)[keyof typeof TransactionType];
 

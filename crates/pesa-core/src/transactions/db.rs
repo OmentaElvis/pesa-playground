@@ -96,6 +96,7 @@ pub enum TransactionType {
     TopupUtility,
     Disbursment,
     B2bPayment,
+    TaxRemittance,
 }
 
 #[derive(

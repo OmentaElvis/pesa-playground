@@ -100,7 +100,7 @@
 	}
 
 	onMount(async () => {
-		businesses = await getBusinesses();
+		businesses = (await getBusinesses()).filter((business) => business.short_code !== '572572');
 		if (businesses.length == 0) {
 			data.update((d) => {
 				d.businessChoice = 'existing';
