@@ -1,14 +1,14 @@
-use base64::{Engine, engine::general_purpose};
-use rsa::{Pkcs1v15Encrypt, RsaPrivateKey, pkcs8::DecodePrivateKey};
-
 use crate::{
     business::Business,
-    business_operators::BusinessOperator,
     server::{
         ApiError, MpesaError,
-        api::transaction_status::{
-            CallbackItem, ReferenceData, ResultParameters, StatusResult, TxnStatusCallbackPayload,
-            TxnStatusRequest, TxnStatusRequestResponse, TxnStatusResultCodes,
+        api::{
+            initiator,
+            transaction_status::{
+                CallbackItem, ReferenceData, ResultParameters, StatusResult,
+                TxnStatusCallbackPayload, TxnStatusRequest, TxnStatusRequestResponse,
+                TxnStatusResultCodes,
+            },
         },
         async_handler::PpgAsyncRequest,
     },
@@ -45,76 +45,12 @@ impl PpgAsyncRequest for TransactionStatusQuery {
     where
         Self: Sized,
     {
-        let business = Business::get_by_short_code(&state.context.db, &req.party_a)
-            .await
-            .map_err(|error| {
-                ApiError::new(
-                    MpesaError::InternalError,
-                    format!("An internal error occurred: {}", error),
-                )
-            })?
-            .ok_or(ApiError::new(
-                MpesaError::InvalidShortcode,
-                "Shortcode not found",
-            ))?;
+        let business =
+            initiator::find_business_by_short_code(state, &req.party_a, "Shortcode not found")
+                .await?;
 
-        let operator = BusinessOperator::find_by_business(
-            &state.context.db,
-            req.initiator.clone(),
-            business.id,
-        )
-        .await
-        .map_err(|error| {
-            ApiError::new(
-                MpesaError::InvalidCredentials,
-                format!("An internal error occurred: {}", error),
-            )
-        })?
-        .ok_or(ApiError::new(
-            MpesaError::InvalidCredentials,
-            "Initiator username not found",
-        ))?;
-
-        let settings: crate::settings::models::AppSettings = state.context.settings.get().await;
-        let private_key = settings
-            .encryption_keys
-            .ok_or(ApiError::new(
-                MpesaError::InternalError,
-                "Settings app public and private keys have not been initialized".to_string(),
-            ))?
-            .private_key;
-
-        let private_key = RsaPrivateKey::from_pkcs8_pem(&private_key).map_err(|err| {
-            ApiError::new(
-                MpesaError::InternalError,
-                format!("Failed to load private key {}", err),
-            )
-        })?;
-
-        let credential_decode = general_purpose::STANDARD
-            .decode(&req.security_credential)
-            .map_err(|err| {
-                ApiError::new(
-                    MpesaError::InternalError,
-                    format!("Failed to decode security credential base64: {}", err),
-                )
-            })?;
-
-        let decrypted = private_key
-            .decrypt(Pkcs1v15Encrypt, &credential_decode)
-            .map_err(|err| {
-                ApiError::new(
-                    MpesaError::InvalidCredentials,
-                    format!("Failed to decrypt SecurityCredential: {}", err),
-                )
-            })?;
-
-        if !decrypted.eq(operator.password.as_bytes()) {
-            return Err(ApiError::new(
-                MpesaError::InvalidCredentials,
-                "Invalid SecurityCredential",
-            ));
-        }
+        initiator::validate_initiator(state, business.id, &req.initiator, &req.security_credential)
+            .await?;
 
         let search_ids = if let Some(ref orig_id) = req.original_conversation_id {
             vec![req.transaction_id.clone(), orig_id.clone()]

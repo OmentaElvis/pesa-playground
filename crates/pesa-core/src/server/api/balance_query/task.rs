@@ -1,19 +1,16 @@
-use base64::{Engine, engine::general_purpose};
-use rsa::{Pkcs1v15Encrypt, RsaPrivateKey, pkcs8::DecodePrivateKey};
-
 use crate::{
     accounts::{mmf_accounts::MmfAccount, utility_accounts::UtilityAccount},
     business::Business,
-    business_operators::BusinessOperator,
     projects::Project,
     server::{
-        ApiError, MpesaError,
+        ApiError,
         api::{
             auth::INVALID_CREDENTIALS,
             balance_query::{
                 BalanceQueryCallbackResponse, BalanceQueryRequest, BalanceQueryRequestResponse,
                 BalanceQueryResultCodes,
             },
+            initiator,
         },
         async_handler::PpgAsyncRequest,
     },
@@ -49,18 +46,9 @@ impl PpgAsyncRequest for BalanceQuery {
     where
         Self: Sized,
     {
-        let business = Business::get_by_short_code(&state.context.db, &req.party_a)
-            .await
-            .map_err(|error| {
-                ApiError::new(
-                    crate::server::MpesaError::InternalError,
-                    format!("An internal error occured: {}", error),
-                )
-            })?
-            .ok_or(ApiError::new(
-                crate::server::MpesaError::InvalidShortcode,
-                "Shortcode not found",
-            ))?;
+        let business =
+            initiator::find_business_by_short_code(state, &req.party_a, "Shortcode not found")
+                .await?;
         let utility_account = UtilityAccount::find_by_business_id(&state.context.db, business.id)
             .await
             .map_err(|error| {
@@ -87,64 +75,8 @@ impl PpgAsyncRequest for BalanceQuery {
                 "Failed to load mmf account",
             ))?;
 
-        // get the operator by username.
-        let operator = BusinessOperator::find_by_business(
-            &state.context.db,
-            req.initiator.clone(),
-            business.id,
-        )
-        .await
-        .map_err(|error| {
-            ApiError::new(
-                MpesaError::InvalidCredentials,
-                format!("An internal error occured: {}", error),
-            )
-        })?
-        .ok_or(ApiError::new(
-            crate::server::MpesaError::InvalidCredentials,
-            "Initiator username not found",
-        ))?;
-        let settings: crate::settings::models::AppSettings = state.context.settings.get().await;
-        let private_key = settings
-            .encryption_keys
-            .ok_or(ApiError::new(
-                MpesaError::InternalError,
-                "Settings app public and private keys have not be initialized".to_string(),
-            ))?
-            .private_key;
-
-        // validate the password
-        let private_key = RsaPrivateKey::from_pkcs8_pem(&private_key).map_err(|err| {
-            ApiError::new(
-                MpesaError::InternalError,
-                format!("Failed to load private key {}", err),
-            )
-        })?;
-
-        let credential_decode = general_purpose::STANDARD
-            .decode(req.security_credential)
-            .map_err(|err| {
-                ApiError::new(
-                    MpesaError::InternalError,
-                    format!("Failed to decode security credential base64: {}", err),
-                )
-            })?;
-
-        let decrypted = private_key
-            .decrypt(Pkcs1v15Encrypt, &credential_decode)
-            .map_err(|err| {
-                ApiError::new(
-                    MpesaError::InvalidCredentials,
-                    format!("Failed to decrypt SecurityCredential: {}", err),
-                )
-            })?;
-
-        if !decrypted.eq(operator.password.as_bytes()) {
-            return Err(ApiError::new(
-                MpesaError::InvalidCredentials,
-                "Invalid SecurityCredential",
-            ));
-        }
+        initiator::validate_initiator(state, business.id, &req.initiator, &req.security_credential)
+            .await?;
         let project = match Project::get_by_id(&state.context.db, state.project_id).await {
             Ok(Some(project)) => project,
             Ok(None) => {
