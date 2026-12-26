@@ -5,6 +5,7 @@ use crate::{define_tests, self_test::runner::TestStep};
 use common::*;
 
 pub mod b2b;
+pub mod b2b_status_balance;
 pub mod b2c;
 pub mod balance_query;
 pub mod c2b;
@@ -41,6 +42,11 @@ define_tests!(
         name: "b2b",
         description: "Performs B2B payment request tests for Pay Bill, Buy Goods, and Top Up",
         ctor: b2b::B2BTest
+    },
+    B2BStatusBalance {
+        name: "b2b_status_balance",
+        description: "Verifies Transaction Status and Balance Query behavior for B2B transactions",
+        ctor: b2b_status_balance::B2BStatusBalanceTest
     },
     B2C {
         name: "b2c",

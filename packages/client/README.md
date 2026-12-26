@@ -337,6 +337,8 @@ try {
 
 Use `BusinessPayBill` with a registered paybill number, `BusinessBuyGoods` with a registered till number, or `BusinessPayToBulk` with a business shortcode. The request helper sends the documented `RecieverIdentifierType` and optional `Occassion` wire field names exactly.
 
+B2B transactions can be queried with the general Transaction Status API using the callback `TransactionID` or the initial response `OriginatorConversationID` as `OriginalConversationID`. Use the general Balance Query API with the sender or recipient shortcode to check the B2B working balance, utility balance, and charges account.
+
 ## Test lifecycle
 
 Keep one `Pesa` instance when tests should share a runtime. Call `startPesa()` once in setup, keep the resolved object, call `reset()` between tests, and call `stop()` during teardown.

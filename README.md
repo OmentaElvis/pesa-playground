@@ -250,8 +250,8 @@ This is a unified api that is used by Business To Pochi and Business To Customer
 This is a unified api that is used by Tax remitance, Business Paybill, Business Buy Goods and B2C Account Top Up
 
 - ✅ B2B Payment Request - simulate transfers between business accounts
-- [ ] B2B Transaction Status query
-- [ ] Balance query
+- ✅ B2B Transaction Status query
+- ✅ Balance query
 
 #### Account Management & Queries
 - ✅ Reversal Request - simulate transaction reversals

@@ -184,3 +184,41 @@ The final outcome is posted to `ResultURL`.
 | `2028` | Request not permitted according to product assignment |
 | `8006` | Security credential is locked |
 | `500` | Internal error |
+
+## Transaction Status and Balance Query
+
+B2B payments use the general Transaction Status and Balance Query APIs rather than separate B2B endpoints.
+
+### Transaction Status
+
+Query a B2B payment with `POST /mpesa/transactionstatus/v1/query`. Use either:
+
+- `TransactionID`: the callback `TransactionID` receipt number
+- `OriginalConversationID`: the `OriginatorConversationID` returned in the B2B initial response
+
+```json
+{
+  "Initiator": "test_operator",
+  "SecurityCredential": "...",
+  "CommandID": "TransactionStatusQuery",
+  "TransactionID": "QKA81LK5CY",
+  "OriginalConversationID": "5118-111210482-1",
+  "PartyA": "600000",
+  "IdentifierType": "4",
+  "ResultURL": "https://mydomain.com/transactionstatus/result",
+  "QueueTimeOutURL": "https://mydomain.com/transactionstatus/timeout",
+  "Remarks": "B2B payment reconciliation",
+  "Occassion": "Invoice payment"
+}
+```
+
+The status callback reports `TransactionStatus` as `Completed`, `Pending`, `Failed`, or `Reversed`, and returns the payment receipt in `ReceiptNo`. An unknown B2B transaction returns result code `404.004.01`.
+
+### Balance Query
+
+Query balances with `POST /mpesa/accountbalance/v1/query` using the shortcode and operator of the business being queried:
+
+- Sender business: the `Working Account` reflects the B2B debit and the `Charges Paid Account` reflects the B2B fee.
+- Recipient business: the `Utility Account` reflects the B2B credit.
+
+The `AccountBalance` result parameter uses the same pipe-delimited account entries returned for other balance queries.
