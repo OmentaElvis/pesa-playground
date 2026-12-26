@@ -701,6 +701,67 @@ describe("Pesa Playground test client", () => {
     }
   });
 
+  test("sets up B2B payment requests with accounting checks", async () => {
+    const callback = await startCallbackServer();
+    const pesa = await startPesa({ pesaBin: runtimeBinary });
+    try {
+      const supplier = await pesa.createBusiness({
+        name: "Supplier Business",
+        shortCode: "600888",
+        workingBalance: 0,
+        utilityBalance: 0,
+      });
+      const b2b = await pesa.b2b.setup();
+      assert.equal(b2b.shortCode, pesa.credentials.shortCode);
+      assert.equal(b2b.operator.username, "test_b2b_operator");
+      assert.ok(b2b.securityCredential.length > 0);
+
+      const beforeSender = await pesa.accounting.snapshot();
+      const beforeSupplier = await pesa.accounting.snapshot({ businessId: supplier.id });
+      const response = await b2b.request({
+        commandId: "BusinessPayBill",
+        partyB: supplier.shortCode,
+        amount: 250,
+        accountReference: "INV-B2B",
+        requester: "254700001000",
+        occassion: "Supplier invoice",
+        resultUrl: `${callback.baseUrl}/b2b/result`,
+      });
+      assert.equal(response.status, 200);
+      assert.equal(String(response.body.ResponseCode), "0");
+
+      const b2bCallback = await waitForValue(() =>
+        callback.requests.find((request) => request.url === "/b2b/result"),
+      );
+      assert.equal(b2bCallback.json.Result.ResultCode, "0");
+      assert.equal(
+        b2bCallback.json.Result.ReferenceData.ReferenceItem[0].Value,
+        "INV-B2B",
+      );
+
+      const transaction = await pesa.transactions.waitFor({
+        amount: 250,
+        transactionType: "b2b_payment",
+        timeoutMs: 10_000,
+      });
+      await pesa.waitForIdle({ timeoutMs: 5_000 });
+      const afterSender = await pesa.accounting.snapshot();
+      const afterSupplier = await pesa.accounting.snapshot({ businessId: supplier.id });
+      pesa.accounting.expectDeltas(beforeSender, afterSender, {
+        business: {
+          workingBalance: -250,
+          chargesAmount: -transaction.fee,
+        },
+      });
+      pesa.accounting.expectDeltas(beforeSupplier, afterSupplier, {
+        business: { utilityBalance: 250 },
+      });
+    } finally {
+      await pesa.stop();
+      await callback.close();
+    }
+  });
+
   test("programmatic options override bootstrap environment", async () => {
     const baseEnv = { ...process.env };
     delete baseEnv.PESA_BOOTSTRAP;

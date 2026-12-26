@@ -416,6 +416,46 @@ export interface B2cResource {
   setup(options?: B2cSetupOptions): Promise<B2cSetup>;
 }
 
+export type B2bCommandId = "BusinessPayBill" | "BusinessBuyGoods" | "BusinessPayToBulk";
+
+export type B2bOperator = B2cOperator;
+
+export interface B2bSetupOptions {
+  businessId?: number;
+  username?: string;
+  password?: string;
+}
+
+export interface B2bRequestOptions {
+  commandId?: B2bCommandId;
+  partyB: string | number;
+  amount: number;
+  resultUrl: string;
+  queueTimeoutUrl?: string;
+  accountReference?: string;
+  requester?: string;
+  remarks?: string;
+  occassion?: string;
+}
+
+export interface B2bRequestResult {
+  status: number;
+  ok: boolean;
+  body: unknown;
+}
+
+export interface B2bSetup {
+  businessId: number;
+  shortCode: string;
+  operator: B2bOperator;
+  securityCredential: string;
+  request(options: B2bRequestOptions): Promise<B2bRequestResult>;
+}
+
+export interface B2bResource {
+  setup(options?: B2bSetupOptions): Promise<B2bSetup>;
+}
+
 export type C2bAccountType = "paybill" | "till";
 
 export interface C2bSetupOptions {
@@ -472,6 +512,7 @@ type PesaOverrides = {
   readonly business: Business;
   readonly bootstrap: PesaBootstrap;
   readonly accounting: AccountingResource;
+  readonly b2b: B2bResource;
   readonly b2c: B2cResource;
   readonly c2b: C2bResource;
   readonly users: UsersResource;
@@ -1649,6 +1690,79 @@ export async function startPesa(options: StartPesaOptions = {}): Promise<Pesa> {
     },
   };
 
+  const b2b: B2bResource = {
+    async setup(options = {}) {
+      const businessId = options.businessId ?? state.business.id;
+      const username = options.username ?? "test_b2b_operator";
+      const password = options.password ?? "test_b2b_password";
+      const rawBusiness = (await actions.getBusiness(
+        businessId,
+      )) as unknown as WireBusinessSummary;
+      const rawOperator = await actions.createOperator({
+        business_id: businessId,
+        username,
+        password,
+      });
+      const operator = mapBusinessOperator(rawOperator);
+      const securityCredential = await actions.generateSecurityCredential(password);
+      const shortCode = rawBusiness.short_code;
+      return {
+        businessId,
+        shortCode,
+        operator,
+        securityCredential,
+        async request(requestOptions) {
+          if (!state.url) {
+            throw new PesaControlError("Sandbox is not running", "runtime");
+          }
+          const accessToken = await fetchSandboxAccessToken();
+          const requestBody: Json = {
+            Initiator: operator.username,
+            SecurityCredential: securityCredential,
+            CommandID: requestOptions.commandId ?? "BusinessPayBill",
+            SenderIdentifierType: "4",
+            RecieverIdentifierType: "4",
+            Amount: requestOptions.amount.toFixed(2),
+            PartyA: shortCode,
+            PartyB: String(requestOptions.partyB),
+            AccountReference: requestOptions.accountReference ?? "",
+            Remarks: requestOptions.remarks ?? "Test B2B payment",
+            QueueTimeOutURL:
+              requestOptions.queueTimeoutUrl ?? requestOptions.resultUrl,
+            ResultURL: requestOptions.resultUrl,
+          };
+          if (requestOptions.requester !== undefined) {
+            requestBody.Requester = requestOptions.requester;
+          }
+          if (requestOptions.occassion !== undefined) {
+            requestBody.Occassion = requestOptions.occassion;
+          }
+          const response = await fetch(
+            `${state.url}/mpesa/b2b/v1/paymentrequest`,
+            {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${accessToken}`,
+                "content-type": "application/json",
+              },
+              body: JSON.stringify(requestBody),
+            },
+          );
+          const text = await response.text();
+          let body: unknown = text;
+          if (text.length > 0) {
+            try {
+              body = JSON.parse(text);
+            } catch {
+              body = text;
+            }
+          }
+          return { status: response.status, ok: response.ok, body };
+        },
+      };
+    },
+  };
+
   type ResolvedC2bAccount = {
     businessId: number;
     shortCode: string;
@@ -1917,6 +2031,7 @@ export async function startPesa(options: StartPesaOptions = {}): Promise<Pesa> {
       return state.bootstrap;
     },
     accounting,
+    b2b,
     b2c,
     c2b,
     users,

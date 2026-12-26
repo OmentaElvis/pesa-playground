@@ -49,6 +49,7 @@ try {
 - `pesa.business`: the default provisioned business.
 - `pesa.bootstrap`: resolved startup bootstrap manifest with `business`, `project`, `credentials`, `sandbox`, and `users`.
 - `pesa.accounting`: `snapshot({ businessId?, phones? })`, `diff(before, after)`, and `expectDeltas(before, after, expected)` for balance accounting assertions in KES.
+- `pesa.b2b.setup({ businessId?, username?, password? })`: create a B2B operator, generate its `SecurityCredential`, and return a `request(...)` helper for B2B payment request API calls.
 - `pesa.b2c.setup({ businessId?, username?, password? })`: create a B2C operator, generate its `SecurityCredential`, and return a `request(...)` helper for B2C payout API calls.
 - `pesa.c2b.setup({ businessId?, accountType?, accountNumber?, validationUrl?, confirmationUrl?, responseType?, locationDescription? })`: prepare a paybill or till account, optionally register the application callback URLs, and return a `pay(...)` helper for C2B payments.
 - `pesa.c2b.registerUrls({ businessId?, accountType?, accountNumber?, validationUrl, confirmationUrl, responseType? })`: register the application's C2B validation and confirmation URLs through the sandbox register URL API.
@@ -266,6 +267,75 @@ try {
 ```
 
 For till payments, pass `accountType: "till"` and the till account number to `pesa.c2b.setup()` or `pesa.c2b.registerUrls()`. The validation and confirmation URLs should be the endpoints exposed by the application under test. `pesa.accounting.expectDeltas` throws when a configured business or user delta differs from the expected amount; use `pesa.accounting.diff(before, after)` when you want raw deltas for your test framework's assertions.
+
+## B2B supplier payment
+
+`pesa.b2b.setup()` prepares the sandbox side of a B2B payment integration. It creates a business operator, generates the encrypted `SecurityCredential`, and returns the shortcode and operator details needed by the application under test. The application under test makes the B2B API call to `pesa.url` with its own `ResultURL` and `QueueTimeOutURL`, then handles the result callback in its own server.
+
+```ts
+/*
+Scenario: a business pays a supplier paybill from its working account.
+Your application submits the B2B payment through the payment request API and
+marks the supplier invoice as paid when its ResultURL callback arrives. This
+test checks that the supplier utility account receives the payment and that the
+sender working balance and charges match the disbursement.
+*/
+import { startPesa } from "@pesa-playground/test";
+
+const pesa = await startPesa();
+
+try {
+  const supplier = await pesa.createBusiness({
+    name: "Supplier Business",
+    shortCode: "600888",
+    workingBalance: 0,
+    utilityBalance: 0,
+  });
+
+  const b2b = await pesa.b2b.setup();
+  const beforeSender = await pesa.accounting.snapshot();
+  const beforeSupplier = await pesa.accounting.snapshot({ businessId: supplier.id });
+
+  // Replace yourApp with the API or client for your application under test.
+  const invoice = await yourApp.paySupplierInvoice({
+    sandboxUrl: pesa.url,
+    credentials: pesa.credentials,
+    shortCode: b2b.shortCode,
+    operator: b2b.operator,
+    securityCredential: b2b.securityCredential,
+    commandId: "BusinessPayBill",
+    partyB: supplier.shortCode,
+    amount: 250,
+    accountReference: "INV-001",
+    resultUrl: "http://127.0.0.1:4000/b2b/result",
+  });
+
+  const transaction = await pesa.transactions.waitFor({
+    amount: 250,
+    transactionType: "b2b_payment",
+  });
+  await pesa.waitForIdle();
+  await yourApp.waitForSupplierInvoiceStatus(invoice.id, "paid");
+
+  const afterSender = await pesa.accounting.snapshot();
+  const afterSupplier = await pesa.accounting.snapshot({ businessId: supplier.id });
+  pesa.accounting.expectDeltas(beforeSender, afterSender, {
+    business: {
+      workingBalance: -250,
+      chargesAmount: -transaction.fee,
+    },
+  });
+  pesa.accounting.expectDeltas(beforeSupplier, afterSupplier, {
+    business: { utilityBalance: 250 },
+  });
+} finally {
+  await pesa.stop();
+}
+```
+
+`b2b.request(...)` is also available on the setup result for direct sandbox API tests where the test itself is acting as the B2B API caller. In an application integration test, the application under test makes the API call and receives the result at its own `ResultURL`.
+
+Use `BusinessPayBill` with a registered paybill number, `BusinessBuyGoods` with a registered till number, or `BusinessPayToBulk` with a business shortcode. The request helper sends the documented `RecieverIdentifierType` and optional `Occassion` wire field names exactly.
 
 ## Test lifecycle
 

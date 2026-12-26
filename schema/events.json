@@ -21,6 +21,14 @@
             ],
             "type": "string"
           },
+          "CommandID2": {
+            "enum": [
+              "BusinessPayBill",
+              "BusinessBuyGoods",
+              "BusinessPayToBulk"
+            ],
+            "type": "string"
+          },
           "Direction": {
             "enum": [
               "Outflow",
@@ -157,6 +165,56 @@
                   "data"
                 ],
                 "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "account_reference": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "command_id": {
+                        "$ref": "#/$defs/CommandID2"
+                      },
+                      "occassion": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "receiver_short_code": {
+                        "type": "string"
+                      },
+                      "requester": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "sender_short_code": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "command_id",
+                      "sender_short_code",
+                      "receiver_short_code"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "B2bPayment",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
               }
             ]
           },
@@ -181,7 +239,8 @@
               "charge_settlement",
               "revenue_sweep",
               "topup_utility",
-              "disbursment"
+              "disbursment",
+              "b2b_payment"
             ],
             "type": "string"
           }

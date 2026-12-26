@@ -507,6 +507,13 @@ export const CommandID = {
 } as const;
 export type CommandID = (typeof CommandID)[keyof typeof CommandID];
 
+export const CommandID2 = {
+	BusinessPayBill: 'BusinessPayBill',
+	BusinessBuyGoods: 'BusinessBuyGoods',
+	BusinessPayToBulk: 'BusinessPayToBulk',
+} as const;
+export type CommandID2 = (typeof CommandID2)[keyof typeof CommandID2];
+
 export interface CreateBusiness {
 	initial_utility_balance: number;
 	initial_working_balance: number;
@@ -899,7 +906,7 @@ export const TransactionManagerStatus = {
 } as const;
 export type TransactionManagerStatus = (typeof TransactionManagerStatus)[keyof typeof TransactionManagerStatus];
 
-export type TransactionNote = { data: { bill_ref_number: string; paybill_number: number }; type: 'PaybillPayment' } | { data: { till_number: number }; type: 'TillPayment' } | { data: { account_type: AccountTypeForFunding }; type: 'AccountSetupFunding' } | { data: { kind: CommandID }; type: 'Disbursment' } | { data: { original_transaction_id: string }; type: 'Reversal' };
+export type TransactionNote = { data: { bill_ref_number: string; paybill_number: number }; type: 'PaybillPayment' } | { data: { till_number: number }; type: 'TillPayment' } | { data: { account_type: AccountTypeForFunding }; type: 'AccountSetupFunding' } | { data: { kind: CommandID }; type: 'Disbursment' } | { data: { original_transaction_id: string }; type: 'Reversal' } | { data: { account_reference?: string | null; command_id: CommandID2; occassion?: string | null; receiver_short_code: string; requester?: string | null; sender_short_code: string }; type: 'B2bPayment' };
 
 export interface TransactionStats {
 	failed_count: number;
@@ -930,6 +937,7 @@ export const TransactionType = {
 	RevenueSweep: 'revenue_sweep',
 	TopupUtility: 'topup_utility',
 	Disbursment: 'disbursment',
+	B2bPayment: 'b2b_payment',
 } as const;
 export type TransactionType = (typeof TransactionType)[keyof typeof TransactionType];
 

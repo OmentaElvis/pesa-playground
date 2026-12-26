@@ -84,8 +84,15 @@ pub enum TransactionNote {
     Reversal {
         original_transaction_id: String,
     },
+    B2bPayment {
+        command_id: crate::server::api::b2b::CommandID,
+        sender_short_code: String,
+        receiver_short_code: String,
+        account_reference: Option<String>,
+        requester: Option<String>,
+        occassion: Option<String>,
+    },
 }
-
 
 #[derive(Debug, Serialize, Deserialize, Clone, JsonSchema)]
 pub struct Transaction {
@@ -406,8 +413,13 @@ impl Ledger {
                 return Err(TransactionEngineError::InsufficientFunds);
             }
 
-            // fees should be added to business charges account
-            if matches!(txn_type, TransactionType::Disbursment) {
+            // TODO(b2b-charges): Confirm live B2B settlement behavior. B2B
+            // charges are tracked against the initiating business
+            // charges_amount, matching B2C accounting.
+            if matches!(
+                txn_type,
+                TransactionType::Disbursment | TransactionType::B2bPayment
+            ) {
                 source.balance -= amount;
             } else {
                 source.balance -= amount + fee;

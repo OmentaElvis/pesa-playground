@@ -1,4 +1,5 @@
 pub mod auth;
+pub mod b2b;
 pub mod b2c;
 pub mod balance_query;
 pub mod c2b;

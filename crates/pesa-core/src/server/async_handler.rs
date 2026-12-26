@@ -148,8 +148,9 @@ mod tests {
     use crate::{
         request_lifecycle::paths,
         server::api::{
-            b2c::task::B2C, balance_query::task::BalanceQuery, reversal::task::Reversal,
-            stkpush::task::Stkpush, transaction_status::task::TransactionStatusQuery,
+            b2b::task::B2B, b2c::task::B2C, balance_query::task::BalanceQuery,
+            reversal::task::Reversal, stkpush::task::Stkpush,
+            transaction_status::task::TransactionStatusQuery,
         },
     };
 
@@ -169,6 +170,7 @@ mod tests {
     #[test]
     fn async_api_metadata_matches_routes_and_callback_types() {
         assert_async_api_metadata::<Stkpush>(paths::STK_PUSH, CallbackType::StkPush);
+        assert_async_api_metadata::<B2B>(paths::B2B_PAYMENT, CallbackType::B2bResult);
         assert_async_api_metadata::<B2C>(paths::B2C_PAYMENT, CallbackType::B2cResult);
         assert_async_api_metadata::<BalanceQuery>(paths::BALANCE_QUERY, CallbackType::BalanceQuery);
         assert_async_api_metadata::<TransactionStatusQuery>(
