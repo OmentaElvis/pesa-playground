@@ -86,6 +86,14 @@ impl PpgAsyncRequest for Stkpush {
         "stkpush"
     }
 
+    fn request_type() -> crate::request_lifecycle::RequestType {
+        crate::request_lifecycle::RequestType::StkPush
+    }
+
+    fn callback_type() -> crate::callbacks::CallbackType {
+        crate::callbacks::CallbackType::StkPush
+    }
+
     async fn init(
         state: &ApiState,
         req: Self::RequestData,

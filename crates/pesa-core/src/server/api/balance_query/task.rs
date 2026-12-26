@@ -37,6 +37,14 @@ impl PpgAsyncRequest for BalanceQuery {
         "balance_query"
     }
 
+    fn request_type() -> crate::request_lifecycle::RequestType {
+        crate::request_lifecycle::RequestType::BalanceQuery
+    }
+
+    fn callback_type() -> crate::callbacks::CallbackType {
+        crate::callbacks::CallbackType::BalanceQuery
+    }
+
     async fn init(
         state: &crate::server::ApiState,
         req: Self::RequestData,

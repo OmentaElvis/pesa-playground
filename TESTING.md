@@ -132,6 +132,8 @@ For asynchronous APIs, implement `PpgAsyncRequest`:
 - `execute` performs the real work and returns either the success callback payload or an API-specific error payload.
 - `get_callback_url` returns the result callback URL and `get_originator_id` returns the external correlation ID.
 - `api_name` identifies the operation for logs.
+- `request_type` declares the request lifecycle type for the API.
+- `callback_type` declares the callback log type for the API.
 
 Use the existing operator lookup and `SecurityCredential` validation patterns for initiator-authenticated APIs.
 
@@ -156,7 +158,8 @@ Update all route metadata locations:
 - add the path constant in `crates/pesa-core/src/request_lifecycle/paths.rs`
 - register the route in `crates/pesa-core/src/server/mod.rs`
 - add a `RequestType` variant in `request_lifecycle/db.rs` and map its path in `RequestType::from_path`
-- for async APIs, add the callback type used by callback logs and map the API to it
+- for async APIs, add a `CallbackType` variant and return it from `PpgAsyncRequest::callback_type`
+- return the matching `RequestType` from `PpgAsyncRequest::request_type`
 
 Every public API path should map to a specific request type rather than `Other`, and every async API should map to a specific callback type.
 

@@ -36,6 +36,14 @@ impl PpgAsyncRequest for TransactionStatusQuery {
         "transaction_status"
     }
 
+    fn request_type() -> crate::request_lifecycle::RequestType {
+        crate::request_lifecycle::RequestType::TransactionStatus
+    }
+
+    fn callback_type() -> crate::callbacks::CallbackType {
+        crate::callbacks::CallbackType::TransactionStatus
+    }
+
     async fn init(
         state: &crate::server::ApiState,
         req: Self::RequestData,

@@ -47,6 +47,14 @@ impl PpgAsyncRequest for B2C {
         "b2c"
     }
 
+    fn request_type() -> crate::request_lifecycle::RequestType {
+        crate::request_lifecycle::RequestType::B2cPayment
+    }
+
+    fn callback_type() -> crate::callbacks::CallbackType {
+        crate::callbacks::CallbackType::B2cResult
+    }
+
     async fn init(
         state: &crate::server::ApiState,
         req: Self::RequestData,

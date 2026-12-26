@@ -833,6 +833,10 @@ mod tests {
             RequestType::C2bRegisterUrl
         );
         assert_eq!(
+            RequestType::from_path(TRANSACTION_STATUS),
+            RequestType::TransactionStatus
+        );
+        assert_eq!(
             RequestType::from_path(paths::DYNAMIC_QR),
             RequestType::DynamicQr
         );
@@ -841,6 +845,28 @@ mod tests {
             RequestType::Reversal
         );
         assert_eq!(RequestType::from_path("/unknown/path"), RequestType::Other);
+    }
+
+    #[tokio::test]
+    async fn test_all_public_api_paths_map_to_specific_request_types() {
+        let public_paths = [
+            paths::OAUTH,
+            paths::STK_PUSH,
+            paths::C2B_REGISTER_URL,
+            paths::B2C_PAYMENT,
+            paths::BALANCE_QUERY,
+            paths::TRANSACTION_STATUS,
+            paths::DYNAMIC_QR,
+            paths::REVERSAL,
+        ];
+
+        for path in public_paths {
+            assert_ne!(
+                RequestType::from_path(path),
+                RequestType::Other,
+                "public API path {path} maps to RequestType::Other"
+            );
+        }
     }
 
     #[tokio::test]

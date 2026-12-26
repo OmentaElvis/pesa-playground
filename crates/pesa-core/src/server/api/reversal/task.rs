@@ -46,6 +46,14 @@ impl PpgAsyncRequest for Reversal {
         "reversal"
     }
 
+    fn request_type() -> crate::request_lifecycle::RequestType {
+        crate::request_lifecycle::RequestType::Reversal
+    }
+
+    fn callback_type() -> crate::callbacks::CallbackType {
+        crate::callbacks::CallbackType::Reversal
+    }
+
     async fn init(
         state: &crate::server::ApiState,
         req: Self::RequestData,

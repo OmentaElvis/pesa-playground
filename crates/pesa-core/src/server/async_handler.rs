@@ -9,7 +9,8 @@ use tracing;
 use super::{ApiError, ApiState};
 use crate::{
     api_keys::ApiKey,
-    callbacks::{CreateCallbackParams, orchestrator::CallbackOrchestrator},
+    callbacks::{CallbackType, CreateCallbackParams, orchestrator::CallbackOrchestrator},
+    request_lifecycle::RequestType,
     server::api::auth,
     utils::identifiers::Identifiers,
 };
@@ -61,6 +62,12 @@ pub trait PpgAsyncRequest: Sized + Send + 'static {
 
     /// Gets the static name of the API for logging purposes.
     fn api_name() -> &'static str;
+
+    /// Gets the request lifecycle type for this API.
+    fn request_type() -> RequestType;
+
+    /// Gets the callback log type for this API.
+    fn callback_type() -> CallbackType;
 }
 
 /// A generic Axum handler that processes any request implementing the `MpesaRequest` trait.
@@ -115,7 +122,7 @@ fn spawn_async_job<T: PpgAsyncRequest>(state: ApiState, identifiers: Identifiers
         if let Some(url) = job.get_callback_url() {
             let params = CreateCallbackParams {
                 project_id: state.project_id,
-                callback_type: T::api_name().parse().unwrap_or_default(),
+                callback_type: T::callback_type(),
                 url: url.to_string(),
                 conversation_id: identifiers.conversation_id,
                 originator_id: job.get_originator_id().to_string(),
@@ -133,4 +140,41 @@ fn spawn_async_job<T: PpgAsyncRequest>(state: ApiState, identifiers: Identifiers
             state.project_id
         );
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        request_lifecycle::paths,
+        server::api::{
+            b2c::task::B2C, balance_query::task::BalanceQuery, reversal::task::Reversal,
+            stkpush::task::Stkpush, transaction_status::task::TransactionStatusQuery,
+        },
+    };
+
+    fn assert_async_api_metadata<T: PpgAsyncRequest>(
+        path: &str,
+        expected_callback_type: CallbackType,
+    ) {
+        assert_eq!(T::request_type(), RequestType::from_path(path));
+        assert_ne!(T::request_type(), RequestType::Other);
+        assert_eq!(T::callback_type(), expected_callback_type);
+        assert_eq!(
+            T::callback_type().to_string().parse::<CallbackType>(),
+            Ok(expected_callback_type)
+        );
+    }
+
+    #[test]
+    fn async_api_metadata_matches_routes_and_callback_types() {
+        assert_async_api_metadata::<Stkpush>(paths::STK_PUSH, CallbackType::StkPush);
+        assert_async_api_metadata::<B2C>(paths::B2C_PAYMENT, CallbackType::B2cResult);
+        assert_async_api_metadata::<BalanceQuery>(paths::BALANCE_QUERY, CallbackType::BalanceQuery);
+        assert_async_api_metadata::<TransactionStatusQuery>(
+            paths::TRANSACTION_STATUS,
+            CallbackType::TransactionStatus,
+        );
+        assert_async_api_metadata::<Reversal>(paths::REVERSAL, CallbackType::Reversal);
+    }
 }

@@ -18,9 +18,11 @@ pub enum CallbackType {
     #[default]
     StkPush,
     B2cResult,
+    BalanceQuery,
     C2bValidation,
     C2bConfirmation,
     Reversal,
+    TransactionStatus,
 }
 
 #[derive(
@@ -391,8 +393,16 @@ mod tests {
             Ok(CallbackType::C2bConfirmation)
         );
         assert_eq!(
+            "balance_query".parse::<CallbackType>(),
+            Ok(CallbackType::BalanceQuery)
+        );
+        assert_eq!(
             "reversal".parse::<CallbackType>(),
             Ok(CallbackType::Reversal)
+        );
+        assert_eq!(
+            "transaction_status".parse::<CallbackType>(),
+            Ok(CallbackType::TransactionStatus)
         );
     }
 
