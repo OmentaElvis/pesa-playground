@@ -92,6 +92,34 @@ After the customer responds to the PIN prompt, Daraja will send a `POST` request
 - `ResultCode`: `0` indicates a successful transaction. Any other value indicates a failure (e.g., the user cancelled, insufficient funds, etc.).
 - `CallbackMetadata`: An array of key-value pairs containing the details of the completed transaction.
 
+## STK Push Query
+
+Use `POST /mpesa/stkpushquery/v1/query` to check the status of an STK Push request when a callback is delayed or lost.
+
+```json
+{
+  "BusinessShortCode": "600000",
+  "Password": "base64(BusinessShortCode + Passkey + Timestamp)",
+  "Timestamp": "20261227120000",
+  "CheckoutRequestID": "ws_CO_27122026120000ABCDEF"
+}
+```
+
+The response acknowledges the query and reports the current result:
+
+```json
+{
+  "ResponseCode": "0",
+  "ResponseDescription": "The service request has been accepted successfully",
+  "MerchantRequestID": "22205-34066-1",
+  "CheckoutRequestID": "ws_CO_27122026120000ABCDEF",
+  "ResultCode": "0",
+  "ResultDesc": "The service request is processed successfully."
+}
+```
+
+While the customer prompt is still pending, `ResultCode` is `4999` and `ResultDesc` is `The transaction is still under processing`. Completed, failed, and cancelled STK Push requests return the same result code and description as the callback.
+
 ## Simulating STK Push Responses in Pesa Playground
 
 One of the core features of Pesa Playground is the ability to simulate various customer responses to an STK Push prompt. This allows you to test how your application handles different scenarios, such as success, failure, or timeouts, without needing a real device.

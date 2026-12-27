@@ -9,11 +9,13 @@ pub mod b2b_status_balance;
 pub mod b2c;
 pub mod balance_query;
 pub mod c2b;
+pub mod c2b_simulation;
 pub mod create_project;
 pub mod dynamic_qr;
 pub mod reversal;
 pub mod send_money;
 pub mod stkpush;
+pub mod stkpush_query;
 pub mod system_purge;
 pub mod tax_remittance;
 pub mod transaction_status_query;
@@ -33,6 +35,11 @@ define_tests!(
         name: "stkpush",
         description: "Performs stkpush",
         ctor: stkpush::StkpushTest
+    },
+    StkPushQuery {
+        name: "stkpush_query",
+        description: "Checks STK Push Query status for pending, completed, cancelled, and invalid requests",
+        ctor: stkpush_query::StkPushQueryTest
     },
     C2B {
         name: "c2b",

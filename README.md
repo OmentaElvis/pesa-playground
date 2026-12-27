@@ -230,7 +230,7 @@ Core M-Pesa API coverage roadmap for **Pesa Playground**.
 
 - ✅ **Authentication** - OAuth token generation and validation
 - ✅ **STK Push (C2B Payment Simulation)** - full request/response flow with interactive prompt
-- [ ] STK Push Query - query the status of an STK Push request
+- ✅ STK Push Query - query the status of an STK Push request
 
 #### Customer to Business (C2B)
 - ✅ Register URL - simulate callback registration

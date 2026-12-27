@@ -230,6 +230,7 @@ pub fn create_router(context: AppContext, project_id: u32, log: bool) -> Router 
         .route(paths::HOME, get(home))
         .route(paths::OAUTH, get(oauth))
         .route(paths::STK_PUSH, post(handle_async_request::<Stkpush>))
+        .route(paths::STK_PUSH_QUERY, post(stkpush_query))
         .route(paths::C2B_REGISTER_URL, post(registerurl))
         .route(paths::C2B_SIMULATION, post(simulate))
         .route(paths::B2B_PAYMENT, post(handle_async_request::<B2B>))

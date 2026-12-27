@@ -3,6 +3,7 @@ pub use sea_orm_migration::prelude::*;
 pub mod sqlite_helpers;
 pub use sqlite_helpers::{AddForeignKeyBuilder, DropForeignKeyBuilder};
 
+mod add_stk_push_requests;
 mod initial_schema;
 
 pub struct Migrator;
@@ -12,7 +13,10 @@ pub mod tests;
 #[async_trait::async_trait]
 impl MigratorTrait for Migrator {
     fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        vec![Box::new(initial_schema::Migration)]
+        vec![
+            Box::new(initial_schema::Migration),
+            Box::new(add_stk_push_requests::Migration),
+        ]
     }
 }
 

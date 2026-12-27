@@ -133,6 +133,7 @@ pub enum RequestStatus {
 )]
 pub enum RequestType {
     StkPush,
+    StkPushQuery,
     C2bRegisterUrl,
     C2bSimulation,
     B2bPayment,

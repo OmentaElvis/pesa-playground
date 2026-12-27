@@ -29,6 +29,7 @@ impl RequestType {
         match path {
             paths::OAUTH => RequestType::Oauth,
             paths::STK_PUSH => RequestType::StkPush,
+            paths::STK_PUSH_QUERY => RequestType::StkPushQuery,
             paths::C2B_REGISTER_URL => RequestType::C2bRegisterUrl,
             paths::C2B_SIMULATION => RequestType::C2bSimulation,
             paths::B2B_PAYMENT => RequestType::B2bPayment,
@@ -827,6 +828,9 @@ mod tests {
         assert_eq!(RequestType::from_path(OAUTH), RequestType::Oauth);
         assert_eq!(RequestType::from_path(STK_PUSH), RequestType::StkPush);
         assert_eq!(
+            RequestType::from_path(STK_PUSH_QUERY),
+            RequestType::StkPushQuery
+        );
         assert_eq!(
             RequestType::from_path(C2B_SIMULATION),
             RequestType::C2bSimulation
@@ -865,6 +869,7 @@ mod tests {
         let public_paths = [
             paths::OAUTH,
             paths::STK_PUSH,
+            paths::STK_PUSH_QUERY,
             paths::C2B_REGISTER_URL,
             paths::C2B_SIMULATION,
             paths::B2B_PAYMENT,
@@ -888,6 +893,7 @@ mod tests {
     #[tokio::test]
     async fn test_request_type_is_trackable() {
         assert!(RequestType::StkPush.is_trackable());
+        assert!(RequestType::StkPushQuery.is_trackable());
         assert!(RequestType::C2bSimulation.is_trackable());
         assert!(RequestType::B2bPayment.is_trackable());
         assert!(RequestType::TaxRemittance.is_trackable());

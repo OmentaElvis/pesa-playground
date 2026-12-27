@@ -20,6 +20,7 @@ use crate::server::{
             CallbackItem, StkCallback, StkCallbackBody, StkCallbackBodyWrapper, StkPushRequest,
             StkPushResponse, StkPushResultCode, TransactionType as StkTransactionType,
             generate_checkout_request_id, generate_merchant_request_id,
+            storage::{CreateStkPushRequest, StkPushRequestRecord},
         },
     },
     async_handler::{IntoCallbackPayload, PpgAsyncRequest},
@@ -247,6 +248,25 @@ impl PpgAsyncRequest for Stkpush {
         let merchant_id = generate_merchant_request_id();
         let checkout_id = generate_checkout_request_id();
 
+        StkPushRequestRecord::create(
+            &state.context.db,
+            CreateStkPushRequest {
+                checkout_request_id: &checkout_id,
+                merchant_request_id: &merchant_id,
+                business_id: business.id,
+                project_id: state.project_id,
+                user_id: user.account_id,
+                amount,
+            },
+        )
+        .await
+        .map_err(|error| {
+            ApiError::new(
+                MpesaError::InternalError,
+                format!("Failed to store STK push request: {}", error),
+            )
+        })?;
+
         Ok((
             StkPushResponse {
                 merchant_request_id: merchant_id.clone(),
@@ -283,25 +303,31 @@ impl PpgAsyncRequest for Stkpush {
 
         match project.simulation_mode {
             crate::projects::SimulationMode::AlwaysSuccess => {
-                return Ok(self.create_body(
-                    StkPushResultCode::Success,
-                    Some(&self.identifiers.transaction_id),
-                ));
+                return self
+                    .complete(
+                        state,
+                        StkPushResultCode::Success,
+                        Some(self.identifiers.transaction_id.clone()),
+                    )
+                    .await;
             }
             crate::projects::SimulationMode::AlwaysFail => {
                 let status = StkPushResultCode::random_failure();
-                return Ok(self.create_body(status, None));
+                return self.complete(state, status, None).await;
             }
             crate::projects::SimulationMode::Random => {
                 let status = StkPushResultCode::random();
-                return Ok(self.create_body(status, Some(&self.identifiers.transaction_id)));
+                let receipt = (status.code() == 0).then(|| self.identifiers.transaction_id.clone());
+                return self.complete(state, status, receipt).await;
             }
             // next section is realistic
             crate::projects::SimulationMode::Realistic => {}
         }
 
         if user.disabled {
-            return Ok(self.create_body(StkPushResultCode::DSTimeout, None));
+            return self
+                .complete(state, StkPushResultCode::DSTimeout, None)
+                .await;
         }
 
         let prompt = PendingStkPrompt {
@@ -317,7 +343,9 @@ impl PpgAsyncRequest for Stkpush {
             Ok(rx) => rx,
             Err(_) => {
                 // another task is handling the user, stop moving too fast
-                return Ok(self.create_body(StkPushResultCode::UnableToObtainSubscriberLock, None));
+                return self
+                    .complete(state, StkPushResultCode::UnableToObtainSubscriberLock, None)
+                    .await;
             }
         };
 
@@ -336,7 +364,9 @@ impl PpgAsyncRequest for Stkpush {
             .is_err()
         {
             state.context.stk_prompts.remove(checkout_id);
-            return Ok(self.create_body(StkPushResultCode::ErrorSendingPushRequest, None));
+            return self
+                .complete(state, StkPushResultCode::ErrorSendingPushRequest, None)
+                .await;
         }
 
         let broker_timeout = state.context.stk_prompts.timeout();
@@ -364,10 +394,13 @@ impl PpgAsyncRequest for Stkpush {
                                 // should be the same id
                                 assert_eq!(transaction.id, self.identifiers.transaction_id);
 
-                                return Ok(self.create_body(
-                                    StkPushResultCode::Success,
-                                    Some(&self.identifiers.transaction_id),
-                                ));
+                                return self
+                                    .complete(
+                                        state,
+                                        StkPushResultCode::Success,
+                                        Some(self.identifiers.transaction_id.clone()),
+                                    )
+                                    .await;
                             }
                             Err(err) => match err {
                                 TransactionEngineError::InsufficientFunds => {
@@ -403,7 +436,8 @@ impl PpgAsyncRequest for Stkpush {
         };
         state.context.stk_prompts.remove(checkout_id);
 
-        Ok(self.create_body(status, None))
+        let receipt = (status.code() == 0).then(|| self.identifiers.transaction_id.clone());
+        self.complete(state, status, receipt).await
     }
 
     fn get_originator_id(&self) -> &str {
@@ -415,6 +449,31 @@ impl PpgAsyncRequest for Stkpush {
 }
 
 impl Stkpush {
+    async fn complete(
+        &self,
+        state: &ApiState,
+        result_code: StkPushResultCode,
+        receipt: Option<String>,
+    ) -> Result<StkCallbackBodyWrapper, StkPushResultCode> {
+        if let Err(error) = StkPushRequestRecord::update_result(
+            &state.context.db,
+            &self.checkout_id,
+            result_code.code(),
+            &result_code.to_string(),
+            receipt.as_deref(),
+        )
+        .await
+        {
+            tracing::error!(
+                "Failed to update STK push query state for {}: {}",
+                self.checkout_id,
+                error
+            );
+        }
+
+        Ok(self.create_body(result_code, receipt.as_deref()))
+    }
+
     pub fn create_body(
         &self,
         result_code: StkPushResultCode,

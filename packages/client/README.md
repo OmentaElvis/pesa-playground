@@ -398,6 +398,8 @@ try {
 
 The application under test makes the Tax Remittance API call and receives the result at its own `ResultURL`.
 
+The sandbox also exposes `POST /mpesa/stkpushquery/v1/query` for STK Push status checks and `POST /mpesa/c2b/v2/simulate` for C2B payment simulation. The application under test calls those endpoints directly using `pesa.url` and `pesa.credentials`.
+
 ## Test lifecycle
 
 Keep one `Pesa` instance when tests should share a runtime. Call `startPesa()` once in setup, keep the resolved object, call `reset()` between tests, and call `stop()` during teardown.
