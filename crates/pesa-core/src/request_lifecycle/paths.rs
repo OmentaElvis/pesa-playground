@@ -1,6 +1,7 @@
 pub const OAUTH: &str = "/oauth/v1/generate";
 pub const STK_PUSH: &str = "/mpesa/stkpush/v1/processrequest";
 pub const C2B_REGISTER_URL: &str = "/mpesa/c2b/v2/registerurl";
+pub const C2B_SIMULATION: &str = "/mpesa/c2b/v2/simulate";
 pub const B2C_PAYMENT: &str = "/mpesa/b2c/v3/paymentrequest";
 pub const B2B_PAYMENT: &str = "/mpesa/b2b/v1/paymentrequest";
 pub const B2B_TAX_REMITTANCE: &str = "/mpesa/b2b/v1/remittax";

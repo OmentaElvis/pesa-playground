@@ -30,6 +30,7 @@ impl RequestType {
             paths::OAUTH => RequestType::Oauth,
             paths::STK_PUSH => RequestType::StkPush,
             paths::C2B_REGISTER_URL => RequestType::C2bRegisterUrl,
+            paths::C2B_SIMULATION => RequestType::C2bSimulation,
             paths::B2B_PAYMENT => RequestType::B2bPayment,
             paths::B2B_TAX_REMITTANCE => RequestType::TaxRemittance,
             paths::B2C_PAYMENT => RequestType::B2cPayment,
@@ -825,6 +826,11 @@ mod tests {
         use super::paths::*;
         assert_eq!(RequestType::from_path(OAUTH), RequestType::Oauth);
         assert_eq!(RequestType::from_path(STK_PUSH), RequestType::StkPush);
+        assert_eq!(
+        assert_eq!(
+            RequestType::from_path(C2B_SIMULATION),
+            RequestType::C2bSimulation
+        );
         assert_eq!(RequestType::from_path(B2B_PAYMENT), RequestType::B2bPayment);
         assert_eq!(
             RequestType::from_path(B2B_TAX_REMITTANCE),
@@ -860,6 +866,7 @@ mod tests {
             paths::OAUTH,
             paths::STK_PUSH,
             paths::C2B_REGISTER_URL,
+            paths::C2B_SIMULATION,
             paths::B2B_PAYMENT,
             paths::B2B_TAX_REMITTANCE,
             paths::B2C_PAYMENT,
@@ -881,6 +888,7 @@ mod tests {
     #[tokio::test]
     async fn test_request_type_is_trackable() {
         assert!(RequestType::StkPush.is_trackable());
+        assert!(RequestType::C2bSimulation.is_trackable());
         assert!(RequestType::B2bPayment.is_trackable());
         assert!(RequestType::TaxRemittance.is_trackable());
         assert!(RequestType::B2cPayment.is_trackable());

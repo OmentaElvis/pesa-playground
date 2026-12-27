@@ -7,10 +7,16 @@ use crate::{
     server::{
         access_token::AccessToken,
         api::{
-            auth::INVALID_ACCESS_TOKEN, b2b::task::B2B, b2c::task::B2C,
-            balance_query::task::BalanceQuery, c2b::register::registerurl,
-            dynamic_qr::generate_qr_code, reversal::task::Reversal, stkpush::task::Stkpush,
-            tax_remittance::task::TaxRemittance, transaction_status::task::TransactionStatusQuery,
+            auth::INVALID_ACCESS_TOKEN,
+            b2b::task::B2B,
+            b2c::task::B2C,
+            balance_query::task::BalanceQuery,
+            c2b::{register::registerurl, simulate::simulate},
+            dynamic_qr::generate_qr_code,
+            reversal::task::Reversal,
+            stkpush::{query::query as stkpush_query, task::Stkpush},
+            tax_remittance::task::TaxRemittance,
+            transaction_status::task::TransactionStatusQuery,
         },
         async_handler::handle_async_request,
     },
@@ -225,6 +231,7 @@ pub fn create_router(context: AppContext, project_id: u32, log: bool) -> Router 
         .route(paths::OAUTH, get(oauth))
         .route(paths::STK_PUSH, post(handle_async_request::<Stkpush>))
         .route(paths::C2B_REGISTER_URL, post(registerurl))
+        .route(paths::C2B_SIMULATION, post(simulate))
         .route(paths::B2B_PAYMENT, post(handle_async_request::<B2B>))
         .route(
             paths::B2B_TAX_REMITTANCE,

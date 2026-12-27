@@ -39,6 +39,11 @@ define_tests!(
         description: "Performs C2B tests",
         ctor: c2b::C2BTest
     },
+    C2bSimulation {
+        name: "c2b_simulation",
+        description: "Performs C2B payment simulation API tests",
+        ctor: c2b_simulation::C2bSimulationTest
+    },
     B2B {
         name: "b2b",
         description: "Performs B2B payment request tests for Pay Bill, Buy Goods, and Top Up",

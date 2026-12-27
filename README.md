@@ -236,7 +236,7 @@ Core M-Pesa API coverage roadmap for **Pesa Playground**.
 - ✅ Register URL - simulate callback registration
 - ✅ C2B Payment - simulate customer-initiated payment to paybill/till
 - ✅ C2B Validation and Confirmation callbacks
-- [ ] C2B Payment Simulation endpoint - public Daraja simulation API
+- ✅ C2B Payment Simulation endpoint - public Daraja simulation API
 
 #### Business to Customer (B2C)
 This is a unified api that is used by Business To Pochi and Business To Customer (B2C)

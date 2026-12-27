@@ -101,6 +101,42 @@ Your system must acknowledge receipt of the confirmation. A simple success respo
 
 It is crucial to process the confirmation and update your records, as this is the final notification of a successful payment.
 
+## C2B Payment Simulation API
+
+Use `POST /mpesa/c2b/v2/simulate` to simulate a customer payment to a registered paybill or till account. The request triggers the same validation and confirmation callbacks and ledger flow as a customer-initiated C2B payment.
+
+```http
+POST /mpesa/c2b/v2/simulate
+```
+
+```json
+{
+  "ShortCode": "600000",
+  "CommandID": "CustomerPayBillOnline",
+  "Amount": 10,
+  "Msisdn": 254708374149,
+  "BillRefNumber": "INV-001"
+}
+```
+
+- `ShortCode`: Registered paybill or till shortcode.
+- `CommandID`: `CustomerPayBillOnline` for paybill payments or `CustomerBuyGoodsOnline` for till payments.
+- `Amount`: Numeric amount to simulate.
+- `Msisdn`: Customer phone number.
+- `BillRefNumber`: Payment account reference for paybill payments. Omit or set to `null` for till payments.
+
+### Simulation Response
+
+```json
+{
+  "OriginatorCoversationID": "53e3-4aa8-9fe0-8fb5e4092cdd3405976",
+  "ResponseCode": "0",
+  "ResponseDescription": "Accept the service request successfully."
+}
+```
+
+The simulation returns immediately. Validation and confirmation callbacks are then delivered to the configured endpoints, and the transaction is recorded in the sandbox ledger.
+
 ## Simulating a C2B Payment via the UI
 
 Beyond API integration, Pesa Playground provides a visual "Sim Toolkit" to simulate a customer initiating a C2B payment from their phone. This allows you to test your C2B flow from the perspective of a user.
