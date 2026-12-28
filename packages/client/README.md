@@ -2,7 +2,7 @@
 
 Node/TypeScript test helpers for running Pesa Playground alongside your own tests, including Vitest, Playwright, and Node's built-in test runner.
 
-Start an isolated runtime, create sandbox resources programmatically, hook events and STK prompts, and wait for background work. Your test framework owns assertions, test flow, and lifecycle callbacks.
+Start an isolated runtime, create sandbox resources programmatically, hook events and STK Push or B2B Express Checkout prompts, and wait for background work. Your test framework owns assertions, test flow, and lifecycle callbacks.
 
 ## Quick start
 
@@ -61,9 +61,9 @@ try {
 - `pesa.transactions`: `recent`, `get`, `waitFor`
 - `pesa.stk`: `pending`, `accept`, `cancel`, `timeout`, `offline`, `fail`, `setDefaultResponse`, `onPrompt`
 - `pesa.events`: `on`, `since`
-- `pesa.idle()`: inspect pending actions, active background jobs, pending STK prompts, and pending transaction jobs.
+- `pesa.idle()`: inspect pending actions, active background jobs, pending STK Push and B2B Express Checkout prompts, and pending transaction jobs.
 - `pesa.waitForIdle({ timeoutMs?, pollMs? })`: wait until background work, pending prompts, and actions have settled.
-- `pesa.reset()`: clear all stored runtime data, event history, registered handlers, and default STK responses, then reapply the startup bootstrap configuration.
+- `pesa.reset()`: clear all stored runtime data, event history, registered handlers, default STK responses, and default B2B Express responses, then reapply the startup bootstrap configuration.
 - `pesa.stop()`: stop the runtime process.
 
 The full contract is exposed directly as typed methods on `pesa` as well, for
@@ -91,7 +91,7 @@ const projects = await pesa.call("get_projects", {});
 
 - `sandbox`: `{ host?, port?, autoStart? }` for the sandbox HTTP server.
 - `business`: defaults for the auto-provisioned business, including optional `till`.
-- `project`: defaults for the auto-provisioned project.
+- `project`: defaults for the auto-provisioned project. `txnDelay` sets a project-specific transaction engine delay override; omit it to use the global setting.
 - `credentials`: fixed `{ consumerKey?, consumerSecret?, passkey? }` credentials for the provisioned project.
 - `users`: deterministic user bootstrap with `{ count?, firstPhone?, balance?, pin?, explicit? }`.
 - `pesaBin`: path to the Pesa Playground test runtime binary. Development override for `PESA_BIN`. Otherwise the matching `@pesa-playground/test-runtime-*` platform package is resolved.
@@ -432,6 +432,8 @@ pesa.b2b.express.setDefaultResponse({ type: "accept", operatorId: "admin", pin: 
 pesa.b2b.express.setDefaultResponse(null);
 ```
 
+When a default response is set and no `onPrompt` handler is registered, each new prompt is answered automatically with that response. Registered `onPrompt` handlers take precedence. `reset()` clears the default response and unsubscribes registered handlers.
+
 Manual controls are available when a test needs to inspect pending prompts first: `pending()`, `accept(requestRefId, operatorId?, pin?)`, `cancel(requestRefId)`, `timeout(requestRefId)`, `missingNominatedNumber(requestRefId)`, `merchantKycFail(requestRefId)`, `networkError(requestRefId)`, and `ussdException(requestRefId)`.
 
 ### Tax remittance
@@ -505,7 +507,7 @@ Keep one `Pesa` instance when tests should share a runtime. Call `startPesa()` o
 
 `startPesa()` resolves only after the runtime is ready and the default business, project, and sandbox are provisioned. Calling it again starts a separate isolated runtime with its own port and memory database.
 
-`reset()` clears all stored runtime data on the same runtime process, including created users, transactions, ledger accounts, businesses, projects, API logs, callbacks, and running sandboxes. It also clears recorded event history, registered event and prompt handlers, and any default STK response. It then provisions a fresh default business, project, and sandbox.
+`reset()` clears all stored runtime data on the same runtime process, including created users, transactions, ledger accounts, businesses, projects, API logs, callbacks, and running sandboxes. It also clears recorded event history, registered event and prompt handlers, any default STK response, and any default B2B Express response. It then provisions a fresh default business, project, and sandbox.
 
 Pending prompts and background work are not cancelled by `reset()`. Resolve outstanding prompts or call `await pesa.waitForIdle()` before resetting when a test may leave work running.
 
@@ -609,7 +611,7 @@ test.describe("checkout", () => {
 
 ## STK prompts
 
-Prompt behavior can be configured globally in Pesa Playground settings or overridden per project. When an automatic STK or B2B Express response is configured, the runtime resolves matching prompts without waiting for a test client handler or UI interaction.
+Prompt behavior can be configured globally in Pesa Playground settings or overridden per project. In manual mode, prompts stay pending until the UI, CLI, MCP server, or test client resolves them. In automatic mode, the runtime resolves matching prompts after the configured delay or prompt timeout without requiring a UI interaction or test client handler.
 
 When a realistic project receives an STK push, the runtime emits `stk_push` and waits for a prompt response. Use `pesa.stk.onPrompt(handler)` to register a handler for each prompt. It returns an unsubscribe function.
 

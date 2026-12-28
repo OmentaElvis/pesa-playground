@@ -37,14 +37,22 @@ cargo test -p pesa-runtime
 
 Runtime tests cover file and memory storage, event ordering and replay, prompt resolution, sandbox lifecycle, bootstrap configuration, and parallel runtime isolation.
 
+### Adapter tests
+
+```bash
+cargo test -p pesa-axum --lib
+```
+
+These tests cover the MCP catalog and its action, event, resource, and prompt mappings. `cargo check --workspace` verifies the Axum and Tauri adapters compile against the shared dispatch layer.
+
 ### CLI and MCP tests
 
 ```bash
 cargo test -p pesa-cli --test cli
-cargo test -p pesa-cli --test mcp
+cargo test -p pesa-cli --test mcp -- --test-threads=1
 ```
 
-These tests exercise readiness, JSON output, action dispatch, persistence, runtime discovery and attachment, MCP tools and resources, and live event synchronization. MCP tests are sensitive to shared runtime state and should be run with `--test-threads=1` when investigating failures.
+These tests exercise readiness, JSON output, action dispatch, persistence, runtime discovery and attachment, MCP tools and resources, and live event synchronization. MCP tests share runtime discovery state and should be run with `--test-threads=1` when investigating failures.
 
 ### Web checks and builds
 
@@ -65,7 +73,7 @@ cargo build -p pesa-cli --no-default-features --features test-runtime --bin pesa
 PESA_BIN=target/debug/pesa-test-runtime pnpm --dir packages/client test
 ```
 
-The client suite covers runtime startup and reset, bootstrap configuration, parallel isolation, STK prompts, idle tracking, B2C and C2B helpers, callbacks, and accounting assertions.
+The client suite covers runtime startup and reset, bootstrap configuration, parallel isolation, STK Push and B2B Express Checkout prompts, prompt settings, idle tracking, B2B, B2C, B2B Express Checkout, Tax Remittance, and C2B helpers, callbacks, and accounting assertions.
 
 ### Workspace check
 
@@ -100,12 +108,18 @@ cargo test -p pesa-core self_test::test::run
 - `startPesa`, `reset`, and `stop` for runtime lifecycle
 - `createBusiness`, `createUser`, and account helpers
 - `pesa.b2c.setup` for B2C operator, security credential, and payout request setup
+- `pesa.b2b.setup`, `pesa.b2b.kra`, and `pesa.b2b.express` for B2B payments, Tax Remittance, and B2B Express Checkout prompt handling
 - `pesa.c2b.setup` and `pesa.c2b.registerUrls` for paybill or till callback setup and payments
 - `pesa.accounting` for balance snapshots, diffs, and delta assertions
-- `pesa.stk` for STK prompt handlers and manual prompt control
+- `pesa.stk` for STK Push prompt handlers and manual prompt control
 - `pesa.transactions.waitFor`, `pesa.events`, and `pesa.waitForIdle` for asynchronous outcomes
 
-External application tests should let the application under test own its C2B validation and confirmation endpoints and B2C result callback endpoint.
+External application tests should let the application under test own its C2B validation and confirmation endpoints and its B2C, B2B, B2B Express Checkout, Tax Remittance, and Reversal result callbacks.
+
+## Contract conventions
+
+- Match documented Daraja wire field names and values exactly, including spellings such as `RecieverIdentifierType` and `Occassion`. Do not accept aliases. When live behavior is uncertain, add a concise `TODO` comment describing what must be verified.
+- Keep the `packages/client` library runner-agnostic. Do not add Vitest, Playwright, or other runner modules, exports, or peer dependencies.
 
 ## Adding a Daraja API
 
@@ -165,7 +179,7 @@ Every public API path should map to a specific request type rather than `Other`,
 
 ### 5. Add built-in documentation
 
-Add an `.svx` article under `web/src/lib/documentation` with:
+Add or update an `.svx` article under `web/src/lib/documentation` with:
 
 - frontmatter `title`, `order`, and `summary`
 - endpoint method and path
@@ -173,6 +187,8 @@ Add an `.svx` article under `web/src/lib/documentation` with:
 - synchronous response example
 - success and error callback examples
 - result code explanations
+
+Update related guides such as `security-credential.svx` when an API uses a `SecurityCredential`.
 
 ### 6. Add self-test coverage
 

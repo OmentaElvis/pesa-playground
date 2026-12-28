@@ -51,7 +51,7 @@ POST /mpesa/reversal/v1/request
 | `Amount` | Amount to reverse | Numeric | Yes | `100` |
 | `ReceiverParty` | Organization short code | Numeric | Yes | `600997` |
 | `RecieverIdentifierType` | Organization type (`11` for short code) | Numeric | Yes | `11` |
-| `Remarks` | Note (2–100 characters) | String | Yes | Any string |
+| `Remarks` | Note (2-100 characters) | String | Yes | Any string |
 | `QueueTimeOutURL` | Timeout notification URL | URL | Yes | `https://mydomain.com/reversal/timedout` |
 | `ResultURL` | Result notification URL | URL | Yes | `https://mydomain.com/reversal/result` |
 | `TransactionID` | Receipt of the transaction to reverse | String | Yes | `PDU91HIVIT` |
@@ -183,7 +183,7 @@ If the request itself is malformed, the API returns an HTTP error.
 
 | Code | Message | Cause |
 |------|---------|-------|
-| `400.002.02` | Bad Request – Invalid XXXX | Request payload does not match the schema. |
+| `400.002.02` | Bad Request - Invalid XXXX | Request payload does not match the schema. |
 | `404.001.01` | Resource not found | Wrong endpoint URL. |
 | `404.001.03` | Invalid Access Token | Token is expired or invalid. |
 | `500.001.1001` | Internal Server Error | Unexpected server error. |

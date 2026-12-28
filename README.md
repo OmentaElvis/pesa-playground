@@ -32,11 +32,11 @@
 
 ## 🦎 Overview
 
-**Pesa Playground** emulates the core behaviour of the M-Pesa platform - users, tills, paybills, wallet balances, and STK push flows - entirely locally on your machine.
-It’s a lightweight desktop tauri app with a simple API layer for automation and integration testing.
+**Pesa Playground** emulates the core behaviour of the M-Pesa platform - users, tills, paybills, wallet balances, and payment flows - entirely locally on your machine.
+It includes a Tauri desktop app, the headless `pesa` CLI and control server, an MCP server for AI clients, and a Node/TypeScript test client for application test suites.
 
 The goal is to make development around M-Pesa integrations straightforward and predictable.
-You run the app, point your backend to the local endpoints, and test complete payment flows end-to-end.
+You run the app or runtime, point your backend to the local endpoints, and test complete payment flows end-to-end.
 
 > **Note:** This project is currently in active development. As we implement the remaining Daraja APIs, the database schema may change between major versions.
 > When this happens, your existing data will be backed up automatically and the app database will be reset.
@@ -70,6 +70,15 @@ You run the app, point your backend to the local endpoints, and test complete pa
     <img src="web/static/docs/stk-push-dialog.png" alt="users stk push" />
   </p>
 
+
+- **Configurable Test Behaviour**
+  STK Push and B2B Express Checkout prompts can be resolved manually in the UI, CLI, MCP server, or test client, or answered automatically with global or per-project prompt settings, timeouts, and delays. Transaction engine delays can also be configured globally or overridden per project.
+
+- **Headless Control, CLI, and MCP**
+  Run Pesa Playground without a display using `pesa serve`, control runtimes from scripts with the `pesa` CLI, or connect AI clients through the embedded stdio or HTTP MCP server. The CLI and desktop app can share and control the same runtime.
+
+- **Node/TypeScript Test Client**
+  Start isolated in-memory runtimes directly from Vitest, Playwright, or Node tests. The runner-agnostic client exposes setup helpers, prompt handlers, event hooks, idle waits, and accounting assertions for application integration tests.
 
 - **Offline-First**
   Runs entirely locally - no external services, account logins or network tunnels.
@@ -219,6 +228,18 @@ Pesa Playground exposes one MCP implementation from the same runtime and action 
 
 The default `core` profile exposes the most common workflow tools plus action search, describe, and call meta-tools, with common tools ordered first and paginated. Use `--profile full` for every MCP-exposed action. See the MCP section in [`crates/pesa-cli/README.md`](crates/pesa-cli/README.md) for configuration examples.
 
+## 🧪 Testing
+
+Pesa Playground includes a built-in diagnostic suite that exercises the real HTTP API, background jobs, callbacks, and ledger behaviour:
+
+```bash
+pesa --memory self-test
+```
+
+See [`TESTING.md`](TESTING.md) for the test layers, commands, shared fixtures, and the checklist for adding a Daraja API.
+
+For application integration tests, use the runner-agnostic Node/TypeScript client in [`packages/client`](packages/client/README.md). It starts isolated test runtimes, provisions businesses, projects, users, and sandboxes, and provides prompt handlers, event hooks, idle waits, and accounting assertions without depending on a specific test runner.
+
 ## 📝 Feature To-Do List
 
 Core M-Pesa API coverage roadmap for **Pesa Playground**.
@@ -228,7 +249,7 @@ Core M-Pesa API coverage roadmap for **Pesa Playground**.
 > We will attempt to add backwards compatibility with previous versions later.
 
 - ✅ **Authentication** - OAuth token generation and validation
-- ✅ **STK Push (C2B Payment Simulation)** - full request/response flow with interactive prompt
+- ✅ **STK Push** - full request/response flow with interactive prompt
 - ✅ STK Push Query - query the status of an STK Push request
 
 #### Customer to Business (C2B)
@@ -238,11 +259,7 @@ Core M-Pesa API coverage roadmap for **Pesa Playground**.
 - ✅ C2B Payment Simulation endpoint - public Daraja simulation API
 
 #### Business to Customer (B2C)
-This is a unified api that is used by Business To Pochi and Business To Customer (B2C)
-
 - ✅ B2C Payment Request - simulate disbursements to mobile numbers
-- ✅ Transaction Status query
-- ✅ Balance query
 
 #### M-Pesa QR
 - ✅ **Dynamic QR Code** - Generate QR codes for M-Pesa payments
@@ -253,26 +270,25 @@ The B2B payment request endpoint supports Business Pay Bill, Business Buy Goods,
 - ✅ Business Pay Bill (`BusinessPayBill`)
 - ✅ Business Buy Goods (`BusinessBuyGoods`)
 - ✅ B2C Account Top Up (`BusinessPayToBulk`)
-- ✅ B2B Transaction Status query through the general Transaction Status API
-- ✅ Balance query through the general Balance Query API
 - ✅ Tax Remittance (`POST /mpesa/b2b/v1/remittax`, `PayTaxToKRA`)
 - ✅ B2B Express Checkout (USSD Push)
 
 #### Account Management & Queries
 - ✅ Reversal Request - simulate transaction reversals
 - ✅ Transaction Status - verify or track payment progress
-- ✅ Balance Inquiry - return current wallet or till balance
+- ✅ Balance Query - return current wallet or till balance
 
 #### Utility & Simulation
 - ✅ Configurable failure modes (timeout, insufficient funds, declined)
-- ✅ Adjustable latency simulation
-- [ ] Sandbox-to-production parity testing mode
-- [ ] Scripting (lua) - ongoing
+- ✅ Configurable STK and transaction engine delays at global and project levels
+- ✅ Configurable interactive or automatic STK Push and B2B Express Checkout prompt responses
+- ✅ Sandbox-to-production parity testing through the Node/TypeScript test client
 
 #### User Interface
 - ✅ Interactive transaction viewer
 - ✅ Wallet editor (balances, user creation, history)
-- ✅ STK push prompt (approve/decline/time-out)
+- ✅ STK Push prompt with approve, decline, cancel, offline, and timeout responses
+- ✅ B2B Express Checkout merchant prompt with operator authorization and documented failure outcomes
 
 ## 🙏 Contributing
 

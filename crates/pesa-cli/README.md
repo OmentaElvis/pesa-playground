@@ -2,10 +2,10 @@
 
 `pesa` is the command-line interface for Pesa Playground. It can run its own
 local runtime or attach to an active one, including the desktop app or a
-headless server, to control businesses, projects, users, sandboxes, STK prompts,
-transactions, logs, events, and self-tests, or expose them to AI clients through
-MCP. Its actions and events come from the same versioned contract used across
-Pesa Playground clients.
+headless server, to control businesses, projects, users, sandboxes, STK Push
+and B2B Express Checkout prompts, transactions, logs, events, settings, and
+self-tests, or expose them to AI clients through MCP. Its actions and events
+come from the same versioned contract used across Pesa Playground clients.
 
 Build it from the repository root:
 
@@ -61,9 +61,10 @@ pesa create_user --name Alice --phone 254700000111 --balance 100 --pin 1234
 pesa create_user --arg name=Alice --arg phone=254700000111 --arg balance=100 --arg pin=1234
 pesa call create_user --arg name=Alice --arg phone=254700000111 --arg balance=100 --arg pin=1234
 
-# Nested arguments use JSON flags or --args
-pesa create_project --args '{"input":{"business_id":1,"name":"Demo","simulation_mode":"Realistic","stk_delay":0,"txn_delay":0,"prefix":null}}'
-pesa create_project --input '{"business_id":1,"name":"Demo","simulation_mode":"Realistic","stk_delay":0,"txn_delay":0,"prefix":null}'
+# Nested arguments use JSON flags or --args.
+# txn_delay is an optional project override. Use null to inherit the global transaction engine delay.
+pesa create_project --args '{"input":{"business_id":1,"name":"Demo","simulation_mode":"Realistic","stk_delay":0,"txn_delay":null,"prefix":null}}'
+pesa create_project --input '{"business_id":1,"name":"Demo","simulation_mode":"Realistic","stk_delay":0,"txn_delay":null,"prefix":null}'
 ```
 
 Top-level action arguments are camelCase on the JSON wire boundary, for example
@@ -246,6 +247,12 @@ Users are deterministic: `firstPhone` plus sequential phone numbers for
 as listed. File-backed runtimes reuse matching records on restart and update
 configured mutable fields and explicit credentials on those records.
 
+`project.txnDelay` sets a project-specific transaction engine delay override.
+Omit it to use the global transaction engine delay from application settings.
+STK Push and B2B Express Checkout prompt responses, timeouts, and auto-response
+delays are configured in Settings and can be overridden per project in Project
+Settings.
+
 With `--json`, the ready line includes a `bootstrap` object with the resolved
 business, project, credentials, sandbox, and users. `PESA_BOOTSTRAP_OUT` writes
 the same manifest to a file for an external process. `pesa serve` and the
@@ -286,8 +293,9 @@ concise; use `actions_describe` for schemas. Results are compact JSON with
 bounded list, log, and event limits.
 
 MCP resources cover runtime info, businesses, projects with credentials, users,
-sandboxes, pending STK prompts, transactions, API logs, and events. Workflow
-prompts cover sandbox setup, STK completion, and failed transaction inspection.
+sandboxes, pending STK Push prompts, pending B2B Express Checkout prompts,
+transactions, API logs, and events. Workflow prompts cover sandbox setup, STK
+completion, and failed transaction inspection.
 
 Example stdio client configuration:
 
@@ -444,6 +452,23 @@ pesa --memory self-test --mode clone
 The command exits nonzero unless the suite finishes with status `passed`. With
 `--json`, the result includes the finish reason and all `self_test_*` events.
 
+### Settings and prompts
+
+Prompt behaviour and the transaction engine delay are persisted in application
+settings. `get_settings` reads the current settings and `set_settings` replaces
+them. `stk_prompt` and `b2b_express_prompt` control prompt response mode,
+timeout, and auto-response delay; each project can store an override in Project
+Settings or inherit the global value. `txn_delay` is the global transaction
+engine delay in seconds, and project `txn_delay` is an optional override.
+
+Inspect the exact schemas from the CLI:
+
+```bash
+pesa actions schema get_settings
+pesa actions schema set_settings
+pesa actions schema update_project
+```
+
 ### `pesa sandbox`
 
 ```bash
@@ -506,7 +531,7 @@ done
 url="$(python3 -c 'import json,sys; print(json.loads(open(sys.argv[1]).readline())["url"])' "$ready_file")"
 
 pesa --url "$url" call create_business --args '{"input":{"name":"Demo Biz","short_code":"123456","initial_working_balance":1000.0,"initial_utility_balance":100.0}}'
-pesa --url "$url" call create_project --args '{"input":{"business_id":1,"name":"Demo Project","simulation_mode":"Realistic","stk_delay":0,"txn_delay":0,"prefix":null}}'
+pesa --url "$url" call create_project --args '{"input":{"business_id":1,"name":"Demo Project","simulation_mode":"Realistic","stk_delay":0,"txn_delay":null,"prefix":null}}'
 pesa --url "$url" sandbox start 1
 pesa --url "$url" events wait sandbox_status --cursor 0 --timeout-ms 5000
 pesa --url "$url" --json projects list
