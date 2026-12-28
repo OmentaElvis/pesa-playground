@@ -48,6 +48,7 @@ where
         | TransactionType::SendMoney
         | TransactionType::Disbursment
         | TransactionType::B2bPayment
+        | TransactionType::B2bExpressCheckout
         | TransactionType::TaxRemittance => TransactionType::SendMoney,
         TransactionType::Withdraw => TransactionType::Withdraw,
         TransactionType::Deposit => TransactionType::Deposit,

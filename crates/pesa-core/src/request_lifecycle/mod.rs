@@ -33,6 +33,7 @@ impl RequestType {
             paths::C2B_REGISTER_URL => RequestType::C2bRegisterUrl,
             paths::C2B_SIMULATION => RequestType::C2bSimulation,
             paths::B2B_PAYMENT => RequestType::B2bPayment,
+            paths::B2B_EXPRESS_CHECKOUT => RequestType::B2bExpressCheckout,
             paths::B2B_TAX_REMITTANCE => RequestType::TaxRemittance,
             paths::B2C_PAYMENT => RequestType::B2cPayment,
             paths::BALANCE_QUERY => RequestType::BalanceQuery,
@@ -837,6 +838,10 @@ mod tests {
         );
         assert_eq!(RequestType::from_path(B2B_PAYMENT), RequestType::B2bPayment);
         assert_eq!(
+            RequestType::from_path(B2B_EXPRESS_CHECKOUT),
+            RequestType::B2bExpressCheckout
+        );
+        assert_eq!(
             RequestType::from_path(B2B_TAX_REMITTANCE),
             RequestType::TaxRemittance
         );
@@ -873,6 +878,7 @@ mod tests {
             paths::C2B_REGISTER_URL,
             paths::C2B_SIMULATION,
             paths::B2B_PAYMENT,
+            paths::B2B_EXPRESS_CHECKOUT,
             paths::B2B_TAX_REMITTANCE,
             paths::B2C_PAYMENT,
             paths::BALANCE_QUERY,
@@ -896,6 +902,7 @@ mod tests {
         assert!(RequestType::StkPushQuery.is_trackable());
         assert!(RequestType::C2bSimulation.is_trackable());
         assert!(RequestType::B2bPayment.is_trackable());
+        assert!(RequestType::B2bExpressCheckout.is_trackable());
         assert!(RequestType::TaxRemittance.is_trackable());
         assert!(RequestType::B2cPayment.is_trackable());
         assert!(RequestType::Oauth.is_trackable());

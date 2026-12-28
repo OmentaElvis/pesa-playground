@@ -5,6 +5,7 @@ use crate::{define_tests, self_test::runner::TestStep};
 use common::*;
 
 pub mod b2b;
+pub mod b2b_express_checkout;
 pub mod b2b_status_balance;
 pub mod b2c;
 pub mod balance_query;
@@ -60,6 +61,11 @@ define_tests!(
         name: "b2b_status_balance",
         description: "Verifies Transaction Status and Balance Query behavior for B2B transactions",
         ctor: b2b_status_balance::B2BStatusBalanceTest
+    },
+    B2bExpressCheckout {
+        name: "b2b_express_checkout",
+        description: "Performs B2B Express Checkout tests and verifies prompt outcomes and ledger updates",
+        ctor: b2b_express_checkout::B2bExpressCheckoutTest
     },
     B2C {
         name: "b2c",

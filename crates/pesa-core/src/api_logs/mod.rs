@@ -177,7 +177,7 @@ impl ApiLogBuilder {
             duration: self
                 .duration
                 .ok_or(ApiLogBuilderError::MissingField("duration"))?,
-            request_id: Some(ids.request_id.clone()),
+            request_id: ids.is_tracked.then(|| ids.request_id.clone()),
         };
 
         let create_api = db::ActiveModel {
@@ -401,6 +401,7 @@ mod tests {
         let mut ids = Identifiers::new();
         ids.request_id = "test-req-id".to_string();
         setup_test_request(&db, &ids, project_id).await;
+        ids.is_tracked = true;
 
         let result = create_test_log_builder(project_id)
             .save(&db.conn, &ids)
@@ -419,6 +420,7 @@ mod tests {
         let mut ids = Identifiers::new();
         ids.request_id = "test-req-id".to_string();
         setup_test_request(&db, &ids, project_id).await;
+        ids.is_tracked = true;
 
         create_test_log_builder(project_id)
             .save(&db.conn, &ids)
@@ -439,6 +441,7 @@ mod tests {
         let mut ids = Identifiers::new();
         ids.request_id = "test-req-id".to_string();
         setup_test_request(&db, &ids, project_id).await;
+        ids.is_tracked = true;
 
         create_test_log_builder(project_id)
             .save(&db.conn, &ids)
@@ -467,6 +470,7 @@ mod tests {
         let mut ids = Identifiers::new();
         ids.request_id = "test-req-id".to_string();
         setup_test_request(&db, &ids, project_id).await;
+        ids.is_tracked = true;
 
         create_test_log_builder(project_id)
             .save(&db.conn, &ids)
@@ -493,6 +497,7 @@ mod tests {
             let mut ids = Identifiers::new();
             ids.request_id = format!("req-{}", i);
             setup_test_request(&db, &ids, project_id).await;
+        ids.is_tracked = true;
             create_test_log_builder(project_id)
                 .save(&db.conn, &ids)
                 .await
@@ -516,6 +521,7 @@ mod tests {
             let mut ids = Identifiers::new();
             ids.request_id = format!("req-{}", i);
             setup_test_request(&db, &ids, project_id).await;
+        ids.is_tracked = true;
             create_test_log_builder(project_id)
                 .save(&db.conn, &ids)
                 .await

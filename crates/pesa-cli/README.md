@@ -86,7 +86,8 @@ Attached commands never stop an existing runtime.
 If no live runtime is discovered, ordinary one-shot data commands start an
 embedded runtime for their own execution. Commands that depend on a running
 runtime (`sandbox`, `events`, `stk`, and the corresponding actions such as
-`start_sandbox` and `list_pending_stk_prompts`) require an active runtime and
+`start_sandbox`, `list_pending_stk_prompts`, `list_pending_b2b_express_prompts`,
+and their resolve actions) require an active runtime and
 fail with a clear `no_runtime` error instead of pretending to succeed against a
 process that exits immediately. Start `pesa serve` or open the desktop app, then
 run the command again; it attaches automatically.
@@ -414,6 +415,23 @@ pesa stk resolve <checkoutId> --failed "Simulated failure"
 
 Specify exactly one of `--accept`, `--cancel`, `--offline`, `--timeout`, or
 `--failed`. `--accept` requires `--pin`.
+
+### `pesa b2b-express`
+
+Inspect pending B2B Express Checkout prompts and resolve them from a script.
+
+```bash
+pesa b2b-express pending
+pesa b2b-express resolve <requestRefId> --accept --operator-id admin --pin admin
+pesa b2b-express resolve <requestRefId> --cancel
+pesa b2b-express resolve <requestRefId> --timeout
+pesa b2b-express resolve <requestRefId> --missing-nominated-number
+pesa b2b-express resolve <requestRefId> --merchant-kyc-fail
+pesa b2b-express resolve <requestRefId> --network-error
+pesa b2b-express resolve <requestRefId> --ussd-exception
+```
+
+Specify exactly one outcome flag. `--accept` requires `--operator-id` and `--pin`.
 
 ### `pesa self-test`
 

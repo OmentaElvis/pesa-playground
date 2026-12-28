@@ -124,7 +124,7 @@ async fn headless_server_action_event_and_stk_flow() {
     let actions_output = run_pesa(&["--json", "actions", "list"]).await;
     let actions = parse_json_output(&actions_output);
     let actions = actions.as_array().expect("action list");
-    assert_eq!(actions.len(), 83);
+    assert_eq!(actions.len(), 85);
     assert!(actions.iter().any(|action| action["name"] == "create_user"));
 
     let schema_output = run_pesa(&["--json", "actions", "schema", "get_app_info"]).await;
@@ -228,16 +228,15 @@ async fn headless_server_action_event_and_stk_flow() {
         ],
     )
     .await;
-    assert_eq!(business["id"], 1);
+    let business_id = business["id"].as_u64().expect("business id");
+    assert!(business_id > 0);
 
+    let project_args = format!(
+        r#"{{"input":{{"business_id":{business_id},"name":"Proj","callback_url":null,"simulation_mode":"Realistic","stk_delay":0,"txn_delay":0,"prefix":null}}}}"#
+    );
     let project = json_attached(
         &url,
-        &[
-            "call",
-            "create_project",
-            "--args",
-            r#"{"input":{"business_id":1,"name":"Proj","callback_url":null,"simulation_mode":"Realistic","stk_delay":0,"txn_delay":0,"prefix":null}}"#,
-        ],
+        &["call", "create_project", "--args", project_args.as_str()],
     )
     .await;
     assert_eq!(project["id"], 1);
@@ -293,12 +292,13 @@ async fn headless_server_action_event_and_stk_flow() {
         .expect("parse runtime snapshot");
     assert!(snapshot["cursor"].as_u64().unwrap() >= 3);
     assert_eq!(snapshot["users"].as_array().unwrap().len(), 2);
-    assert_eq!(snapshot["businesses"].as_array().unwrap().len(), 1);
+    assert_eq!(snapshot["businesses"].as_array().unwrap().len(), 2);
     assert_eq!(snapshot["projects"].as_array().unwrap().len(), 1);
     assert_eq!(snapshot["sandboxes"].as_array().unwrap().len(), 1);
     assert!(snapshot["settings"].is_object());
     assert!(snapshot["api_logs"].is_array());
     assert!(snapshot["pending_stk_prompts"].is_array());
+    assert!(snapshot["pending_b2b_express_prompts"].is_array());
 
     json_attached(&url, &["sandbox", "stop", "1"]).await;
 
@@ -312,6 +312,12 @@ async fn headless_server_action_event_and_stk_flow() {
     assert!(pending.as_array().unwrap().is_empty());
     let resolved = json_attached(&url, &["stk", "resolve", "missing", "--cancel"]).await;
     assert_eq!(resolved, false);
+
+    let b2b_express_pending = json_attached(&url, &["b2b-express", "pending"]).await;
+    assert!(b2b_express_pending.as_array().unwrap().is_empty());
+    let b2b_express_resolved =
+        json_attached(&url, &["b2b-express", "resolve", "missing", "--cancel"]).await;
+    assert_eq!(b2b_express_resolved, false);
 
     let timeout_output = run_attached(
         &url,
@@ -439,12 +445,17 @@ async fn file_server_persists_across_restarts() {
         ],
     )
     .await;
-    assert_eq!(account_id, 1);
+    assert!(account_id.as_u64().is_some());
     server.shutdown().await;
 
     let restarted = TestServer::start(&args).await;
     let url = restarted.url.clone();
-    let account = json_attached(&url, &["call", "get_account", "--args", r#"{"id":1}"#]).await;
+    let account_args = format!(r#"{{"id":{account_id}}}"#);
+    let account = json_attached(
+        &url,
+        &["call", "get_account", "--args", account_args.as_str()],
+    )
+    .await;
     assert_eq!(account["balance"], 1234);
     restarted.shutdown().await;
 }

@@ -9,7 +9,10 @@ use crate::{
         TestFinishPayload, TestPlanPayload, TestProgressLogPayload, TestStartPayload,
         TestStepUpdatePayload,
     },
-    server::api::stkpush::{task::StkpushEvent, ui::StkPromptResolvedPayload},
+    server::api::{
+        b2b_express_checkout::ui::{B2bExpressPromptResolvedPayload, PendingB2bExpressPrompt},
+        stkpush::{task::StkpushEvent, ui::StkPromptResolvedPayload},
+    },
     settings::models::AppSettings,
     transactions_log::FullTransactionLog,
 };
@@ -22,6 +25,8 @@ pub const EVENT_SETTINGS_UPDATED: &str = "settings_updated";
 pub const EVENT_API_LOG_CREATED: &str = "new_api_log";
 pub const EVENT_STK_PUSH_REQUESTED: &str = "stk_push";
 pub const EVENT_STK_PUSH_RESOLVED: &str = "stk_push_resolved";
+pub const EVENT_B2B_EXPRESS_PROMPT: &str = "b2b_express_prompt";
+pub const EVENT_B2B_EXPRESS_PROMPT_RESOLVED: &str = "b2b_express_prompt_resolved";
 pub const EVENT_SANDBOX_STATUS_CHANGED: &str = "sandbox_status";
 pub const EVENT_SELF_TEST_STARTED: &str = "self_test_start";
 pub const EVENT_SELF_TEST_PLAN: &str = "self_test_plan";
@@ -36,6 +41,8 @@ pub const APP_EVENT_NAMES: &[&str] = &[
     EVENT_API_LOG_CREATED,
     EVENT_STK_PUSH_REQUESTED,
     EVENT_STK_PUSH_RESOLVED,
+    EVENT_B2B_EXPRESS_PROMPT,
+    EVENT_B2B_EXPRESS_PROMPT_RESOLVED,
     EVENT_SANDBOX_STATUS_CHANGED,
     EVENT_SELF_TEST_STARTED,
     EVENT_SELF_TEST_PLAN,
@@ -52,6 +59,8 @@ pub enum AppEvent {
     ApiLogCreated(ApiLog),
     StkPushRequested(StkpushEvent),
     StkPushPromptResolved(StkPromptResolvedPayload),
+    B2bExpressPromptRequested(PendingB2bExpressPrompt),
+    B2bExpressPromptResolved(B2bExpressPromptResolvedPayload),
     SandboxStatusChanged(SandboxStatusPayload),
     SelfTestStarted(TestStartPayload),
     SelfTestPlan(TestPlanPayload),
@@ -69,6 +78,8 @@ impl AppEvent {
             AppEvent::ApiLogCreated(_) => EVENT_API_LOG_CREATED,
             AppEvent::StkPushRequested(_) => EVENT_STK_PUSH_REQUESTED,
             AppEvent::StkPushPromptResolved(_) => EVENT_STK_PUSH_RESOLVED,
+            AppEvent::B2bExpressPromptRequested(_) => EVENT_B2B_EXPRESS_PROMPT,
+            AppEvent::B2bExpressPromptResolved(_) => EVENT_B2B_EXPRESS_PROMPT_RESOLVED,
             AppEvent::SandboxStatusChanged(_) => EVENT_SANDBOX_STATUS_CHANGED,
             AppEvent::SelfTestStarted(_) => EVENT_SELF_TEST_STARTED,
             AppEvent::SelfTestPlan(_) => EVENT_SELF_TEST_PLAN,
@@ -86,6 +97,8 @@ impl AppEvent {
             AppEvent::ApiLogCreated(payload) => Ok(json!(payload)),
             AppEvent::StkPushRequested(payload) => Ok(json!(payload)),
             AppEvent::StkPushPromptResolved(payload) => Ok(json!(payload)),
+            AppEvent::B2bExpressPromptRequested(payload) => Ok(json!(payload)),
+            AppEvent::B2bExpressPromptResolved(payload) => Ok(json!(payload)),
             AppEvent::SandboxStatusChanged(payload) => Ok(json!(payload)),
             AppEvent::SelfTestStarted(payload) => Ok(json!(payload)),
             AppEvent::SelfTestPlan(payload) => Ok(json!(payload)),

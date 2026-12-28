@@ -11,7 +11,7 @@ use serde_json::json;
 use std::collections::HashMap;
 use tokio::time::Instant;
 
-use crate::{api_logs::ApiLog, server::ApiState, utils::identifiers::Identifiers};
+use crate::{api_logs::ApiLog, request_lifecycle::paths, server::ApiState, utils::identifiers::Identifiers};
 
 use super::ApiError;
 
@@ -39,7 +39,7 @@ pub async fn logging_middleware(
     let headers_map = extract_headers(&headers);
     let (request, request_body) = extract_request_body(request).await;
     let response = next.run(request).await;
-    if !path.starts_with("/mpesa") {
+    if !path.starts_with("/mpesa") && path != paths::B2B_EXPRESS_CHECKOUT {
         return Ok(response);
     }
 

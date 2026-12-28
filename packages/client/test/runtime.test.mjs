@@ -108,6 +108,38 @@ async function sendStkPush({ sandboxUrl, credentials, phone, amount, callbackUrl
   return { status: response.status, body: await response.json() };
 }
 
+async function sendB2bExpressRequest({ sandboxUrl, credentials, request }) {
+  const basic = Buffer.from(
+    `${credentials.consumerKey}:${credentials.consumerSecret}`,
+  ).toString("base64");
+  const tokenResponse = await fetch(
+    `${sandboxUrl}/oauth/v1/generate?grant_type=client_credentials`,
+    {
+      headers: { Authorization: `Basic ${basic}` },
+    },
+  );
+  assert.equal(tokenResponse.status, 200);
+  const tokenBody = await tokenResponse.json();
+  const response = await fetch(`${sandboxUrl}/v1/ussdpush/get-msisdn`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${tokenBody.access_token}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify(request),
+  });
+  const text = await response.text();
+  let body = text;
+  if (text.length > 0) {
+    try {
+      body = JSON.parse(text);
+    } catch {
+      // Keep the text body when it is not JSON.
+    }
+  }
+  return { status: response.status, body };
+}
+
 describe("Pesa Playground test client", () => {
   test("auto-provisions the sandbox and exposes generated and native helpers", async () => {
     const pesa = await startPesa({ pesaBin: runtimeBinary });
@@ -756,6 +788,102 @@ describe("Pesa Playground test client", () => {
       pesa.accounting.expectDeltas(beforeSupplier, afterSupplier, {
         business: { utilityBalance: 250 },
       });
+    } finally {
+      await pesa.stop();
+      await callback.close();
+    }
+  });
+
+  test("handles B2B Express Checkout prompts and default responses", async () => {
+    const callback = await startCallbackServer();
+    const pesa = await startPesa({ pesaBin: runtimeBinary });
+    try {
+      const merchant = await pesa.createBusiness({
+        name: "Paying Merchant",
+        shortCode: "600881",
+        workingBalance: 500,
+        till: { number: 600882 },
+      });
+      const vendor = await pesa.createBusiness({
+        name: "Vendor Business",
+        shortCode: "600883",
+        utilityBalance: 0,
+      });
+
+      const promptReceived = new Promise((resolve) => {
+        const unsubscribe = pesa.b2b.express.onPrompt(async (prompt) => {
+          unsubscribe();
+          await prompt.accept();
+          resolve(prompt);
+        });
+      });
+
+      const beforeMerchant = await pesa.accounting.snapshot({ businessId: merchant.id });
+      const response = await sendB2bExpressRequest({
+        sandboxUrl: pesa.url,
+        credentials: pesa.credentials,
+        request: {
+          primaryShortCode: String(merchant.till.tillNumber),
+          receiverShortCode: vendor.shortCode,
+          amount: "125.00",
+          paymentRef: "INV-EXPRESS-001",
+          callbackUrl: `${callback.baseUrl}/b2b-express/result`,
+          partnerName: "Vendor Supplies",
+          RequestRefID: "express-node-success",
+        },
+      });
+      assert.equal(response.status, 200);
+      assert.deepEqual(response.body, {
+        code: "0",
+        status: "USSD Initiated Successfully",
+      });
+
+      const prompt = await promptReceived;
+      assert.equal(prompt.requestRefId, "express-node-success");
+      assert.equal(prompt.merchantTillNumber, "600882");
+      assert.equal(prompt.vendorPaybillNumber, "600883");
+      assert.equal(prompt.amount, 125);
+
+      const successCallback = await waitForValue(() =>
+        callback.requests.find((request) => request.url === "/b2b-express/result"),
+      );
+      assert.equal(successCallback.json.resultCode, "0");
+      assert.equal(successCallback.json.requestId, "express-node-success");
+      assert.equal(successCallback.json.status, "SUCCESS");
+      const transaction = await pesa.transactions.waitFor({
+        amount: 125,
+        transactionType: "b2b_express_checkout",
+        timeoutMs: 10_000,
+      });
+      await pesa.waitForIdle({ timeoutMs: 5_000 });
+      const afterMerchant = await pesa.accounting.snapshot({ businessId: merchant.id });
+      pesa.accounting.expectDeltas(beforeMerchant, afterMerchant, {
+        business: {
+          workingBalance: -125,
+          chargesAmount: -transaction.fee,
+        },
+      });
+
+      pesa.b2b.express.setDefaultResponse("cancel");
+      const cancelledResponse = await sendB2bExpressRequest({
+        sandboxUrl: pesa.url,
+        credentials: pesa.credentials,
+        request: {
+          primaryShortCode: String(merchant.till.tillNumber),
+          receiverShortCode: vendor.shortCode,
+          amount: "10.00",
+          paymentRef: "INV-EXPRESS-002",
+          callbackUrl: `${callback.baseUrl}/b2b-express/cancelled`,
+          partnerName: "Vendor Supplies",
+          RequestRefID: "express-node-cancel",
+        },
+      });
+      assert.equal(cancelledResponse.status, 200);
+      const cancelCallback = await waitForValue(() =>
+        callback.requests.find((request) => request.url === "/b2b-express/cancelled"),
+      );
+      assert.equal(cancelCallback.json.resultCode, "4001");
+      assert.equal(cancelCallback.json.resultDesc, "User cancelled transaction");
     } finally {
       await pesa.stop();
       await callback.close();

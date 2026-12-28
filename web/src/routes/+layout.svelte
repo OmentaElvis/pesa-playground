@@ -10,9 +10,10 @@
 	import { title } from '$lib/stores/title';
 	import AppSidebar from '$lib/components/AppSidebar.svelte';
 	import StkPushDialog from '$lib/components/StkPushDialog.svelte';
+	import B2bExpressPromptDialog from '$lib/components/B2bExpressPromptDialog.svelte';
 	import { Theme } from '$lib/api';
 	import { onDestroy, onMount } from 'svelte';
-	import { resolveStkPrompt } from '$lib/api';
+	import { resolveStkPrompt, resolveB2bExpressPrompt } from '$lib/api';
 	import { Toaster } from 'svelte-sonner';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -43,6 +44,7 @@
 	import { initSandboxStatus } from '$lib/stores/sandboxStatus';
 	import { waitForRuntimeReady } from '$lib/runtime/sync';
 	import { activePendingStkPrompt, pendingStkPrompts } from '$lib/stores/pendingStkPrompts';
+	import { activePendingB2bExpressPrompt, pendingB2bExpressPrompts } from '$lib/stores/pendingB2bExpressPrompts';
 	import { get } from 'svelte/store';
 
 	const keymapManager: KeymapManager = createKeymapManager();
@@ -66,6 +68,8 @@
 
 	let stkPushOpened: boolean = $state(false);
 	let activeStkPrompt = $derived($activePendingStkPrompt);
+	let b2bExpressOpened: boolean = $state(false);
+	let activeB2bExpressPrompt = $derived($activePendingB2bExpressPrompt);
 	let activeStkUser = $state<Awaited<ReturnType<typeof getUserByPhone>>>(null);
 	let titlebar: HTMLDivElement | null = $state(null);
 
@@ -117,6 +121,10 @@
 	onDestroy(() => {
 		unlistenSystemTheme?.();
 		unlistenSystemTheme = undefined;
+	});
+
+	$effect(() => {
+		b2bExpressOpened = activeB2bExpressPrompt !== null;
 	});
 
 	$effect(() => {
@@ -209,6 +217,45 @@
 		await resolveStkPrompt(prompt.checkout_id, resolution);
 	}
 
+	async function b2bExpressPromptAction(e: CustomEvent) {
+		let detail: {
+			action: string;
+			request_ref_id: string;
+			operator_id: string;
+			pin: string;
+		} = e.detail;
+		const prompt = get(pendingB2bExpressPrompts).find(
+			(entry) => entry.request_ref_id === detail.request_ref_id
+		);
+		if (!prompt) {
+			return;
+		}
+
+		let resolution: Parameters<typeof resolveB2bExpressPrompt>[1];
+		if (detail.action === 'accept') {
+			resolution = {
+				accepted: {
+					operator_id: detail.operator_id,
+					pin: detail.pin
+				}
+			};
+		} else if (detail.action === 'timeout') {
+			resolution = 'timeout';
+		} else if (detail.action === 'missing_nominated_number') {
+			resolution = 'missing_nominated_number';
+		} else if (detail.action === 'merchant_kyc_fail') {
+			resolution = 'merchant_kyc_fail';
+		} else if (detail.action === 'network_error') {
+			resolution = 'network_error';
+		} else if (detail.action === 'ussd_exception') {
+			resolution = 'ussd_exception';
+		} else {
+			resolution = 'cancelled';
+		}
+
+		await resolveB2bExpressPrompt(prompt.request_ref_id, resolution);
+	}
+
 	function toggleMode() {
 		if (mode.current === Theme.Light) {
 			settings.set({ theme: Theme.Dark });
@@ -289,6 +336,7 @@
 		</div>
 	</Sidebar.Provider>
 	<StkPushDialog bind:open={stkPushOpened} prompt={activeStkPrompt} user={activeStkUser} on:action={stkPushAction} />
+	<B2bExpressPromptDialog bind:open={b2bExpressOpened} prompt={activeB2bExpressPrompt} on:action={b2bExpressPromptAction} />
 	<Toaster position="top-right" richColors offset="40px" />
 {/if}
 

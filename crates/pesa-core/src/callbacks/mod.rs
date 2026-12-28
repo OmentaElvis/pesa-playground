@@ -18,6 +18,7 @@ pub enum CallbackType {
     #[default]
     StkPush,
     B2bResult,
+    B2bExpressCheckout,
     B2cResult,
     BalanceQuery,
     C2bValidation,
@@ -385,6 +386,10 @@ mod tests {
         assert_eq!(
             "b2b_result".parse::<CallbackType>(),
             Ok(CallbackType::B2bResult)
+        );
+        assert_eq!(
+            "b2b_express_checkout".parse::<CallbackType>(),
+            Ok(CallbackType::B2bExpressCheckout)
         );
         assert_eq!(
             "b2c_result".parse::<CallbackType>(),

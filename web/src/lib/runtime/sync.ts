@@ -3,7 +3,9 @@ import { isApiReady, provideListen, type Listen, type ListenerFn } from '$lib/ap
 import type {
 	ApiLog,
 	AppSettings,
+	B2bExpressPromptResolvedPayload,
 	Business,
+	PendingB2bExpressPrompt,
 	PendingStkPrompt,
 	ProjectSummary,
 	SandboxStatusPayload,
@@ -17,6 +19,7 @@ import { settings } from '$lib/stores/settings';
 import { applySandboxStatus, hydrateSandboxes } from '$lib/stores/sandboxStatus';
 import { apiLogStore } from '$lib/stores/apiLogStore';
 import { pendingStkPrompts } from '$lib/stores/pendingStkPrompts';
+import { pendingB2bExpressPrompts } from '$lib/stores/pendingB2bExpressPrompts';
 
 export interface RuntimeEventEnvelope {
 	event: string;
@@ -34,6 +37,7 @@ export interface RuntimeSnapshot {
 	users: User[];
 	sandboxes: Status[];
 	pending_stk_prompts: PendingStkPrompt[];
+	pending_b2b_express_prompts: PendingB2bExpressPrompt[];
 	api_logs: ApiLog[];
 }
 
@@ -90,6 +94,7 @@ function hydrateSnapshot(snapshot: RuntimeSnapshot) {
 	hydrateSandboxes(snapshot.sandboxes, snapshot.projects);
 	apiLogStore.hydrate(snapshot.api_logs);
 	pendingStkPrompts.hydrate(snapshot.pending_stk_prompts);
+	pendingB2bExpressPrompts.hydrate(snapshot.pending_b2b_express_prompts);
 }
 
 function dispatchEvent(event: RuntimeEventEnvelope) {
@@ -97,6 +102,12 @@ function dispatchEvent(event: RuntimeEventEnvelope) {
 		pendingStkPrompts.upsert(event.payload as StkpushEvent, event.emitted_at);
 	} else if (event.event === 'stk_push_resolved') {
 		pendingStkPrompts.remove((event.payload as StkPromptResolvedPayload).checkout_id);
+	} else if (event.event === 'b2b_express_prompt') {
+		pendingB2bExpressPrompts.upsert(event.payload as PendingB2bExpressPrompt);
+	} else if (event.event === 'b2b_express_prompt_resolved') {
+		pendingB2bExpressPrompts.remove(
+			(event.payload as B2bExpressPromptResolvedPayload).request_ref_id
+		);
 	} else if (event.event === 'sandbox_status') {
 		applySandboxStatus(event.payload as SandboxStatusPayload);
 	}

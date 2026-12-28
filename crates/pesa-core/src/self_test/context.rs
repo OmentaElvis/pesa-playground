@@ -2,7 +2,12 @@ use crate::{
     AppContext,
     app::PesaApp,
     db::Database,
-    server::api::stkpush::ui::{PendingStkPrompt, StkPromptBroker, UserResponse},
+    server::api::{
+        b2b_express_checkout::ui::{
+            B2bExpressPromptBroker, B2bExpressPromptResponse, PendingB2bExpressPrompt,
+        },
+        stkpush::ui::{PendingStkPrompt, StkPromptBroker, UserResponse},
+    },
 };
 use anyhow::{Context, anyhow};
 use dashmap::DashMap;
@@ -70,6 +75,67 @@ impl StkPromptBroker for TestStkPromptBroker {
     }
 }
 
+#[derive(Default)]
+struct TestB2bExpressPromptBroker {
+    pending: DashMap<
+        String,
+        (
+            PendingB2bExpressPrompt,
+            oneshot::Sender<B2bExpressPromptResponse>,
+        ),
+    >,
+}
+
+impl B2bExpressPromptBroker for TestB2bExpressPromptBroker {
+    fn try_register(
+        &self,
+        prompt: PendingB2bExpressPrompt,
+    ) -> anyhow::Result<oneshot::Receiver<B2bExpressPromptResponse>> {
+        let request_ref_id = prompt.request_ref_id.clone();
+        if self.pending.contains_key(&request_ref_id) {
+            return Err(anyhow!(
+                "B2B Express prompt already pending: {request_ref_id}"
+            ));
+        }
+        let (tx, rx) = oneshot::channel();
+        if self
+            .pending
+            .insert(request_ref_id.clone(), (prompt, tx))
+            .is_some()
+        {
+            return Err(anyhow!("B2B Express prompt already pending"));
+        }
+        Ok(rx)
+    }
+
+    fn resolve(
+        &self,
+        request_ref_id: &str,
+        result: B2bExpressPromptResponse,
+    ) -> anyhow::Result<bool> {
+        if let Some((_, (_, sender))) = self.pending.remove(request_ref_id) {
+            let _ = sender.send(result);
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
+    fn remove(&self, request_ref_id: &str) {
+        self.pending.remove(request_ref_id);
+    }
+
+    fn list_pending(&self) -> Vec<PendingB2bExpressPrompt> {
+        self.pending
+            .iter()
+            .map(|entry| entry.value().0.clone())
+            .collect()
+    }
+
+    fn timeout(&self) -> Duration {
+        Duration::from_secs(30)
+    }
+}
+
 /// The main context object for a self-test run.
 ///
 /// This struct is passed to every `TestStep` and provides access to:
@@ -118,12 +184,9 @@ impl TestContext {
             }
             TestMode::Clone => {
                 if app_root.as_os_str().is_empty() {
-                    anyhow::bail!(
-                        "Clone self-test mode requires a file-backed runtime"
-                    );
+                    anyhow::bail!("Clone self-test mode requires a file-backed runtime");
                 }
-                let temp_dir =
-                    tempdir().context("Failed to create temporary directory")?;
+                let temp_dir = tempdir().context("Failed to create temporary directory")?;
                 let temp_path = temp_dir.path().to_path_buf();
 
                 main_ui_emitter.log_runner(&format!(
@@ -138,13 +201,12 @@ impl TestContext {
                     "Initializing test context: Temp db setup complete {}",
                     db_path.display()
                 ));
-                let settings_path =
-                    Self::setup_test_settings_path(&mode, &app_root, &temp_path)
-                        .await
-                        .context(format!(
-                            "Failed to setup test settings path for mode: {:#?}",
-                            mode
-                        ))?;
+                let settings_path = Self::setup_test_settings_path(&mode, &app_root, &temp_path)
+                    .await
+                    .context(format!(
+                        "Failed to setup test settings path for mode: {:#?}",
+                        mode
+                    ))?;
 
                 let mut app_db = Database::new(&db_path).await?;
                 main_ui_emitter.log_runner(
@@ -155,18 +217,25 @@ impl TestContext {
                 let settings_manager = crate::settings::SettingsManager::new(settings_path)
                     .await
                     .context("Failed to initialize settings manager")?;
-                (app_db, settings_manager, Some(Arc::new(temp_dir)), temp_path)
+                (
+                    app_db,
+                    settings_manager,
+                    Some(Arc::new(temp_dir)),
+                    temp_path,
+                )
             }
         };
 
         let test_event_manager = Arc::new(TestEventManager::default());
         let test_stk_prompts = Arc::new(TestStkPromptBroker::default());
+        let test_b2b_express_prompts = Arc::new(TestB2bExpressPromptBroker::default());
 
         let pesa_app = PesaApp::new(
             app_db.conn,
             settings_manager,
             test_event_manager.clone(),
             test_stk_prompts,
+            test_b2b_express_prompts,
             &runtime_root,
         )
         .await
@@ -256,9 +325,8 @@ impl TestContext {
     }
 
     pub fn require<T: DeserializeOwned>(&self, key: &str) -> anyhow::Result<T> {
-        self.get(key)?.ok_or_else(|| {
-            anyhow::anyhow!("Missing required value '{key}' in shared test state")
-        })
+        self.get(key)?
+            .ok_or_else(|| anyhow::anyhow!("Missing required value '{key}' in shared test state"))
     }
     async fn setup_test_settings_path(
         mode: &TestMode,
@@ -269,9 +337,7 @@ impl TestContext {
         match mode {
             TestMode::Clone => {
                 if app_root.as_os_str().is_empty() {
-                    anyhow::bail!(
-                        "Clone self-test mode requires a file-backed runtime"
-                    );
+                    anyhow::bail!("Clone self-test mode requires a file-backed runtime");
                 }
                 let settings = app_root.join("settings.json");
                 if settings.exists() {
@@ -295,9 +361,7 @@ impl TestContext {
             }
             TestMode::Clone => {
                 if app_root.as_os_str().is_empty() {
-                    anyhow::bail!(
-                        "Clone self-test mode requires a file-backed runtime"
-                    );
+                    anyhow::bail!("Clone self-test mode requires a file-backed runtime");
                 }
                 let main_db_path = app_root.join("database.sqlite");
                 if !main_db_path.exists() {
@@ -377,13 +441,10 @@ mod tests {
             .await
             .unwrap_err();
         assert!(err.to_string().contains("file-backed runtime"));
-        let err = TestContext::setup_test_settings_path(
-            &TestMode::Clone,
-            Path::new(""),
-            temp.path(),
-        )
-        .await
-        .unwrap_err();
+        let err =
+            TestContext::setup_test_settings_path(&TestMode::Clone, Path::new(""), temp.path())
+                .await
+                .unwrap_err();
         assert!(err.to_string().contains("file-backed runtime"));
     }
 }

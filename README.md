@@ -257,7 +257,7 @@ The B2B payment request endpoint supports Business Pay Bill, Business Buy Goods,
 - ✅ B2B Transaction Status query through the general Transaction Status API
 - ✅ Balance query through the general Balance Query API
 - ✅ Tax Remittance (`POST /mpesa/b2b/v1/remittax`, `PayTaxToKRA`)
-- [ ] B2B Express Checkout (USSD Push)
+- ✅ B2B Express Checkout (USSD Push)
 
 #### Account Management & Queries
 - ✅ Reversal Request - simulate transaction reversals

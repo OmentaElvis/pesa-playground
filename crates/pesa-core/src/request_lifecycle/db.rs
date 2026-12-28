@@ -137,6 +137,7 @@ pub enum RequestType {
     C2bRegisterUrl,
     C2bSimulation,
     B2bPayment,
+    B2bExpressCheckout,
     B2cPayment,
     TaxRemittance,
     BalanceQuery,

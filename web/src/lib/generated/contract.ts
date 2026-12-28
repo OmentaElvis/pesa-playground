@@ -73,6 +73,8 @@ export const ACTION_NAMES = [
 	'calculate_transaction_fee',
 	'resolve_stk_prompt',
 	'list_pending_stk_prompts',
+	'resolve_b2b_express_prompt',
+	'list_pending_b2b_express_prompts',
 	'get_app_info',
 	'get_settings',
 	'set_settings',
@@ -97,6 +99,8 @@ export const EVENT_NAMES = [
 	'new_api_log',
 	'stk_push',
 	'stk_push_resolved',
+	'b2b_express_prompt',
+	'b2b_express_prompt_resolved',
 	'sandbox_status',
 	'self_test_start',
 	'self_test_plan',
@@ -359,6 +363,11 @@ export interface ActionRemoveUserArgs {
 	userId: number;
 }
 
+export interface ActionResolveB2bExpressPromptArgs {
+	requestRefId: string;
+	result: B2bExpressPromptResponse;
+}
+
 export interface ActionResolveStkPromptArgs {
 	checkoutId: string;
 	result: UserResponse;
@@ -476,6 +485,14 @@ export interface AppSettings {
 	server_log_level?: LogLevel;
 	theme?: Theme;
 }
+
+export interface B2bExpressPromptResolvedPayload {
+	request_ref_id: string;
+	resolved_at: string;
+	result: B2bExpressPromptResponse;
+}
+
+export type B2bExpressPromptResponse = 'cancelled' | 'timeout' | 'missing_nominated_number' | 'merchant_kyc_fail' | 'network_error' | 'ussd_exception' | { accepted: { operator_id: string; pin: string } };
 
 export interface Business {
 	charges_amount: number;
@@ -658,6 +675,19 @@ export interface PaybillAccountDetails {
 	paybill_number: number;
 	response_type?: string | null;
 	validation_url?: string | null;
+}
+
+export interface PendingB2bExpressPrompt {
+	amount: number;
+	merchant_business_id: number;
+	merchant_business_name: string;
+	merchant_till_number: string;
+	payment_reference: string;
+	project_id: number;
+	request_ref_id: string;
+	requested_at: string;
+	vendor_name: string;
+	vendor_paybill_number: string;
 }
 
 export interface PendingStkPrompt {
@@ -906,7 +936,7 @@ export const TransactionManagerStatus = {
 } as const;
 export type TransactionManagerStatus = (typeof TransactionManagerStatus)[keyof typeof TransactionManagerStatus];
 
-export type TransactionNote = { data: { bill_ref_number: string; paybill_number: number }; type: 'PaybillPayment' } | { data: { till_number: number }; type: 'TillPayment' } | { data: { account_type: AccountTypeForFunding }; type: 'AccountSetupFunding' } | { data: { kind: CommandID }; type: 'Disbursment' } | { data: { original_transaction_id: string }; type: 'Reversal' } | { data: { account_reference?: string | null; command_id: CommandID2; occassion?: string | null; receiver_short_code: string; requester?: string | null; sender_short_code: string }; type: 'B2bPayment' } | { data: { account_reference: string; receiver_short_code: string; sender_short_code: string }; type: 'TaxRemittance' };
+export type TransactionNote = { data: { bill_ref_number: string; paybill_number: number }; type: 'PaybillPayment' } | { data: { till_number: number }; type: 'TillPayment' } | { data: { account_type: AccountTypeForFunding }; type: 'AccountSetupFunding' } | { data: { kind: CommandID }; type: 'Disbursment' } | { data: { original_transaction_id: string }; type: 'Reversal' } | { data: { account_reference?: string | null; command_id: CommandID2; occassion?: string | null; receiver_short_code: string; requester?: string | null; sender_short_code: string }; type: 'B2bPayment' } | { data: { account_reference: string; receiver_short_code: string; sender_short_code: string }; type: 'TaxRemittance' } | { data: { partner_name: string; payment_reference: string; receiver_short_code: string; request_ref_id: string; sender_short_code: string }; type: 'B2bExpressCheckout' };
 
 export interface TransactionStats {
 	failed_count: number;
@@ -938,6 +968,7 @@ export const TransactionType = {
 	TopupUtility: 'topup_utility',
 	Disbursment: 'disbursment',
 	B2bPayment: 'b2b_payment',
+	B2bExpressCheckout: 'b2b_express_checkout',
 	TaxRemittance: 'tax_remittance',
 } as const;
 export type TransactionType = (typeof TransactionType)[keyof typeof TransactionType];
@@ -1073,6 +1104,8 @@ export interface ActionArgsMap {
 	calculate_transaction_fee: ActionCalculateTransactionFeeArgs;
 	resolve_stk_prompt: ActionResolveStkPromptArgs;
 	list_pending_stk_prompts: Record<string, never>;
+	resolve_b2b_express_prompt: ActionResolveB2bExpressPromptArgs;
+	list_pending_b2b_express_prompts: Record<string, never>;
 	get_app_info: Record<string, never>;
 	get_settings: Record<string, never>;
 	set_settings: ActionSetSettingsArgs;
@@ -1159,6 +1192,8 @@ export interface ActionResultMap {
 	calculate_transaction_fee: number;
 	resolve_stk_prompt: boolean;
 	list_pending_stk_prompts: Array<PendingStkPrompt>;
+	resolve_b2b_express_prompt: boolean;
+	list_pending_b2b_express_prompts: Array<PendingB2bExpressPrompt>;
 	get_app_info: AppInfo;
 	get_settings: AppSettings;
 	set_settings: void;
@@ -1182,6 +1217,8 @@ export interface EventPayloadMap {
 	new_api_log: ApiLog;
 	stk_push: StkpushEvent;
 	stk_push_resolved: StkPromptResolvedPayload;
+	b2b_express_prompt: PendingB2bExpressPrompt;
+	b2b_express_prompt_resolved: B2bExpressPromptResolvedPayload;
 	sandbox_status: SandboxStatusPayload;
 	self_test_start: TestStartPayload;
 	self_test_plan: TestPlanPayload;
@@ -1345,6 +1382,10 @@ export interface ContractActions {
 	resolveStkPrompt(checkoutId: string, result: UserResponse): Promise<boolean>;
 	/** List STK push prompts that are still waiting for a response. */
 	listPendingStkPrompts(): Promise<Array<PendingStkPrompt>>;
+	/** Resolve a pending B2B Express Checkout prompt. */
+	resolveB2bExpressPrompt(requestRefId: string, result: B2bExpressPromptResponse): Promise<boolean>;
+	/** List B2B Express Checkout prompts that are still waiting for a response. */
+	listPendingB2bExpressPrompts(): Promise<Array<PendingB2bExpressPrompt>>;
 	/** Get static application metadata. */
 	getAppInfo(): Promise<AppInfo>;
 	/** Read application settings. */
@@ -1652,6 +1693,14 @@ export function createContractActions(invoke: Invoke): ContractActions {
 		/** List STK push prompts that are still waiting for a response. */
 		listPendingStkPrompts(): Promise<Array<PendingStkPrompt>> {
 			return invoke<Array<PendingStkPrompt>>('list_pending_stk_prompts');
+		},
+		/** Resolve a pending B2B Express Checkout prompt. */
+		resolveB2bExpressPrompt(requestRefId: string, result: B2bExpressPromptResponse): Promise<boolean> {
+			return invoke<boolean>('resolve_b2b_express_prompt', { requestRefId, result });
+		},
+		/** List B2B Express Checkout prompts that are still waiting for a response. */
+		listPendingB2bExpressPrompts(): Promise<Array<PendingB2bExpressPrompt>> {
+			return invoke<Array<PendingB2bExpressPrompt>>('list_pending_b2b_express_prompts');
 		},
 		/** Get static application metadata. */
 		getAppInfo(): Promise<AppInfo> {
@@ -2057,6 +2106,16 @@ export async function resolveStkPrompt(checkoutId: string, result: UserResponse)
 /** List STK push prompts that are still waiting for a response. */
 export async function listPendingStkPrompts(): Promise<Array<PendingStkPrompt>> {
 	return defaultActions.listPendingStkPrompts();
+}
+
+/** Resolve a pending B2B Express Checkout prompt. */
+export async function resolveB2bExpressPrompt(requestRefId: string, result: B2bExpressPromptResponse): Promise<boolean> {
+	return defaultActions.resolveB2bExpressPrompt(requestRefId, result);
+}
+
+/** List B2B Express Checkout prompts that are still waiting for a response. */
+export async function listPendingB2bExpressPrompts(): Promise<Array<PendingB2bExpressPrompt>> {
+	return defaultActions.listPendingB2bExpressPrompts();
 }
 
 /** Get static application metadata. */

@@ -13,7 +13,10 @@ use std::sync::Arc;
 use anyhow::Context;
 use pesa_actions::ActionError;
 use pesa_core::{
-    AppContext, app::PesaApp, db::Database, server::api::stkpush::ui::StkPromptBroker,
+    AppContext,
+    app::PesaApp,
+    db::Database,
+    server::api::{b2b_express_checkout::ui::B2bExpressPromptBroker, stkpush::ui::StkPromptBroker},
     settings::SettingsManager,
 };
 use serde::Serialize;
@@ -30,7 +33,10 @@ pub use discovery::{
     remove_runtime_descriptor_if_matches, runtime_descriptor_path, write_runtime_descriptor,
 };
 pub use event_bus::{EventSubscription, RuntimeEvent, RuntimeEventBus};
-pub use prompts::{AutoStkResponse, RuntimeStkPromptBroker, StkPromptPolicy};
+pub use prompts::{
+    AutoB2bExpressResponse, AutoStkResponse, B2bExpressPromptPolicy, RuntimeB2bExpressPromptBroker,
+    RuntimeStkPromptBroker, StkPromptPolicy,
+};
 pub use snapshot::{RuntimeSnapshot, build_snapshot};
 
 #[derive(Debug, Clone)]
@@ -43,6 +49,7 @@ pub enum StorageConfig {
 pub struct RuntimeConfig {
     pub storage: StorageConfig,
     pub stk_prompt: StkPromptPolicy,
+    pub b2b_express_prompt: B2bExpressPromptPolicy,
     pub event_buffer_capacity: usize,
 }
 
@@ -68,6 +75,11 @@ impl RuntimeConfig {
         self
     }
 
+    pub fn with_b2b_express_prompt(mut self, policy: B2bExpressPromptPolicy) -> Self {
+        self.b2b_express_prompt = policy;
+        self
+    }
+
     pub fn with_event_buffer_capacity(mut self, capacity: usize) -> Self {
         self.event_buffer_capacity = capacity;
         self
@@ -79,6 +91,7 @@ impl Default for RuntimeConfig {
         Self {
             storage: StorageConfig::Memory,
             stk_prompt: StkPromptPolicy::default(),
+            b2b_express_prompt: B2bExpressPromptPolicy::default(),
             event_buffer_capacity: 1024,
         }
     }
@@ -89,6 +102,7 @@ pub struct IdleStatus {
     pub idle: bool,
     pub active_jobs: usize,
     pub pending_stk_prompts: usize,
+    pub pending_b2b_express_prompts: usize,
     pub pending_transaction_jobs: usize,
 }
 
@@ -98,6 +112,7 @@ pub struct Runtime {
     context: Arc<AppContext>,
     events: Arc<RuntimeEventBus>,
     prompts: Arc<RuntimeStkPromptBroker>,
+    b2b_express_prompts: Arc<RuntimeB2bExpressPromptBroker>,
 }
 
 impl Runtime {
@@ -146,12 +161,17 @@ impl Runtime {
             config.stk_prompt,
             events.clone(),
         ));
+        let b2b_express_prompts = Arc::new(RuntimeB2bExpressPromptBroker::new(
+            config.b2b_express_prompt,
+            events.clone(),
+        ));
 
         let app = PesaApp::new(
             db.conn.clone(),
             settings,
             events.clone(),
             prompts.clone(),
+            b2b_express_prompts.clone(),
             &app_root,
         )
         .await
@@ -164,6 +184,7 @@ impl Runtime {
             context,
             events,
             prompts,
+            b2b_express_prompts,
         })
     }
 
@@ -183,6 +204,14 @@ impl Runtime {
         self.prompts.clone()
     }
 
+    pub fn b2b_express_prompts(&self) -> &Arc<RuntimeB2bExpressPromptBroker> {
+        &self.b2b_express_prompts
+    }
+
+    pub fn b2b_express_prompt_broker(&self) -> Arc<dyn B2bExpressPromptBroker> {
+        self.b2b_express_prompts.clone()
+    }
+
     pub fn app(&self) -> &PesaApp {
         &self.app
     }
@@ -196,11 +225,16 @@ impl Runtime {
         let stats = self.app.get_transaction_manager_stats().await;
         let active_jobs = self.context.activity.active();
         let pending_stk_prompts = self.prompts.list_pending().len();
+        let pending_b2b_express_prompts = self.b2b_express_prompts.list_pending().len();
         let pending_transaction_jobs = stats.pending_jobs_count;
         Ok(IdleStatus {
-            idle: active_jobs == 0 && pending_stk_prompts == 0 && pending_transaction_jobs == 0,
+            idle: active_jobs == 0
+                && pending_stk_prompts == 0
+                && pending_b2b_express_prompts == 0
+                && pending_transaction_jobs == 0,
             active_jobs,
             pending_stk_prompts,
+            pending_b2b_express_prompts,
             pending_transaction_jobs,
         })
     }
@@ -220,6 +254,7 @@ impl Runtime {
         }
 
         self.prompts.clear_pending();
+        self.b2b_express_prompts.clear_pending();
         self.app.shutdown().await
     }
 }

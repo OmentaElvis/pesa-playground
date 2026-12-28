@@ -51,6 +51,7 @@ try {
 - `pesa.accounting`: `snapshot({ businessId?, phones? })`, `diff(before, after)`, and `expectDeltas(before, after, expected)` for balance accounting assertions in KES.
 - `pesa.b2b.setup({ businessId?, username?, password? })`: create a B2B operator, generate its `SecurityCredential`, and return a `request(...)` helper for B2B payment request API calls.
 - `pesa.b2b.kra()`: return the generated KRA business with shortcode `572572` and its current sandbox balances.
+- `pesa.b2b.express`: handle paying merchant prompts for B2B Express Checkout with `onPrompt(...)`, `setDefaultResponse(...)`, `pending()`, and manual resolution methods.
 - `pesa.b2c.setup({ businessId?, username?, password? })`: create a B2C operator, generate its `SecurityCredential`, and return a `request(...)` helper for B2C payout API calls.
 - `pesa.c2b.setup({ businessId?, accountType?, accountNumber?, validationUrl?, confirmationUrl?, responseType?, locationDescription? })`: prepare a paybill or till account, optionally register the application callback URLs, and return a `pay(...)` helper for C2B payments.
 - `pesa.c2b.registerUrls({ businessId?, accountType?, accountNumber?, validationUrl, confirmationUrl, responseType? })`: register the application's C2B validation and confirmation URLs through the sandbox register URL API.
@@ -340,6 +341,100 @@ Use `BusinessPayBill` with a registered paybill number, `BusinessBuyGoods` with 
 
 B2B transactions can be queried with the general Transaction Status API using the callback `TransactionID` or the initial response `OriginatorConversationID` as `OriginalConversationID`. Use the general Balance Query API with the sender or recipient shortcode to check the B2B working balance, utility balance, and charges account.
 
+### B2B Express Checkout
+
+In a B2B Express Checkout integration, the application under test is the vendor. It starts a USSD push that asks a paying merchant to send funds from the merchant's till to the vendor's paybill. Pesa Playground simulates the paying merchant and its operator prompt, and the application under test receives the result at its own `callbackUrl`.
+
+```ts
+/*
+Scenario: a vendor's billing application collects an invoice payment through
+B2B Express Checkout. Your application starts a USSD push asking a paying
+merchant to pay an invoice from their till into the vendor's paybill, and marks
+the invoice as paid when its callback arrives. This test checks that the paying
+merchant is debited, the vendor business receives the payment, and the
+application records the callback.
+*/
+import { startPesa } from "@pesa-playground/test";
+
+const pesa = await startPesa();
+
+try {
+  const merchant = await pesa.createBusiness({
+    name: "Paying Merchant",
+    shortCode: "7777801",
+    workingBalance: 500,
+    till: { number: 7777803 },
+  });
+
+  // Replace yourApp with the API or client for your application under test.
+  const vendor = pesa.business;
+
+  const beforeMerchant = await pesa.accounting.snapshot({ businessId: merchant.id });
+  const beforeVendor = await pesa.accounting.snapshot({ businessId: vendor.id });
+
+  pesa.b2b.express.onPrompt(async (prompt) => {
+    // The paying merchant's operator authorizes the USSD prompt.
+    // Omit credentials to use the paying business's first operator.
+    await prompt.accept();
+  });
+
+  const invoice = await yourApp.requestExpressCheckout({
+    sandboxUrl: pesa.url,
+    credentials: pesa.credentials,
+    primaryShortCode: merchant.till!.tillNumber,
+    receiverShortCode: vendor.shortCode,
+    amount: 125,
+    paymentRef: "INV-EXPRESS-001",
+    partnerName: "Vendor Supplies",
+    callbackUrl: "http://127.0.0.1:4000/b2b-express/result",
+  });
+
+  const transaction = await pesa.transactions.waitFor({
+    amount: 125,
+    transactionType: "b2b_express_checkout",
+  });
+  await pesa.waitForIdle();
+  await yourApp.waitForExpressInvoiceStatus(invoice.id, "paid");
+
+  const afterMerchant = await pesa.accounting.snapshot({ businessId: merchant.id });
+  const afterVendor = await pesa.accounting.snapshot({ businessId: vendor.id });
+  pesa.accounting.expectDeltas(beforeMerchant, afterMerchant, {
+    business: {
+      workingBalance: -125,
+      chargesAmount: -transaction.fee,
+    },
+  });
+  pesa.accounting.expectDeltas(beforeVendor, afterVendor, {
+    business: { utilityBalance: 125 },
+  });
+} finally {
+  await pesa.stop();
+}
+```
+
+The application under test initiates the request to `POST /v1/ussdpush/get-msisdn` using `pesa.url` and `pesa.credentials`, and receives the callback at its own `callbackUrl`.
+
+Prompt objects expose `requestRefId`, `merchantBusinessId`, `merchantBusinessName`, `merchantTillNumber`, `vendorName`, `vendorPaybillNumber`, `amount`, `paymentReference`, `requestedAt`, and resolution methods:
+
+- `accept(operatorId?, pin?)`: validate the operator ID and PIN for the paying business and complete the transfer. Omit both values to use the business's first operator.
+- `cancel()`: resolve with the documented `4001` cancellation.
+- `timeout()`: simulate no merchant response.
+- `missingNominatedNumber()`: resolve with `4104`.
+- `merchantKycFail()`: resolve with `4102`.
+- `networkError()`: resolve with `4201`.
+- `ussdException()`: resolve with `4203`.
+
+Set a default when every prompt should receive the same response:
+
+```ts
+pesa.b2b.express.setDefaultResponse("accept");
+pesa.b2b.express.setDefaultResponse("cancel");
+pesa.b2b.express.setDefaultResponse({ type: "accept", operatorId: "admin", pin: "admin" });
+pesa.b2b.express.setDefaultResponse(null);
+```
+
+Manual controls are available when a test needs to inspect pending prompts first: `pending()`, `accept(requestRefId, operatorId?, pin?)`, `cancel(requestRefId)`, `timeout(requestRefId)`, `missingNominatedNumber(requestRefId)`, `merchantKycFail(requestRefId)`, `networkError(requestRefId)`, and `ussdException(requestRefId)`.
+
 ### Tax remittance
 
 Pesa Playground automatically provisions the KRA business with shortcode `572572`. `b2b.setup()` prepares the operator and `SecurityCredential` that the application under test needs to submit a `PayTaxToKRA` request to `/mpesa/b2b/v1/remittax`.
@@ -620,4 +715,4 @@ Use `pesa.transactions.waitFor(...)`, `pesa.events.on(...)`, and `pesa.waitForId
 
 ## Idle waits
 
-`pesa.waitForIdle()` waits for in-flight actions, background API jobs, pending STK prompts, transaction jobs, and callback dispatch to settle. It rejects with a timeout error if the runtime is not idle before `timeoutMs` expires.
+`pesa.waitForIdle()` waits for in-flight actions, background API jobs, pending STK and B2B Express prompts, transaction jobs, and callback dispatch to settle. It rejects with a timeout error if the runtime is not idle before `timeoutMs` expires.

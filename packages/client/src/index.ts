@@ -9,6 +9,7 @@ import {
   type ActionArgsMap,
   type ActionName,
   type ActionResultMap,
+  type B2bExpressPromptResponse,
   type BusinessOperator as WireBusinessOperator,
   type BusinessSummary as WireBusinessSummary,
   type ContractActions,
@@ -17,6 +18,7 @@ import {
   type EventName,
   type EventPayload,
   type Invoke,
+  type PendingB2bExpressPrompt,
   type PendingStkPrompt,
   type ProjectDetails,
   type ResponseType,
@@ -255,6 +257,49 @@ export interface StkResource {
   onPrompt(handler: (prompt: StkPrompt) => void | Promise<void>): () => void;
 }
 
+export interface B2bExpressPrompt {
+  requestRefId: string;
+  projectId: number;
+  merchantBusinessId: number;
+  merchantBusinessName: string;
+  merchantTillNumber: string;
+  vendorName: string;
+  vendorPaybillNumber: string;
+  amount: number;
+  paymentReference: string;
+  requestedAt: string;
+  accept(operatorId?: string, pin?: string): Promise<boolean>;
+  cancel(): Promise<boolean>;
+  timeout(): Promise<boolean>;
+  missingNominatedNumber(): Promise<boolean>;
+  merchantKycFail(): Promise<boolean>;
+  networkError(): Promise<boolean>;
+  ussdException(): Promise<boolean>;
+}
+
+export type B2bExpressDefaultResponse =
+  | "accept"
+  | "cancel"
+  | "timeout"
+  | "missing_nominated_number"
+  | "merchant_kyc_fail"
+  | "network_error"
+  | "ussd_exception"
+  | { type: "accept"; operatorId?: string; pin?: string };
+
+export interface B2bExpressResource {
+  pending(): Promise<B2bExpressPrompt[]>;
+  accept(requestRefId: string, operatorId?: string, pin?: string): Promise<boolean>;
+  cancel(requestRefId: string): Promise<boolean>;
+  timeout(requestRefId: string): Promise<boolean>;
+  missingNominatedNumber(requestRefId: string): Promise<boolean>;
+  merchantKycFail(requestRefId: string): Promise<boolean>;
+  networkError(requestRefId: string): Promise<boolean>;
+  ussdException(requestRefId: string): Promise<boolean>;
+  setDefaultResponse(response: B2bExpressDefaultResponse | null): void;
+  onPrompt(handler: (prompt: B2bExpressPrompt) => void | Promise<void>): () => void;
+}
+
 export interface UsersResource {
   create(options?: UserOptions): Promise<User>;
   list(): Promise<User[]>;
@@ -311,6 +356,7 @@ export interface IdleStatus {
   pendingActions: number;
   activeJobs: number;
   pendingStkPrompts: number;
+  pendingB2bExpressPrompts: number;
   pendingTransactionJobs: number;
 }
 
@@ -455,6 +501,7 @@ export interface B2bSetup {
 export interface B2bResource {
   setup(options?: B2bSetupOptions): Promise<B2bSetup>;
   kra(): Promise<Business>;
+  express: B2bExpressResource;
 }
 
 export type C2bAccountType = "paybill" | "till";
@@ -613,6 +660,7 @@ interface WireIdleStatus {
   idle: boolean;
   active_jobs: number;
   pending_stk_prompts: number;
+  pending_b2b_express_prompts: number;
   pending_transaction_jobs: number;
 }
 
@@ -1111,9 +1159,13 @@ export async function startPesa(options: StartPesaOptions = {}): Promise<Pesa> {
   let defaultStkResponse: StkDefaultResponse | null = null;
   let promptHandlerCount = 0;
   let handleDefaultStkResponse: ((envelope: EventEnvelope) => void) | undefined;
+  let defaultB2bExpressResponse: B2bExpressDefaultResponse | null = null;
+  let expressPromptHandlerCount = 0;
+  let handleDefaultB2bExpressResponse: ((envelope: EventEnvelope) => void) | undefined;
   const eventHistory: EventEnvelope[] = [];
   let lastSeq = 0;
   const listeners = new Map<string, Set<EventHandler>>();
+  const promptCache = new Map<string, B2bExpressPrompt>();
 
   const dispatchEvent = (envelope: EventEnvelope) => {
     if (envelope.seq !== undefined) {
@@ -1125,6 +1177,8 @@ export async function startPesa(options: StartPesaOptions = {}): Promise<Pesa> {
     }
     if (envelope.event === "stk_push") {
       handleDefaultStkResponse?.(envelope);
+    } else if (envelope.event === "b2b_express_prompt") {
+      handleDefaultB2bExpressResponse?.(envelope);
     }
     for (const key of [envelope.event, "*"]) {
       const entries = listeners.get(key);
@@ -1427,6 +1481,16 @@ export async function startPesa(options: StartPesaOptions = {}): Promise<Pesa> {
     void applyDefaultResponse(prompt, response).catch(() => {});
   };
 
+  handleDefaultB2bExpressResponse = (envelope) => {
+    if (expressPromptHandlerCount > 0 || !defaultB2bExpressResponse) {
+      return;
+    }
+    const response = defaultB2bExpressResponse;
+    const prompt = makeB2bExpressPrompt(envelope.payload as PendingB2bExpressPrompt);
+    promptCache.set(prompt.requestRefId, prompt);
+    void applyDefaultB2bExpressResponse(prompt, response).catch(() => {});
+  };
+
   const users: UsersResource = {
     create: createUserInternal,
     async list() {
@@ -1691,6 +1755,152 @@ export async function startPesa(options: StartPesaOptions = {}): Promise<Pesa> {
     },
   };
 
+  const resolveB2bExpress = (
+    requestRefId: string,
+    result: B2bExpressPromptResponse,
+  ): Promise<boolean> => actions.resolveB2bExpressPrompt(requestRefId, result);
+
+  const resolveB2bExpressAccepted = async (
+    requestRefId: string,
+    merchantBusinessId: number,
+    operatorId?: string,
+    pin?: string,
+  ): Promise<boolean> => {
+    let acceptedOperatorId = operatorId;
+    let acceptedPin = pin;
+    if (acceptedOperatorId === undefined || acceptedPin === undefined) {
+      const operators = await actions.getOperatorsByBusiness(merchantBusinessId);
+      const selected =
+        (acceptedOperatorId !== undefined
+          ? operators.find((operator) => operator.username === acceptedOperatorId)
+          : undefined) ??
+        operators[0] ??
+        { username: "admin", password: "admin" };
+      acceptedOperatorId ??= selected.username;
+      acceptedPin ??= selected.password;
+    }
+    return resolveB2bExpress(requestRefId, {
+      accepted: {
+        operator_id: acceptedOperatorId,
+        pin: acceptedPin,
+      },
+    });
+  };
+
+  const makeB2bExpressPrompt = (raw: PendingB2bExpressPrompt): B2bExpressPrompt => ({
+    requestRefId: raw.request_ref_id,
+    projectId: raw.project_id,
+    merchantBusinessId: raw.merchant_business_id,
+    merchantBusinessName: raw.merchant_business_name,
+    merchantTillNumber: raw.merchant_till_number,
+    vendorName: raw.vendor_name,
+    vendorPaybillNumber: raw.vendor_paybill_number,
+    amount: raw.amount,
+    paymentReference: raw.payment_reference,
+    requestedAt: raw.requested_at,
+    accept: (operatorId?: string, pin?: string) =>
+      resolveB2bExpressAccepted(
+        raw.request_ref_id,
+        raw.merchant_business_id,
+        operatorId,
+        pin,
+      ),
+    cancel: () => resolveB2bExpress(raw.request_ref_id, "cancelled"),
+    timeout: () => resolveB2bExpress(raw.request_ref_id, "timeout"),
+    missingNominatedNumber: () =>
+      resolveB2bExpress(raw.request_ref_id, "missing_nominated_number"),
+    merchantKycFail: () => resolveB2bExpress(raw.request_ref_id, "merchant_kyc_fail"),
+    networkError: () => resolveB2bExpress(raw.request_ref_id, "network_error"),
+    ussdException: () => resolveB2bExpress(raw.request_ref_id, "ussd_exception"),
+  });
+
+  const applyDefaultB2bExpressResponse = (
+    prompt: B2bExpressPrompt,
+    response: B2bExpressDefaultResponse,
+  ): Promise<boolean> => {
+    const normalized = typeof response === "string" ? { type: response } : response;
+    switch (normalized.type) {
+      case "accept": {
+        const acceptResponse = normalized as {
+          type: "accept";
+          operatorId?: string;
+          pin?: string;
+        };
+        return prompt.accept(acceptResponse.operatorId, acceptResponse.pin);
+      }
+      case "cancel":
+        return prompt.cancel();
+      case "timeout":
+        return prompt.timeout();
+      case "missing_nominated_number":
+        return prompt.missingNominatedNumber();
+      case "merchant_kyc_fail":
+        return prompt.merchantKycFail();
+      case "network_error":
+        return prompt.networkError();
+      case "ussd_exception":
+        return prompt.ussdException();
+    }
+  };
+
+  const b2bExpress: B2bExpressResource = {
+    async pending() {
+      const raw = await actions.listPendingB2bExpressPrompts();
+      return raw.map(makeB2bExpressPrompt);
+    },
+    accept(requestRefId, operatorId, pin) {
+      const prompt = promptCache.get(requestRefId);
+      if (prompt) {
+        return prompt.accept(operatorId, pin);
+      }
+      return actions.listPendingB2bExpressPrompts().then((pending) => {
+        const raw = pending.find((entry) => entry.request_ref_id === requestRefId);
+        if (!raw) {
+          return false;
+        }
+        return makeB2bExpressPrompt(raw).accept(operatorId, pin);
+      });
+    },
+    cancel(requestRefId) {
+      return resolveB2bExpress(requestRefId, "cancelled");
+    },
+    timeout(requestRefId) {
+      return resolveB2bExpress(requestRefId, "timeout");
+    },
+    missingNominatedNumber(requestRefId) {
+      return resolveB2bExpress(requestRefId, "missing_nominated_number");
+    },
+    merchantKycFail(requestRefId) {
+      return resolveB2bExpress(requestRefId, "merchant_kyc_fail");
+    },
+    networkError(requestRefId) {
+      return resolveB2bExpress(requestRefId, "network_error");
+    },
+    ussdException(requestRefId) {
+      return resolveB2bExpress(requestRefId, "ussd_exception");
+    },
+    setDefaultResponse(response) {
+      defaultB2bExpressResponse = response;
+    },
+    onPrompt(handler) {
+      expressPromptHandlerCount += 1;
+      const unsubscribe = events.on("b2b_express_prompt", async (envelope) => {
+        const prompt = makeB2bExpressPrompt(envelope.payload as PendingB2bExpressPrompt);
+        promptCache.set(prompt.requestRefId, prompt);
+        await handler(prompt);
+      });
+      let active = true;
+      return () => {
+        if (!active) {
+          return;
+        }
+        active = false;
+        expressPromptHandlerCount = Math.max(0, expressPromptHandlerCount - 1);
+        unsubscribe();
+      };
+    },
+  };
+
   const b2b: B2bResource = {
     async setup(options = {}) {
       const businessId = options.businessId ?? state.business.id;
@@ -1780,6 +1990,7 @@ export async function startPesa(options: StartPesaOptions = {}): Promise<Pesa> {
         utilityBalance: raw.utility_account.balance / 100,
       };
     },
+    express: b2bExpress,
   };
 
   type ResolvedC2bAccount = {
@@ -1990,6 +2201,7 @@ export async function startPesa(options: StartPesaOptions = {}): Promise<Pesa> {
       pendingActions: inFlightActions,
       activeJobs: status.active_jobs,
       pendingStkPrompts: status.pending_stk_prompts,
+      pendingB2bExpressPrompts: status.pending_b2b_express_prompts,
       pendingTransactionJobs: status.pending_transaction_jobs,
     };
   };
@@ -2017,6 +2229,9 @@ export async function startPesa(options: StartPesaOptions = {}): Promise<Pesa> {
     listeners.clear();
     defaultStkResponse = null;
     promptHandlerCount = 0;
+    defaultB2bExpressResponse = null;
+    expressPromptHandlerCount = 0;
+    promptCache.clear();
     eventHistory.length = 0;
     lastSeq = 0;
     const raw = await runtime.request<WireBootstrapResult | null>("reset");

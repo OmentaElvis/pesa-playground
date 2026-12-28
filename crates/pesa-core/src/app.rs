@@ -1,3 +1,4 @@
+use crate::server::api::b2b_express_checkout::ui::B2bExpressPromptBroker;
 use crate::server::api::stkpush::ui::StkPromptBroker;
 use crate::{
     AppContext, EventEmitter, TransactionChannel, settings::SettingsManager,
@@ -43,6 +44,7 @@ impl PesaApp {
         settings: SettingsManager,
         events: Arc<dyn EventEmitter + Send + Sync>,
         stk_prompts: Arc<dyn StkPromptBroker>,
+        b2b_express_prompts: Arc<dyn B2bExpressPromptBroker>,
         app_root: &Path,
     ) -> anyhow::Result<Self> {
         let (shutdown_tx, shutdown_rx) = mpsc::channel(1);
@@ -66,6 +68,7 @@ impl PesaApp {
             settings,
             events,
             stk_prompts,
+            b2b_express_prompts,
             running: Arc::new(crate::dashmap::DashMap::new()),
             app_root: app_root.to_path_buf(),
             stats: Arc::clone(&stats),

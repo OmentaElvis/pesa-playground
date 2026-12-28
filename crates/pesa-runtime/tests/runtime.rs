@@ -4,11 +4,34 @@ use chrono::Utc;
 use pesa_core::{
     events::AppEvent,
     self_test::emitter::{TestFinishPayload, TestStatus},
-    server::api::stkpush::ui::{PendingStkPrompt, StkPromptBroker, UserResponse},
+    server::api::{
+        b2b_express_checkout::ui::{
+            B2bExpressPromptBroker, B2bExpressPromptResponse, PendingB2bExpressPrompt,
+        },
+        stkpush::ui::{PendingStkPrompt, StkPromptBroker, UserResponse},
+    },
     settings::models::AppSettings,
 };
-use pesa_runtime::{AutoStkResponse, Runtime, RuntimeConfig, RuntimeEventBus, StkPromptPolicy};
+use pesa_runtime::{
+    AutoB2bExpressResponse, AutoStkResponse, B2bExpressPromptPolicy, Runtime, RuntimeConfig,
+    RuntimeEventBus, StkPromptPolicy,
+};
 use serde_json::json;
+
+fn sample_b2b_express_prompt(request_ref_id: &str) -> PendingB2bExpressPrompt {
+    PendingB2bExpressPrompt {
+        request_ref_id: request_ref_id.to_string(),
+        project_id: 1,
+        merchant_business_id: 2,
+        merchant_business_name: "Merchant".to_string(),
+        merchant_till_number: "123456".to_string(),
+        vendor_name: "Vendor".to_string(),
+        vendor_paybill_number: "654321".to_string(),
+        amount: 10.0,
+        payment_reference: "INV-1".to_string(),
+        requested_at: Utc::now(),
+    }
+}
 
 fn sample_prompt(checkout_id: &str) -> PendingStkPrompt {
     PendingStkPrompt {
@@ -232,6 +255,86 @@ async fn runtime_prompts_resolve_first_wins_and_emit_event() {
 }
 
 #[tokio::test]
+async fn runtime_b2b_express_prompt_auto_policy_resolves_prompt() {
+    let policy = B2bExpressPromptPolicy {
+        timeout: Duration::from_secs(2),
+        auto_response: Some(AutoB2bExpressResponse::Accepted {
+            operator_id: "operator".to_string(),
+            pin: "4321".to_string(),
+        }),
+        auto_response_delay: Duration::from_millis(10),
+    };
+    let mut runtime = Runtime::start(RuntimeConfig::memory().with_b2b_express_prompt(policy))
+        .await
+        .expect("start runtime");
+
+    let rx = runtime
+        .b2b_express_prompt_broker()
+        .try_register(sample_b2b_express_prompt("express-auto-1"))
+        .expect("register auto prompt");
+
+    let response = tokio::time::timeout(Duration::from_secs(1), rx)
+        .await
+        .expect("auto response timeout")
+        .expect("auto response channel");
+    assert_eq!(
+        response,
+        B2bExpressPromptResponse::Accepted {
+            operator_id: "operator".to_string(),
+            pin: "4321".to_string(),
+        }
+    );
+
+    let event = runtime
+        .events()
+        .wait_for_event(
+            "b2b_express_prompt_resolved",
+            Some(0),
+            Duration::from_secs(1),
+        )
+        .await
+        .unwrap();
+    assert_eq!(event.payload["request_ref_id"], "express-auto-1");
+
+    assert!(runtime.b2b_express_prompts().list_pending().is_empty());
+    runtime.shutdown().await.expect("clean shutdown");
+}
+
+#[tokio::test]
+async fn runtime_b2b_express_prompt_resolves_manually_and_tracks_idle() {
+    let mut runtime = Runtime::start(RuntimeConfig::memory())
+        .await
+        .expect("start runtime");
+    let broker = runtime.b2b_express_prompt_broker();
+
+    let rx = broker
+        .try_register(sample_b2b_express_prompt("express-manual-1"))
+        .expect("register prompt");
+    let status = runtime.idle_status().await.expect("idle status");
+    assert!(!status.idle);
+    assert_eq!(status.pending_b2b_express_prompts, 1);
+
+    assert!(
+        broker
+            .resolve("express-manual-1", B2bExpressPromptResponse::Cancelled,)
+            .unwrap()
+    );
+    assert!(
+        !broker
+            .resolve("express-manual-1", B2bExpressPromptResponse::Cancelled)
+            .unwrap()
+    );
+    let response = tokio::time::timeout(Duration::from_secs(1), rx)
+        .await
+        .expect("manual response timeout")
+        .expect("manual response channel");
+    assert_eq!(response, B2bExpressPromptResponse::Cancelled);
+    assert!(runtime.idle_status().await.expect("idle status").idle);
+
+    runtime.shutdown().await.expect("clean shutdown");
+}
+
+#[tokio::test]
 async fn runtime_prompt_auto_policy_resolves_prompt() {
     let policy = StkPromptPolicy {
         timeout: Duration::from_secs(2),
@@ -281,6 +384,7 @@ async fn runtime_idle_status_tracks_activity_and_prompts() {
     assert!(initial.idle);
     assert_eq!(initial.active_jobs, 0);
     assert_eq!(initial.pending_stk_prompts, 0);
+    assert_eq!(initial.pending_b2b_express_prompts, 0);
     assert_eq!(initial.pending_transaction_jobs, 0);
 
     let guard = runtime.context().activity.begin();

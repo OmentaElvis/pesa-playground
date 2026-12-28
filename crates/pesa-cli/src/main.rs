@@ -81,6 +81,8 @@ enum Command {
     Events(EventsArgs),
     /// Inspect and resolve pending STK prompts
     Stk(StkArgs),
+    /// Inspect and resolve pending B2B Express Checkout prompts
+    B2bExpress(B2bExpressArgs),
     /// Run the built-in self-test suite
     SelfTest(SelfTestArgs),
     /// Inspect and control project sandboxes
@@ -238,6 +240,40 @@ enum StkCommand {
         timeout: bool,
         #[arg(long)]
         failed: Option<String>,
+    },
+}
+
+#[derive(Args, Debug)]
+struct B2bExpressArgs {
+    #[command(subcommand)]
+    command: B2bExpressCommand,
+}
+
+#[derive(Subcommand, Debug)]
+enum B2bExpressCommand {
+    /// List pending B2B Express Checkout prompts
+    Pending,
+    /// Resolve a pending B2B Express Checkout prompt
+    Resolve {
+        request_ref_id: String,
+        #[arg(long)]
+        accept: bool,
+        #[arg(long)]
+        operator_id: Option<String>,
+        #[arg(long)]
+        pin: Option<String>,
+        #[arg(long)]
+        cancel: bool,
+        #[arg(long)]
+        timeout: bool,
+        #[arg(long)]
+        missing_nominated_number: bool,
+        #[arg(long)]
+        merchant_kyc_fail: bool,
+        #[arg(long)]
+        network_error: bool,
+        #[arg(long)]
+        ussd_exception: bool,
     },
 }
 
@@ -632,6 +668,68 @@ fn build_stk_response(
         Ok(json!("timeout"))
     } else {
         Ok(json!({ "failed": failed.unwrap_or_default() }))
+    }
+}
+
+fn build_b2b_express_response(
+    accept: bool,
+    operator_id: Option<&str>,
+    pin: Option<&str>,
+    cancel: bool,
+    timeout: bool,
+    missing_nominated_number: bool,
+    merchant_kyc_fail: bool,
+    network_error: bool,
+    ussd_exception: bool,
+) -> Result<Value, CliError> {
+    let selected = [
+        accept,
+        cancel,
+        timeout,
+        missing_nominated_number,
+        merchant_kyc_fail,
+        network_error,
+        ussd_exception,
+    ]
+    .into_iter()
+    .filter(|selected| *selected)
+    .count();
+    if selected != 1 {
+        return Err(CliError::Usage(
+            "specify exactly one of --accept, --cancel, --timeout, --missing-nominated-number, --merchant-kyc-fail, --network-error, or --ussd-exception".to_string(),
+        ));
+    }
+
+    if accept {
+        let operator_id = operator_id
+            .ok_or_else(|| CliError::Usage("--accept requires --operator-id <ID>".to_string()))?;
+        let pin =
+            pin.ok_or_else(|| CliError::Usage("--accept requires --pin <PIN>".to_string()))?;
+        return Ok(json!({
+            "accepted": {
+                "operator_id": operator_id,
+                "pin": pin,
+            }
+        }));
+    }
+    if operator_id.is_some() || pin.is_some() {
+        return Err(CliError::Usage(
+            "--operator-id and --pin can only be used with --accept".to_string(),
+        ));
+    }
+
+    if cancel {
+        Ok(json!("cancelled"))
+    } else if timeout {
+        Ok(json!("timeout"))
+    } else if missing_nominated_number {
+        Ok(json!("missing_nominated_number"))
+    } else if merchant_kyc_fail {
+        Ok(json!("merchant_kyc_fail"))
+    } else if network_error {
+        Ok(json!("network_error"))
+    } else {
+        Ok(json!("ussd_exception"))
     }
 }
 
@@ -1327,7 +1425,7 @@ async fn build_connection(
 
 fn requires_active_runtime(command: &Command) -> bool {
     match command {
-        Command::Sandbox(_) | Command::Events(_) | Command::Stk(_) => true,
+        Command::Sandbox(_) | Command::Events(_) | Command::Stk(_) | Command::B2bExpress(_) => true,
         Command::Call(args) => matches!(
             args.action.as_str(),
             "start_sandbox"
@@ -1336,6 +1434,8 @@ fn requires_active_runtime(command: &Command) -> bool {
                 | "list_running_sandboxes"
                 | "list_pending_stk_prompts"
                 | "resolve_stk_prompt"
+                | "list_pending_b2b_express_prompts"
+                | "resolve_b2b_express_prompt"
         ),
         _ => false,
     }
@@ -1505,6 +1605,48 @@ async fn run_with_connection(
                         "resolve_stk_prompt",
                         json!({
                             "checkoutId": checkout_id,
+                            "result": response,
+                        }),
+                    )
+                    .await?;
+                out.value(&result)
+            }
+        },
+        Command::B2bExpress(args) => match args.command {
+            B2bExpressCommand::Pending => {
+                let result = connection
+                    .call("list_pending_b2b_express_prompts", json!({}))
+                    .await?;
+                out.value(&result)
+            }
+            B2bExpressCommand::Resolve {
+                request_ref_id,
+                accept,
+                operator_id,
+                pin,
+                cancel,
+                timeout,
+                missing_nominated_number,
+                merchant_kyc_fail,
+                network_error,
+                ussd_exception,
+            } => {
+                let response = build_b2b_express_response(
+                    accept,
+                    operator_id.as_deref(),
+                    pin.as_deref(),
+                    cancel,
+                    timeout,
+                    missing_nominated_number,
+                    merchant_kyc_fail,
+                    network_error,
+                    ussd_exception,
+                )?;
+                let result = connection
+                    .call(
+                        "resolve_b2b_express_prompt",
+                        json!({
+                            "requestRefId": request_ref_id,
                             "result": response,
                         }),
                     )

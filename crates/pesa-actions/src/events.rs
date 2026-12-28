@@ -2,11 +2,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use pesa_core::events::{
-    APP_EVENT_VERSION, EVENT_API_LOG_CREATED, EVENT_SANDBOX_STATUS_CHANGED,
-    EVENT_SELF_TEST_FINISHED, EVENT_SELF_TEST_PLAN, EVENT_SELF_TEST_PROGRESS_LOG,
-    EVENT_SELF_TEST_STARTED, EVENT_SELF_TEST_STEP_UPDATED, EVENT_SETTINGS_UPDATED,
-    EVENT_STK_PUSH_REQUESTED, EVENT_STK_PUSH_RESOLVED, EVENT_TRANSACTION_CREATED,
-    EVENT_USER_CREATED,
+    APP_EVENT_VERSION, EVENT_API_LOG_CREATED, EVENT_B2B_EXPRESS_PROMPT,
+    EVENT_B2B_EXPRESS_PROMPT_RESOLVED, EVENT_SANDBOX_STATUS_CHANGED, EVENT_SELF_TEST_FINISHED,
+    EVENT_SELF_TEST_PLAN, EVENT_SELF_TEST_PROGRESS_LOG, EVENT_SELF_TEST_STARTED,
+    EVENT_SELF_TEST_STEP_UPDATED, EVENT_SETTINGS_UPDATED, EVENT_STK_PUSH_REQUESTED,
+    EVENT_STK_PUSH_RESOLVED, EVENT_TRANSACTION_CREATED, EVENT_USER_CREATED,
 };
 
 use crate::EventDescriptor;
@@ -54,6 +54,21 @@ pub fn describe_events() -> Vec<EventDescriptor> {
             description: "A pending STK push prompt was resolved.".to_string(),
             payload_schema: schema_for::<
                 pesa_core::server::api::stkpush::ui::StkPromptResolvedPayload,
+            >(),
+        },
+        EventDescriptor {
+            name: EVENT_B2B_EXPRESS_PROMPT.to_string(),
+            description: "A B2B Express Checkout prompt is waiting for a merchant response."
+                .to_string(),
+            payload_schema: schema_for::<
+                pesa_core::server::api::b2b_express_checkout::ui::PendingB2bExpressPrompt,
+            >(),
+        },
+        EventDescriptor {
+            name: EVENT_B2B_EXPRESS_PROMPT_RESOLVED.to_string(),
+            description: "A pending B2B Express Checkout prompt was resolved.".to_string(),
+            payload_schema: schema_for::<
+                pesa_core::server::api::b2b_express_checkout::ui::B2bExpressPromptResolvedPayload,
             >(),
         },
         EventDescriptor {

@@ -292,7 +292,7 @@ async fn headless_mcp_stdio_flow_and_token_surface() {
         )
         .await;
     let business_id = business["id"].as_u64().unwrap();
-    assert_eq!(business_id, 1);
+    assert!(business_id > 0);
 
     let paybill = mcp
         .call_tool_json(
@@ -500,10 +500,10 @@ async fn mcp_read_only_and_full_profile_pagination() {
         }
     }
     assert_eq!(pages, 4);
-    assert_eq!(names.len(), 89);
+    assert_eq!(names.len(), 91);
     assert_eq!(
         names.iter().collect::<std::collections::HashSet<_>>().len(),
-        89
+        91
     );
     assert_eq!(names[6], "get_businesses");
     assert!(names.contains(&"delete_business".to_string()));

@@ -97,6 +97,13 @@ pub enum TransactionNote {
         receiver_short_code: String,
         account_reference: String,
     },
+    B2bExpressCheckout {
+        partner_name: String,
+        payment_reference: String,
+        sender_short_code: String,
+        receiver_short_code: String,
+        request_ref_id: String,
+    },
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone, JsonSchema)]
@@ -425,6 +432,7 @@ impl Ledger {
                 txn_type,
                 TransactionType::Disbursment
                     | TransactionType::B2bPayment
+                    | TransactionType::B2bExpressCheckout
                     | TransactionType::TaxRemittance
             ) {
                 source.balance -= amount;

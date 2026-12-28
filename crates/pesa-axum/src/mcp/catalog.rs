@@ -67,6 +67,11 @@ const STATIC_RESOURCES: &[ResourceRoute] = &[
         description: "Pending STK push prompts.",
     },
     ResourceRoute {
+        uri: "pesa://b2b-express/pending",
+        name: "pending_b2b_express_prompts",
+        description: "Pending B2B Express Checkout prompts.",
+    },
+    ResourceRoute {
         uri: "pesa://transactions/recent",
         name: "recent_transactions",
         description: "Recent transactions.",
@@ -298,6 +303,12 @@ impl McpCatalog {
             "pesa://stk/pending" => {
                 return Ok(ResourceCall::Action {
                     action: "list_pending_stk_prompts",
+                    params: json!({}),
+                });
+            }
+            "pesa://b2b-express/pending" => {
+                return Ok(ResourceCall::Action {
+                    action: "list_pending_b2b_express_prompts",
                     params: json!({}),
                 });
             }
@@ -745,7 +756,7 @@ mod tests {
             profile: McpProfile::Full,
             read_only: false,
         });
-        assert_eq!(catalog.tools.len(), 89);
+        assert_eq!(catalog.tools.len(), 91);
         let mut seen = HashSet::new();
         let mut cursor: Option<String> = None;
         let mut pages = 0;
@@ -765,7 +776,7 @@ mod tests {
             }
         }
         assert_eq!(pages, 4);
-        assert_eq!(all_names.len(), 89);
+        assert_eq!(all_names.len(), 91);
         assert!(
             all_names[..PAGE_SIZE]
                 .iter()
@@ -790,6 +801,12 @@ mod tests {
             catalog
                 .described_actions
                 .get("resolve_stk_prompt")
+                .is_none()
+        );
+        assert!(
+            catalog
+                .described_actions
+                .get("resolve_b2b_express_prompt")
                 .is_none()
         );
         assert!(catalog.described_actions.get("create_user").is_none());
@@ -824,6 +841,7 @@ mod tests {
             "pesa://users",
             "pesa://sandboxes",
             "pesa://stk/pending",
+            "pesa://b2b-express/pending",
             "pesa://transactions/recent",
             "pesa://api-logs/recent",
             "pesa://businesses/1",

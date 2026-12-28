@@ -320,6 +320,11 @@ pesa_macros::declare_actions! {
     #[mcp_core]
     #[mcp_priority(22)]
     list_pending_stk_prompts() -> Vec<pesa_core::server::api::stkpush::ui::PendingStkPrompt> => pesa_core::server::api::stkpush::ui::list_pending_stk_prompts,
+    /// Resolve a pending B2B Express Checkout prompt.
+    resolve_b2b_express_prompt(request_ref_id: String, result: pesa_core::server::api::b2b_express_checkout::ui::B2bExpressPromptResponse) -> bool => pesa_core::server::api::b2b_express_checkout::ui::resolve_b2b_express_prompt,
+    /// List B2B Express Checkout prompts that are still waiting for a response.
+    #[read_only]
+    list_pending_b2b_express_prompts() -> Vec<pesa_core::server::api::b2b_express_checkout::ui::PendingB2bExpressPrompt> => pesa_core::server::api::b2b_express_checkout::ui::list_pending_b2b_express_prompts,
     /// Get static application metadata.
     #[no_context]
     #[read_only]

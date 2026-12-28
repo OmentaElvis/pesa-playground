@@ -51,6 +51,7 @@ pub struct AppContext {
     pub settings: settings::SettingsManager,
     pub events: Arc<dyn EventEmitter + Send + Sync>,
     pub stk_prompts: Arc<dyn server::api::stkpush::ui::StkPromptBroker>,
+    pub b2b_express_prompts: Arc<dyn server::api::b2b_express_checkout::ui::B2bExpressPromptBroker>,
     pub running: Arc<DashMap<u32, RunningSandbox>>,
     pub app_root: PathBuf,
     pub stats: Arc<RwLock<TransactionManagerStats>>,

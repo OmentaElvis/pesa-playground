@@ -247,6 +247,46 @@
                   "data"
                 ],
                 "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "partner_name": {
+                        "type": "string"
+                      },
+                      "payment_reference": {
+                        "type": "string"
+                      },
+                      "receiver_short_code": {
+                        "type": "string"
+                      },
+                      "request_ref_id": {
+                        "type": "string"
+                      },
+                      "sender_short_code": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "partner_name",
+                      "payment_reference",
+                      "sender_short_code",
+                      "receiver_short_code",
+                      "request_ref_id"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "B2bExpressCheckout",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
               }
             ]
           },
@@ -273,6 +313,7 @@
               "topup_utility",
               "disbursment",
               "b2b_payment",
+              "b2b_express_checkout",
               "tax_remittance"
             ],
             "type": "string"
@@ -785,6 +826,132 @@
           "resolved_at"
         ],
         "title": "StkPromptResolvedPayload",
+        "type": "object"
+      }
+    },
+    {
+      "description": "A B2B Express Checkout prompt is waiting for a merchant response.",
+      "name": "b2b_express_prompt",
+      "payload_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "amount": {
+            "format": "double",
+            "type": "number"
+          },
+          "merchant_business_id": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "merchant_business_name": {
+            "type": "string"
+          },
+          "merchant_till_number": {
+            "type": "string"
+          },
+          "payment_reference": {
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "request_ref_id": {
+            "type": "string"
+          },
+          "requested_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "vendor_name": {
+            "type": "string"
+          },
+          "vendor_paybill_number": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_ref_id",
+          "project_id",
+          "merchant_business_id",
+          "merchant_business_name",
+          "merchant_till_number",
+          "vendor_name",
+          "vendor_paybill_number",
+          "amount",
+          "payment_reference",
+          "requested_at"
+        ],
+        "title": "PendingB2bExpressPrompt",
+        "type": "object"
+      }
+    },
+    {
+      "description": "A pending B2B Express Checkout prompt was resolved.",
+      "name": "b2b_express_prompt_resolved",
+      "payload_schema": {
+        "$defs": {
+          "B2bExpressPromptResponse": {
+            "oneOf": [
+              {
+                "enum": [
+                  "cancelled",
+                  "timeout",
+                  "missing_nominated_number",
+                  "merchant_kyc_fail",
+                  "network_error",
+                  "ussd_exception"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accepted": {
+                    "properties": {
+                      "operator_id": {
+                        "type": "string"
+                      },
+                      "pin": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "operator_id",
+                      "pin"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accepted"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "request_ref_id": {
+            "type": "string"
+          },
+          "resolved_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/$defs/B2bExpressPromptResponse"
+          }
+        },
+        "required": [
+          "request_ref_id",
+          "result",
+          "resolved_at"
+        ],
+        "title": "B2bExpressPromptResolvedPayload",
         "type": "object"
       }
     },

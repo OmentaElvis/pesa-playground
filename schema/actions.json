@@ -3772,6 +3772,46 @@
                   "data"
                 ],
                 "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "partner_name": {
+                        "type": "string"
+                      },
+                      "payment_reference": {
+                        "type": "string"
+                      },
+                      "receiver_short_code": {
+                        "type": "string"
+                      },
+                      "request_ref_id": {
+                        "type": "string"
+                      },
+                      "sender_short_code": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "partner_name",
+                      "payment_reference",
+                      "sender_short_code",
+                      "receiver_short_code",
+                      "request_ref_id"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "B2bExpressCheckout",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
               }
             ]
           },
@@ -3798,6 +3838,7 @@
               "topup_utility",
               "disbursment",
               "b2b_payment",
+              "b2b_express_checkout",
               "tax_remittance"
             ],
             "type": "string"
@@ -3902,6 +3943,7 @@
               "topup_utility",
               "disbursment",
               "b2b_payment",
+              "b2b_express_checkout",
               "tax_remittance"
             ],
             "type": "string"
@@ -4244,6 +4286,46 @@
                   "data"
                 ],
                 "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "partner_name": {
+                        "type": "string"
+                      },
+                      "payment_reference": {
+                        "type": "string"
+                      },
+                      "receiver_short_code": {
+                        "type": "string"
+                      },
+                      "request_ref_id": {
+                        "type": "string"
+                      },
+                      "sender_short_code": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "partner_name",
+                      "payment_reference",
+                      "sender_short_code",
+                      "receiver_short_code",
+                      "request_ref_id"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "B2bExpressCheckout",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
               }
             ]
           },
@@ -4270,6 +4352,7 @@
               "topup_utility",
               "disbursment",
               "b2b_payment",
+              "b2b_express_checkout",
               "tax_remittance"
             ],
             "type": "string"
@@ -4637,6 +4720,46 @@
                   "data"
                 ],
                 "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "partner_name": {
+                        "type": "string"
+                      },
+                      "payment_reference": {
+                        "type": "string"
+                      },
+                      "receiver_short_code": {
+                        "type": "string"
+                      },
+                      "request_ref_id": {
+                        "type": "string"
+                      },
+                      "sender_short_code": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "partner_name",
+                      "payment_reference",
+                      "sender_short_code",
+                      "receiver_short_code",
+                      "request_ref_id"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "B2bExpressCheckout",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
               }
             ]
           },
@@ -4663,6 +4786,7 @@
               "topup_utility",
               "disbursment",
               "b2b_payment",
+              "b2b_express_checkout",
               "tax_remittance"
             ],
             "type": "string"
@@ -4763,6 +4887,7 @@
               "topup_utility",
               "disbursment",
               "b2b_payment",
+              "b2b_express_checkout",
               "tax_remittance"
             ],
             "type": "string"
@@ -5144,6 +5269,46 @@
                   "data"
                 ],
                 "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "partner_name": {
+                        "type": "string"
+                      },
+                      "payment_reference": {
+                        "type": "string"
+                      },
+                      "receiver_short_code": {
+                        "type": "string"
+                      },
+                      "request_ref_id": {
+                        "type": "string"
+                      },
+                      "sender_short_code": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "partner_name",
+                      "payment_reference",
+                      "sender_short_code",
+                      "receiver_short_code",
+                      "request_ref_id"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "B2bExpressCheckout",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
               }
             ]
           },
@@ -5170,6 +5335,7 @@
               "topup_utility",
               "disbursment",
               "b2b_payment",
+              "b2b_express_checkout",
               "tax_remittance"
             ],
             "type": "string"
@@ -5550,6 +5716,46 @@
                   "data"
                 ],
                 "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "partner_name": {
+                        "type": "string"
+                      },
+                      "payment_reference": {
+                        "type": "string"
+                      },
+                      "receiver_short_code": {
+                        "type": "string"
+                      },
+                      "request_ref_id": {
+                        "type": "string"
+                      },
+                      "sender_short_code": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "partner_name",
+                      "payment_reference",
+                      "sender_short_code",
+                      "receiver_short_code",
+                      "request_ref_id"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "B2bExpressCheckout",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
               }
             ]
           },
@@ -5576,6 +5782,7 @@
               "topup_utility",
               "disbursment",
               "b2b_payment",
+              "b2b_express_checkout",
               "tax_remittance"
             ],
             "type": "string"
@@ -5934,6 +6141,46 @@
                   "data"
                 ],
                 "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "partner_name": {
+                        "type": "string"
+                      },
+                      "payment_reference": {
+                        "type": "string"
+                      },
+                      "receiver_short_code": {
+                        "type": "string"
+                      },
+                      "request_ref_id": {
+                        "type": "string"
+                      },
+                      "sender_short_code": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "partner_name",
+                      "payment_reference",
+                      "sender_short_code",
+                      "receiver_short_code",
+                      "request_ref_id"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "B2bExpressCheckout",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
               }
             ]
           },
@@ -5960,6 +6207,7 @@
               "topup_utility",
               "disbursment",
               "b2b_payment",
+              "b2b_express_checkout",
               "tax_remittance"
             ],
             "type": "string"
@@ -6520,6 +6768,46 @@
                   "data"
                 ],
                 "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "partner_name": {
+                        "type": "string"
+                      },
+                      "payment_reference": {
+                        "type": "string"
+                      },
+                      "receiver_short_code": {
+                        "type": "string"
+                      },
+                      "request_ref_id": {
+                        "type": "string"
+                      },
+                      "sender_short_code": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "partner_name",
+                      "payment_reference",
+                      "sender_short_code",
+                      "receiver_short_code",
+                      "request_ref_id"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "B2bExpressCheckout",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
               }
             ]
           },
@@ -6546,6 +6834,7 @@
               "topup_utility",
               "disbursment",
               "b2b_payment",
+              "b2b_express_checkout",
               "tax_remittance"
             ],
             "type": "string"
@@ -6805,6 +7094,46 @@
                   "data"
                 ],
                 "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "partner_name": {
+                        "type": "string"
+                      },
+                      "payment_reference": {
+                        "type": "string"
+                      },
+                      "receiver_short_code": {
+                        "type": "string"
+                      },
+                      "request_ref_id": {
+                        "type": "string"
+                      },
+                      "sender_short_code": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "partner_name",
+                      "payment_reference",
+                      "sender_short_code",
+                      "receiver_short_code",
+                      "request_ref_id"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "B2bExpressCheckout",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
               }
             ]
           },
@@ -6822,6 +7151,7 @@
               "topup_utility",
               "disbursment",
               "b2b_payment",
+              "b2b_express_checkout",
               "tax_remittance"
             ],
             "type": "string"
@@ -7118,6 +7448,46 @@
                   "data"
                 ],
                 "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "partner_name": {
+                        "type": "string"
+                      },
+                      "payment_reference": {
+                        "type": "string"
+                      },
+                      "receiver_short_code": {
+                        "type": "string"
+                      },
+                      "request_ref_id": {
+                        "type": "string"
+                      },
+                      "sender_short_code": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "partner_name",
+                      "payment_reference",
+                      "sender_short_code",
+                      "receiver_short_code",
+                      "request_ref_id"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "B2bExpressCheckout",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
               }
             ]
           },
@@ -7144,6 +7514,7 @@
               "topup_utility",
               "disbursment",
               "b2b_payment",
+              "b2b_express_checkout",
               "tax_remittance"
             ],
             "type": "string"
@@ -7494,6 +7865,46 @@
                   "data"
                 ],
                 "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "partner_name": {
+                        "type": "string"
+                      },
+                      "payment_reference": {
+                        "type": "string"
+                      },
+                      "receiver_short_code": {
+                        "type": "string"
+                      },
+                      "request_ref_id": {
+                        "type": "string"
+                      },
+                      "sender_short_code": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "partner_name",
+                      "payment_reference",
+                      "sender_short_code",
+                      "receiver_short_code",
+                      "request_ref_id"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "B2bExpressCheckout",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
               }
             ]
           },
@@ -7520,6 +7931,7 @@
               "topup_utility",
               "disbursment",
               "b2b_payment",
+              "b2b_express_checkout",
               "tax_remittance"
             ],
             "type": "string"
@@ -8119,6 +8531,46 @@
                   "data"
                 ],
                 "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "partner_name": {
+                        "type": "string"
+                      },
+                      "payment_reference": {
+                        "type": "string"
+                      },
+                      "receiver_short_code": {
+                        "type": "string"
+                      },
+                      "request_ref_id": {
+                        "type": "string"
+                      },
+                      "sender_short_code": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "partner_name",
+                      "payment_reference",
+                      "sender_short_code",
+                      "receiver_short_code",
+                      "request_ref_id"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "B2bExpressCheckout",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
               }
             ]
           },
@@ -8145,6 +8597,7 @@
               "topup_utility",
               "disbursment",
               "b2b_payment",
+              "b2b_express_checkout",
               "tax_remittance"
             ],
             "type": "string"
@@ -8531,6 +8984,46 @@
                   "data"
                 ],
                 "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "partner_name": {
+                        "type": "string"
+                      },
+                      "payment_reference": {
+                        "type": "string"
+                      },
+                      "receiver_short_code": {
+                        "type": "string"
+                      },
+                      "request_ref_id": {
+                        "type": "string"
+                      },
+                      "sender_short_code": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "partner_name",
+                      "payment_reference",
+                      "sender_short_code",
+                      "receiver_short_code",
+                      "request_ref_id"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "B2bExpressCheckout",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
               }
             ]
           },
@@ -8557,6 +9050,7 @@
               "topup_utility",
               "disbursment",
               "b2b_payment",
+              "b2b_express_checkout",
               "tax_remittance"
             ],
             "type": "string"
@@ -8943,6 +9437,46 @@
                   "data"
                 ],
                 "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "partner_name": {
+                        "type": "string"
+                      },
+                      "payment_reference": {
+                        "type": "string"
+                      },
+                      "receiver_short_code": {
+                        "type": "string"
+                      },
+                      "request_ref_id": {
+                        "type": "string"
+                      },
+                      "sender_short_code": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "partner_name",
+                      "payment_reference",
+                      "sender_short_code",
+                      "receiver_short_code",
+                      "request_ref_id"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "B2bExpressCheckout",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
               }
             ]
           },
@@ -8969,6 +9503,7 @@
               "topup_utility",
               "disbursment",
               "b2b_payment",
+              "b2b_express_checkout",
               "tax_remittance"
             ],
             "type": "string"
@@ -9900,6 +10435,7 @@
               "topup_utility",
               "disbursment",
               "b2b_payment",
+              "b2b_express_checkout",
               "tax_remittance"
             ],
             "type": "string"
@@ -9946,6 +10482,7 @@
               "topup_utility",
               "disbursment",
               "b2b_payment",
+              "b2b_express_checkout",
               "tax_remittance"
             ],
             "type": "string"
@@ -10070,6 +10607,7 @@
               "topup_utility",
               "disbursment",
               "b2b_payment",
+              "b2b_express_checkout",
               "tax_remittance"
             ],
             "type": "string"
@@ -10140,6 +10678,7 @@
               "topup_utility",
               "disbursment",
               "b2b_payment",
+              "b2b_express_checkout",
               "tax_remittance"
             ],
             "type": "string"
@@ -10191,6 +10730,7 @@
               "topup_utility",
               "disbursment",
               "b2b_payment",
+              "b2b_express_checkout",
               "tax_remittance"
             ],
             "type": "string"
@@ -10298,6 +10838,7 @@
               "topup_utility",
               "disbursment",
               "b2b_payment",
+              "b2b_express_checkout",
               "tax_remittance"
             ],
             "type": "string"
@@ -10492,6 +11033,174 @@
           "$ref": "#/$defs/PendingStkPrompt"
         },
         "title": "Array_of_PendingStkPrompt",
+        "type": "array"
+      },
+      "ui_only": false
+    },
+    {
+      "arg_names": [
+        "request_ref_id",
+        "result"
+      ],
+      "args_schema": {
+        "$defs": {
+          "B2bExpressPromptResponse": {
+            "oneOf": [
+              {
+                "enum": [
+                  "cancelled",
+                  "timeout",
+                  "missing_nominated_number",
+                  "merchant_kyc_fail",
+                  "network_error",
+                  "ussd_exception"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accepted": {
+                    "properties": {
+                      "operator_id": {
+                        "type": "string"
+                      },
+                      "pin": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "operator_id",
+                      "pin"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accepted"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "requestRefId": {
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/$defs/B2bExpressPromptResponse"
+          }
+        },
+        "required": [
+          "requestRefId",
+          "result"
+        ],
+        "title": "ActionResolveB2bExpressPromptArgs",
+        "type": "object"
+      },
+      "context_required": true,
+      "description": "Resolve a pending B2B Express Checkout prompt.",
+      "destructive": false,
+      "exposures": {
+        "cli": true,
+        "mcp": true,
+        "rpc": true,
+        "ui": true
+      },
+      "mcp_core": false,
+      "mcp_priority": 1000,
+      "name": "resolve_b2b_express_prompt",
+      "read_only": false,
+      "result_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "boolean",
+        "type": "boolean"
+      },
+      "ui_only": false
+    },
+    {
+      "arg_names": [],
+      "args_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "ActionListPendingB2bExpressPromptsArgs",
+        "type": "object"
+      },
+      "context_required": true,
+      "description": "List B2B Express Checkout prompts that are still waiting for a response.",
+      "destructive": false,
+      "exposures": {
+        "cli": true,
+        "mcp": true,
+        "rpc": true,
+        "ui": true
+      },
+      "mcp_core": false,
+      "mcp_priority": 1000,
+      "name": "list_pending_b2b_express_prompts",
+      "read_only": true,
+      "result_schema": {
+        "$defs": {
+          "PendingB2bExpressPrompt": {
+            "properties": {
+              "amount": {
+                "format": "double",
+                "type": "number"
+              },
+              "merchant_business_id": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "merchant_business_name": {
+                "type": "string"
+              },
+              "merchant_till_number": {
+                "type": "string"
+              },
+              "payment_reference": {
+                "type": "string"
+              },
+              "project_id": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "request_ref_id": {
+                "type": "string"
+              },
+              "requested_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "vendor_name": {
+                "type": "string"
+              },
+              "vendor_paybill_number": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "request_ref_id",
+              "project_id",
+              "merchant_business_id",
+              "merchant_business_name",
+              "merchant_till_number",
+              "vendor_name",
+              "vendor_paybill_number",
+              "amount",
+              "payment_reference",
+              "requested_at"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "items": {
+          "$ref": "#/$defs/PendingB2bExpressPrompt"
+        },
+        "title": "Array_of_PendingB2bExpressPrompt",
         "type": "array"
       },
       "ui_only": false

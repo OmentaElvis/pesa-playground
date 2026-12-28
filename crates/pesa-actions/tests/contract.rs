@@ -7,12 +7,15 @@ use pesa_actions::{ActionError, describe_actions, events::describe_events};
 use pesa_core::EventEmitter;
 use pesa_core::app::PesaApp;
 use pesa_core::events::{APP_EVENT_NAMES, APP_EVENT_VERSION, AppEvent};
+use pesa_core::server::api::b2b_express_checkout::ui::{
+    B2bExpressPromptBroker, B2bExpressPromptResponse, PendingB2bExpressPrompt,
+};
 use pesa_core::server::api::stkpush::ui::{PendingStkPrompt, StkPromptBroker, UserResponse};
 use pesa_core::settings::SettingsManager;
 use pesa_core::tests::TestDb;
 use serde_json::{Value, json};
 
-const EXPECTED_ACTION_COUNT: usize = 83;
+const EXPECTED_ACTION_COUNT: usize = 85;
 
 fn workspace_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -219,6 +222,35 @@ impl EventEmitter for NoopEventManager {
     }
 }
 
+struct NoopB2bExpressPromptBroker;
+
+impl B2bExpressPromptBroker for NoopB2bExpressPromptBroker {
+    fn try_register(
+        &self,
+        _prompt: PendingB2bExpressPrompt,
+    ) -> anyhow::Result<tokio::sync::oneshot::Receiver<B2bExpressPromptResponse>> {
+        anyhow::bail!("NoopB2bExpressPromptBroker does not accept prompts")
+    }
+
+    fn resolve(
+        &self,
+        _request_ref_id: &str,
+        _result: B2bExpressPromptResponse,
+    ) -> anyhow::Result<bool> {
+        Ok(false)
+    }
+
+    fn remove(&self, _request_ref_id: &str) {}
+
+    fn list_pending(&self) -> Vec<PendingB2bExpressPrompt> {
+        Vec::new()
+    }
+
+    fn timeout(&self) -> std::time::Duration {
+        std::time::Duration::from_secs(30)
+    }
+}
+
 struct NoopStkPromptBroker;
 
 impl StkPromptBroker for NoopStkPromptBroker {
@@ -257,6 +289,7 @@ async fn dispatch_round_trips_actions_and_reports_errors() {
         settings,
         event_manager,
         Arc::new(NoopStkPromptBroker),
+        Arc::new(NoopB2bExpressPromptBroker),
         dir.path(),
     )
     .await
