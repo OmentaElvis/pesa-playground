@@ -53,7 +53,10 @@ impl McpProcess {
 
     async fn read_message(&mut self) -> Value {
         let mut line = String::new();
-        let read = tokio::time::timeout(Duration::from_secs(20), self.stdout.read_line(&mut line))
+        // Debug builds generate a 2048-bit RSA keypair while starting an owned
+        // runtime. Startup can exceed 20 seconds when cargo test runs several
+        // runtime-owning MCP tests in parallel.
+        let read = tokio::time::timeout(Duration::from_secs(60), self.stdout.read_line(&mut line))
             .await
             .expect("mcp response timeout")
             .expect("read mcp response");
