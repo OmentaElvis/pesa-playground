@@ -223,18 +223,134 @@
       ],
       "args_schema": {
         "$defs": {
-          "CreateProject": {
+          "AutoB2bExpressResponse": {
+            "oneOf": [
+              {
+                "enum": [
+                  "cancelled",
+                  "timeout",
+                  "missing_nominated_number",
+                  "merchant_kyc_fail",
+                  "network_error",
+                  "ussd_exception"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accepted": {
+                    "properties": {
+                      "operator_id": {
+                        "type": "string"
+                      },
+                      "pin": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "operator_id",
+                      "pin"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accepted"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "AutoStkResponse": {
+            "oneOf": [
+              {
+                "enum": [
+                  "cancelled",
+                  "offline",
+                  "timeout"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accepted": {
+                    "properties": {
+                      "pin": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "pin"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accepted"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "failed": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "failed"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "B2bExpressPromptSettings": {
             "properties": {
-              "business_id": {
+              "auto_response": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AutoB2bExpressResponse"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "auto_response_delay_secs": {
+                "default": 0,
                 "format": "uint32",
                 "minimum": 0,
                 "type": "integer"
               },
-              "callback_url": {
-                "type": [
-                  "string",
-                  "null"
-                ]
+              "timeout_secs": {
+                "default": 30,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "CreateProject": {
+            "properties": {
+              "b2b_express_prompt": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/B2bExpressPromptSettings"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "business_id": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
               },
               "name": {
                 "type": "string"
@@ -253,18 +369,32 @@
                 "minimum": 0,
                 "type": "integer"
               },
+              "stk_prompt": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/StkPromptSettings"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
               "txn_delay": {
+                "default": null,
                 "format": "uint32",
                 "minimum": 0,
-                "type": "integer"
+                "type": [
+                  "integer",
+                  "null"
+                ]
               }
             },
             "required": [
               "business_id",
               "name",
               "simulation_mode",
-              "stk_delay",
-              "txn_delay"
+              "stk_delay"
             ],
             "type": "object"
           },
@@ -276,6 +406,34 @@
               "Realistic"
             ],
             "type": "string"
+          },
+          "StkPromptSettings": {
+            "properties": {
+              "auto_response": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AutoStkResponse"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "auto_response_delay_secs": {
+                "default": 0,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "timeout_secs": {
+                "default": 30,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -305,6 +463,117 @@
       "read_only": false,
       "result_schema": {
         "$defs": {
+          "AutoB2bExpressResponse": {
+            "oneOf": [
+              {
+                "enum": [
+                  "cancelled",
+                  "timeout",
+                  "missing_nominated_number",
+                  "merchant_kyc_fail",
+                  "network_error",
+                  "ussd_exception"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accepted": {
+                    "properties": {
+                      "operator_id": {
+                        "type": "string"
+                      },
+                      "pin": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "operator_id",
+                      "pin"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accepted"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "AutoStkResponse": {
+            "oneOf": [
+              {
+                "enum": [
+                  "cancelled",
+                  "offline",
+                  "timeout"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accepted": {
+                    "properties": {
+                      "pin": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "pin"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accepted"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "failed": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "failed"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "B2bExpressPromptSettings": {
+            "properties": {
+              "auto_response": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AutoB2bExpressResponse"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "auto_response_delay_secs": {
+                "default": 0,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "timeout_secs": {
+                "default": 30,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
           "SimulationMode": {
             "enum": [
               "AlwaysSuccess",
@@ -313,20 +582,52 @@
               "Realistic"
             ],
             "type": "string"
+          },
+          "StkPromptSettings": {
+            "properties": {
+              "auto_response": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AutoStkResponse"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "auto_response_delay_secs": {
+                "default": 0,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "timeout_secs": {
+                "default": 30,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
+          "b2b_express_prompt": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/B2bExpressPromptSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "business_id": {
             "format": "uint32",
             "minimum": 0,
             "type": "integer"
-          },
-          "callback_url": {
-            "type": [
-              "string",
-              "null"
-            ]
           },
           "consumer_key": {
             "type": "string"
@@ -363,10 +664,23 @@
             "minimum": 0,
             "type": "integer"
           },
+          "stk_prompt": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/StkPromptSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "txn_delay": {
             "format": "uint32",
             "minimum": 0,
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
@@ -375,7 +689,6 @@
           "simulation_mode",
           "business_id",
           "stk_delay",
-          "txn_delay",
           "created_at",
           "consumer_key",
           "consumer_secret",
@@ -420,6 +733,117 @@
       "read_only": true,
       "result_schema": {
         "$defs": {
+          "AutoB2bExpressResponse": {
+            "oneOf": [
+              {
+                "enum": [
+                  "cancelled",
+                  "timeout",
+                  "missing_nominated_number",
+                  "merchant_kyc_fail",
+                  "network_error",
+                  "ussd_exception"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accepted": {
+                    "properties": {
+                      "operator_id": {
+                        "type": "string"
+                      },
+                      "pin": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "operator_id",
+                      "pin"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accepted"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "AutoStkResponse": {
+            "oneOf": [
+              {
+                "enum": [
+                  "cancelled",
+                  "offline",
+                  "timeout"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accepted": {
+                    "properties": {
+                      "pin": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "pin"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accepted"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "failed": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "failed"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "B2bExpressPromptSettings": {
+            "properties": {
+              "auto_response": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AutoB2bExpressResponse"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "auto_response_delay_secs": {
+                "default": 0,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "timeout_secs": {
+                "default": 30,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
           "SimulationMode": {
             "enum": [
               "AlwaysSuccess",
@@ -428,20 +852,52 @@
               "Realistic"
             ],
             "type": "string"
+          },
+          "StkPromptSettings": {
+            "properties": {
+              "auto_response": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AutoStkResponse"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "auto_response_delay_secs": {
+                "default": 0,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "timeout_secs": {
+                "default": 30,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
+          "b2b_express_prompt": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/B2bExpressPromptSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "business_id": {
             "format": "uint32",
             "minimum": 0,
             "type": "integer"
-          },
-          "callback_url": {
-            "type": [
-              "string",
-              "null"
-            ]
           },
           "consumer_key": {
             "type": "string"
@@ -478,10 +934,23 @@
             "minimum": 0,
             "type": "integer"
           },
+          "stk_prompt": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/StkPromptSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "txn_delay": {
             "format": "uint32",
             "minimum": 0,
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
@@ -490,7 +959,6 @@
           "simulation_mode",
           "business_id",
           "stk_delay",
-          "txn_delay",
           "created_at",
           "consumer_key",
           "consumer_secret",
@@ -664,6 +1132,117 @@
       ],
       "args_schema": {
         "$defs": {
+          "AutoB2bExpressResponse": {
+            "oneOf": [
+              {
+                "enum": [
+                  "cancelled",
+                  "timeout",
+                  "missing_nominated_number",
+                  "merchant_kyc_fail",
+                  "network_error",
+                  "ussd_exception"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accepted": {
+                    "properties": {
+                      "operator_id": {
+                        "type": "string"
+                      },
+                      "pin": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "operator_id",
+                      "pin"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accepted"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "AutoStkResponse": {
+            "oneOf": [
+              {
+                "enum": [
+                  "cancelled",
+                  "offline",
+                  "timeout"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accepted": {
+                    "properties": {
+                      "pin": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "pin"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accepted"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "failed": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "failed"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "B2bExpressPromptSettings": {
+            "properties": {
+              "auto_response": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AutoB2bExpressResponse"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "auto_response_delay_secs": {
+                "default": 0,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "timeout_secs": {
+                "default": 30,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
           "SimulationMode": {
             "enum": [
               "AlwaysSuccess",
@@ -673,12 +1252,44 @@
             ],
             "type": "string"
           },
+          "StkPromptSettings": {
+            "properties": {
+              "auto_response": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AutoStkResponse"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "auto_response_delay_secs": {
+                "default": 0,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "timeout_secs": {
+                "default": 30,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
           "UpdateProject": {
             "properties": {
-              "callback_url": {
-                "type": [
-                  "string",
-                  "null"
+              "b2b_express_prompt": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/B2bExpressPromptSettings"
+                  },
+                  {
+                    "type": "null"
+                  }
                 ]
               },
               "name": {
@@ -709,6 +1320,16 @@
                 "type": [
                   "integer",
                   "null"
+                ]
+              },
+              "stk_prompt": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/StkPromptSettings"
+                  },
+                  {
+                    "type": "null"
+                  }
                 ]
               },
               "txn_delay": {
@@ -756,12 +1377,127 @@
       "read_only": false,
       "result_schema": {
         "$defs": {
+          "AutoB2bExpressResponse": {
+            "oneOf": [
+              {
+                "enum": [
+                  "cancelled",
+                  "timeout",
+                  "missing_nominated_number",
+                  "merchant_kyc_fail",
+                  "network_error",
+                  "ussd_exception"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accepted": {
+                    "properties": {
+                      "operator_id": {
+                        "type": "string"
+                      },
+                      "pin": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "operator_id",
+                      "pin"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accepted"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "AutoStkResponse": {
+            "oneOf": [
+              {
+                "enum": [
+                  "cancelled",
+                  "offline",
+                  "timeout"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accepted": {
+                    "properties": {
+                      "pin": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "pin"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accepted"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "failed": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "failed"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "B2bExpressPromptSettings": {
+            "properties": {
+              "auto_response": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AutoB2bExpressResponse"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "auto_response_delay_secs": {
+                "default": 0,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "timeout_secs": {
+                "default": 30,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
           "Project": {
             "properties": {
-              "callback_url": {
-                "type": [
-                  "string",
-                  "null"
+              "b2b_express_prompt": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/B2bExpressPromptSettings"
+                  },
+                  {
+                    "type": "null"
+                  }
                 ]
               },
               "created_at": {
@@ -790,10 +1526,23 @@
                 "minimum": 0,
                 "type": "integer"
               },
+              "stk_prompt": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/StkPromptSettings"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "txn_delay": {
                 "format": "uint32",
                 "minimum": 0,
-                "type": "integer"
+                "type": [
+                  "integer",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -801,7 +1550,6 @@
               "name",
               "simulation_mode",
               "stk_delay",
-              "txn_delay",
               "created_at"
             ],
             "type": "object"
@@ -814,6 +1562,34 @@
               "Realistic"
             ],
             "type": "string"
+          },
+          "StkPromptSettings": {
+            "properties": {
+              "auto_response": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AutoStkResponse"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "auto_response_delay_secs": {
+                "default": 0,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "timeout_secs": {
+                "default": 30,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -11274,6 +12050,117 @@
       "read_only": true,
       "result_schema": {
         "$defs": {
+          "AutoB2bExpressResponse": {
+            "oneOf": [
+              {
+                "enum": [
+                  "cancelled",
+                  "timeout",
+                  "missing_nominated_number",
+                  "merchant_kyc_fail",
+                  "network_error",
+                  "ussd_exception"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accepted": {
+                    "properties": {
+                      "operator_id": {
+                        "type": "string"
+                      },
+                      "pin": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "operator_id",
+                      "pin"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accepted"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "AutoStkResponse": {
+            "oneOf": [
+              {
+                "enum": [
+                  "cancelled",
+                  "offline",
+                  "timeout"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accepted": {
+                    "properties": {
+                      "pin": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "pin"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accepted"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "failed": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "failed"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "B2bExpressPromptSettings": {
+            "properties": {
+              "auto_response": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AutoB2bExpressResponse"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "auto_response_delay_secs": {
+                "default": 0,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "timeout_secs": {
+                "default": 30,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
           "EncryptionKeys": {
             "properties": {
               "private_key": {
@@ -11299,6 +12186,34 @@
             ],
             "type": "string"
           },
+          "StkPromptSettings": {
+            "properties": {
+              "auto_response": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AutoStkResponse"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "auto_response_delay_secs": {
+                "default": 0,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "timeout_secs": {
+                "default": 30,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
           "Theme": {
             "enum": [
               "dark",
@@ -11310,6 +12225,14 @@
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
+          "b2b_express_prompt": {
+            "$ref": "#/$defs/B2bExpressPromptSettings",
+            "default": {
+              "auto_response": null,
+              "auto_response_delay_secs": 0,
+              "timeout_secs": 30
+            }
+          },
           "custom_keymaps": {
             "additionalProperties": {
               "type": "string"
@@ -11337,9 +12260,23 @@
             "$ref": "#/$defs/LogLevel",
             "default": "Info"
           },
+          "stk_prompt": {
+            "$ref": "#/$defs/StkPromptSettings",
+            "default": {
+              "auto_response": null,
+              "auto_response_delay_secs": 0,
+              "timeout_secs": 30
+            }
+          },
           "theme": {
             "$ref": "#/$defs/Theme",
             "default": "system"
+          },
+          "txn_delay": {
+            "default": 0,
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "title": "AppSettings",
@@ -11355,6 +12292,14 @@
         "$defs": {
           "AppSettings": {
             "properties": {
+              "b2b_express_prompt": {
+                "$ref": "#/$defs/B2bExpressPromptSettings",
+                "default": {
+                  "auto_response": null,
+                  "auto_response_delay_secs": 0,
+                  "timeout_secs": 30
+                }
+              },
               "custom_keymaps": {
                 "additionalProperties": {
                   "type": "string"
@@ -11382,9 +12327,134 @@
                 "$ref": "#/$defs/LogLevel",
                 "default": "Info"
               },
+              "stk_prompt": {
+                "$ref": "#/$defs/StkPromptSettings",
+                "default": {
+                  "auto_response": null,
+                  "auto_response_delay_secs": 0,
+                  "timeout_secs": 30
+                }
+              },
               "theme": {
                 "$ref": "#/$defs/Theme",
                 "default": "system"
+              },
+              "txn_delay": {
+                "default": 0,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "AutoB2bExpressResponse": {
+            "oneOf": [
+              {
+                "enum": [
+                  "cancelled",
+                  "timeout",
+                  "missing_nominated_number",
+                  "merchant_kyc_fail",
+                  "network_error",
+                  "ussd_exception"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accepted": {
+                    "properties": {
+                      "operator_id": {
+                        "type": "string"
+                      },
+                      "pin": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "operator_id",
+                      "pin"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accepted"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "AutoStkResponse": {
+            "oneOf": [
+              {
+                "enum": [
+                  "cancelled",
+                  "offline",
+                  "timeout"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accepted": {
+                    "properties": {
+                      "pin": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "pin"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accepted"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "failed": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "failed"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "B2bExpressPromptSettings": {
+            "properties": {
+              "auto_response": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AutoB2bExpressResponse"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "auto_response_delay_secs": {
+                "default": 0,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "timeout_secs": {
+                "default": 30,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
               }
             },
             "type": "object"
@@ -11413,6 +12483,34 @@
               "Error"
             ],
             "type": "string"
+          },
+          "StkPromptSettings": {
+            "properties": {
+              "auto_response": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AutoStkResponse"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "auto_response_delay_secs": {
+                "default": 0,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "timeout_secs": {
+                "default": 30,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "type": "object"
           },
           "Theme": {
             "enum": [

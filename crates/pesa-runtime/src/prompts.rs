@@ -13,46 +13,39 @@ use pesa_core::{
         },
         stkpush::ui::{PendingStkPrompt, StkPromptBroker, StkPromptResolvedPayload, UserResponse},
     },
+    settings::models::{
+        AutoB2bExpressResponse, AutoStkResponse, B2bExpressPromptSettings, StkPromptSettings,
+    },
 };
 use tokio::sync::oneshot;
 
 use crate::event_bus::RuntimeEventBus;
 
-#[derive(Debug, Clone)]
-pub enum AutoStkResponse {
-    Accepted { pin: String },
-    Cancelled,
-    Offline,
-    Timeout,
-    Failed(String),
-}
-
-impl AutoStkResponse {
-    fn into_user_response(self) -> UserResponse {
-        match self {
-            AutoStkResponse::Accepted { pin } => UserResponse::Accepted { pin },
-            AutoStkResponse::Cancelled => UserResponse::Cancelled,
-            AutoStkResponse::Offline => UserResponse::Offline,
-            AutoStkResponse::Timeout => UserResponse::Timeout,
-            AutoStkResponse::Failed(reason) => UserResponse::Failed(reason),
-        }
+fn stk_user_response(response: AutoStkResponse) -> UserResponse {
+    match response {
+        AutoStkResponse::Accepted { pin } => UserResponse::Accepted { pin },
+        AutoStkResponse::Cancelled => UserResponse::Cancelled,
+        AutoStkResponse::Offline => UserResponse::Offline,
+        AutoStkResponse::Timeout => UserResponse::Timeout,
+        AutoStkResponse::Failed(reason) => UserResponse::Failed(reason),
     }
 }
 
-#[derive(Debug, Clone)]
-pub struct StkPromptPolicy {
-    pub timeout: Duration,
-    pub auto_response: Option<AutoStkResponse>,
-    pub auto_response_delay: Duration,
-}
-
-impl Default for StkPromptPolicy {
-    fn default() -> Self {
-        Self {
-            timeout: Duration::from_secs(30),
-            auto_response: None,
-            auto_response_delay: Duration::ZERO,
+fn b2b_express_prompt_response(
+    response: AutoB2bExpressResponse,
+) -> B2bExpressPromptResponse {
+    match response {
+        AutoB2bExpressResponse::Accepted { operator_id, pin } => {
+            B2bExpressPromptResponse::Accepted { operator_id, pin }
         }
+        AutoB2bExpressResponse::Cancelled => B2bExpressPromptResponse::Cancelled,
+        AutoB2bExpressResponse::Timeout => B2bExpressPromptResponse::Timeout,
+        AutoB2bExpressResponse::MissingNominatedNumber => {
+            B2bExpressPromptResponse::MissingNominatedNumber
+        }
+        AutoB2bExpressResponse::MerchantKycFail => B2bExpressPromptResponse::MerchantKycFail,
+        AutoB2bExpressResponse::NetworkError => B2bExpressPromptResponse::NetworkError,
+        AutoB2bExpressResponse::UssdException => B2bExpressPromptResponse::UssdException,
     }
 }
 
@@ -63,7 +56,6 @@ struct PendingEntry {
 
 struct BrokerInner {
     pending: DashMap<String, PendingEntry>,
-    policy: StkPromptPolicy,
     events: Arc<RuntimeEventBus>,
 }
 
@@ -74,18 +66,13 @@ pub struct RuntimeStkPromptBroker {
 }
 
 impl RuntimeStkPromptBroker {
-    pub fn new(policy: StkPromptPolicy, events: Arc<RuntimeEventBus>) -> Self {
+    pub fn new(events: Arc<RuntimeEventBus>) -> Self {
         Self {
             inner: Arc::new(BrokerInner {
                 pending: DashMap::new(),
-                policy,
                 events,
             }),
         }
-    }
-
-    pub fn policy(&self) -> &StkPromptPolicy {
-        &self.inner.policy
     }
 
     pub fn clear_pending(&self) {
@@ -97,6 +84,7 @@ impl StkPromptBroker for RuntimeStkPromptBroker {
     fn try_register(
         &self,
         prompt: PendingStkPrompt,
+        settings: StkPromptSettings,
     ) -> anyhow::Result<oneshot::Receiver<UserResponse>> {
         let checkout_id = prompt.checkout_id.clone();
         let (tx, rx) = oneshot::channel();
@@ -110,14 +98,14 @@ impl StkPromptBroker for RuntimeStkPromptBroker {
             }
         }
 
-        if let Some(auto_response) = self.inner.policy.auto_response.clone() {
+        if let Some(auto_response) = settings.auto_response {
             let broker = self.clone();
-            let delay = self.inner.policy.auto_response_delay;
+            let delay = Duration::from_secs(settings.auto_response_delay_secs as u64);
             tokio::spawn(async move {
                 if !delay.is_zero() {
                     tokio::time::sleep(delay).await;
                 }
-                let _ = broker.resolve(&checkout_id, auto_response.into_user_response());
+                let _ = broker.resolve(&checkout_id, stk_user_response(auto_response));
             });
         }
 
@@ -154,56 +142,6 @@ impl StkPromptBroker for RuntimeStkPromptBroker {
             .map(|entry| entry.value().prompt.clone())
             .collect()
     }
-
-    fn timeout(&self) -> Duration {
-        self.inner.policy.timeout
-    }
-}
-
-#[derive(Debug, Clone)]
-pub enum AutoB2bExpressResponse {
-    Accepted { operator_id: String, pin: String },
-    Cancelled,
-    Timeout,
-    MissingNominatedNumber,
-    MerchantKycFail,
-    NetworkError,
-    UssdException,
-}
-
-impl AutoB2bExpressResponse {
-    fn into_prompt_response(self) -> B2bExpressPromptResponse {
-        match self {
-            AutoB2bExpressResponse::Accepted { operator_id, pin } => {
-                B2bExpressPromptResponse::Accepted { operator_id, pin }
-            }
-            AutoB2bExpressResponse::Cancelled => B2bExpressPromptResponse::Cancelled,
-            AutoB2bExpressResponse::Timeout => B2bExpressPromptResponse::Timeout,
-            AutoB2bExpressResponse::MissingNominatedNumber => {
-                B2bExpressPromptResponse::MissingNominatedNumber
-            }
-            AutoB2bExpressResponse::MerchantKycFail => B2bExpressPromptResponse::MerchantKycFail,
-            AutoB2bExpressResponse::NetworkError => B2bExpressPromptResponse::NetworkError,
-            AutoB2bExpressResponse::UssdException => B2bExpressPromptResponse::UssdException,
-        }
-    }
-}
-
-#[derive(Debug, Clone)]
-pub struct B2bExpressPromptPolicy {
-    pub timeout: Duration,
-    pub auto_response: Option<AutoB2bExpressResponse>,
-    pub auto_response_delay: Duration,
-}
-
-impl Default for B2bExpressPromptPolicy {
-    fn default() -> Self {
-        Self {
-            timeout: Duration::from_secs(30),
-            auto_response: None,
-            auto_response_delay: Duration::ZERO,
-        }
-    }
 }
 
 struct PendingB2bExpressEntry {
@@ -213,7 +151,6 @@ struct PendingB2bExpressEntry {
 
 struct B2bExpressBrokerInner {
     pending: DashMap<String, PendingB2bExpressEntry>,
-    policy: B2bExpressPromptPolicy,
     events: Arc<RuntimeEventBus>,
 }
 
@@ -224,18 +161,13 @@ pub struct RuntimeB2bExpressPromptBroker {
 }
 
 impl RuntimeB2bExpressPromptBroker {
-    pub fn new(policy: B2bExpressPromptPolicy, events: Arc<RuntimeEventBus>) -> Self {
+    pub fn new(events: Arc<RuntimeEventBus>) -> Self {
         Self {
             inner: Arc::new(B2bExpressBrokerInner {
                 pending: DashMap::new(),
-                policy,
                 events,
             }),
         }
-    }
-
-    pub fn policy(&self) -> &B2bExpressPromptPolicy {
-        &self.inner.policy
     }
 
     pub fn clear_pending(&self) {
@@ -247,6 +179,7 @@ impl B2bExpressPromptBroker for RuntimeB2bExpressPromptBroker {
     fn try_register(
         &self,
         prompt: PendingB2bExpressPrompt,
+        settings: B2bExpressPromptSettings,
     ) -> anyhow::Result<oneshot::Receiver<B2bExpressPromptResponse>> {
         let request_ref_id = prompt.request_ref_id.clone();
         let (tx, rx) = oneshot::channel();
@@ -258,18 +191,24 @@ impl B2bExpressPromptBroker for RuntimeB2bExpressPromptBroker {
                 ));
             }
             Entry::Vacant(slot) => {
-                slot.insert(PendingB2bExpressEntry { prompt, sender: tx });
+                slot.insert(PendingB2bExpressEntry {
+                    prompt,
+                    sender: tx,
+                });
             }
         }
 
-        if let Some(auto_response) = self.inner.policy.auto_response.clone() {
+        if let Some(auto_response) = settings.auto_response {
             let broker = self.clone();
-            let delay = self.inner.policy.auto_response_delay;
+            let delay = Duration::from_secs(settings.auto_response_delay_secs as u64);
             tokio::spawn(async move {
                 if !delay.is_zero() {
                     tokio::time::sleep(delay).await;
                 }
-                let _ = broker.resolve(&request_ref_id, auto_response.into_prompt_response());
+                let _ = broker.resolve(
+                    &request_ref_id,
+                    b2b_express_prompt_response(auto_response),
+                );
             });
         }
 
@@ -309,9 +248,5 @@ impl B2bExpressPromptBroker for RuntimeB2bExpressPromptBroker {
             .iter()
             .map(|entry| entry.value().prompt.clone())
             .collect()
-    }
-
-    fn timeout(&self) -> Duration {
-        self.inner.policy.timeout
     }
 }

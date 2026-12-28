@@ -34,8 +34,7 @@ pub use discovery::{
 };
 pub use event_bus::{EventSubscription, RuntimeEvent, RuntimeEventBus};
 pub use prompts::{
-    AutoB2bExpressResponse, AutoStkResponse, B2bExpressPromptPolicy, RuntimeB2bExpressPromptBroker,
-    RuntimeStkPromptBroker, StkPromptPolicy,
+    RuntimeB2bExpressPromptBroker, RuntimeStkPromptBroker,
 };
 pub use snapshot::{RuntimeSnapshot, build_snapshot};
 
@@ -48,8 +47,6 @@ pub enum StorageConfig {
 #[derive(Debug, Clone)]
 pub struct RuntimeConfig {
     pub storage: StorageConfig,
-    pub stk_prompt: StkPromptPolicy,
-    pub b2b_express_prompt: B2bExpressPromptPolicy,
     pub event_buffer_capacity: usize,
 }
 
@@ -70,16 +67,6 @@ impl RuntimeConfig {
         }
     }
 
-    pub fn with_stk_prompt(mut self, policy: StkPromptPolicy) -> Self {
-        self.stk_prompt = policy;
-        self
-    }
-
-    pub fn with_b2b_express_prompt(mut self, policy: B2bExpressPromptPolicy) -> Self {
-        self.b2b_express_prompt = policy;
-        self
-    }
-
     pub fn with_event_buffer_capacity(mut self, capacity: usize) -> Self {
         self.event_buffer_capacity = capacity;
         self
@@ -90,8 +77,6 @@ impl Default for RuntimeConfig {
     fn default() -> Self {
         Self {
             storage: StorageConfig::Memory,
-            stk_prompt: StkPromptPolicy::default(),
-            b2b_express_prompt: B2bExpressPromptPolicy::default(),
             event_buffer_capacity: 1024,
         }
     }
@@ -157,14 +142,9 @@ impl Runtime {
         };
 
         let events = Arc::new(RuntimeEventBus::new(config.event_buffer_capacity));
-        let prompts = Arc::new(RuntimeStkPromptBroker::new(
-            config.stk_prompt,
-            events.clone(),
-        ));
-        let b2b_express_prompts = Arc::new(RuntimeB2bExpressPromptBroker::new(
-            config.b2b_express_prompt,
-            events.clone(),
-        ));
+        let prompts = Arc::new(RuntimeStkPromptBroker::new(events.clone()));
+        let b2b_express_prompts =
+            Arc::new(RuntimeB2bExpressPromptBroker::new(events.clone()));
 
         let app = PesaApp::new(
             db.conn.clone(),

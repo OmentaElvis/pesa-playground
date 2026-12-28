@@ -462,6 +462,117 @@
       "name": "settings_updated",
       "payload_schema": {
         "$defs": {
+          "AutoB2bExpressResponse": {
+            "oneOf": [
+              {
+                "enum": [
+                  "cancelled",
+                  "timeout",
+                  "missing_nominated_number",
+                  "merchant_kyc_fail",
+                  "network_error",
+                  "ussd_exception"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accepted": {
+                    "properties": {
+                      "operator_id": {
+                        "type": "string"
+                      },
+                      "pin": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "operator_id",
+                      "pin"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accepted"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "AutoStkResponse": {
+            "oneOf": [
+              {
+                "enum": [
+                  "cancelled",
+                  "offline",
+                  "timeout"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accepted": {
+                    "properties": {
+                      "pin": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "pin"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accepted"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "failed": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "failed"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "B2bExpressPromptSettings": {
+            "properties": {
+              "auto_response": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AutoB2bExpressResponse"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "auto_response_delay_secs": {
+                "default": 0,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "timeout_secs": {
+                "default": 30,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
           "EncryptionKeys": {
             "properties": {
               "private_key": {
@@ -487,6 +598,34 @@
             ],
             "type": "string"
           },
+          "StkPromptSettings": {
+            "properties": {
+              "auto_response": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AutoStkResponse"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "auto_response_delay_secs": {
+                "default": 0,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "timeout_secs": {
+                "default": 30,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
           "Theme": {
             "enum": [
               "dark",
@@ -498,6 +637,14 @@
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
+          "b2b_express_prompt": {
+            "$ref": "#/$defs/B2bExpressPromptSettings",
+            "default": {
+              "auto_response": null,
+              "auto_response_delay_secs": 0,
+              "timeout_secs": 30
+            }
+          },
           "custom_keymaps": {
             "additionalProperties": {
               "type": "string"
@@ -525,9 +672,23 @@
             "$ref": "#/$defs/LogLevel",
             "default": "Info"
           },
+          "stk_prompt": {
+            "$ref": "#/$defs/StkPromptSettings",
+            "default": {
+              "auto_response": null,
+              "auto_response_delay_secs": 0,
+              "timeout_secs": 30
+            }
+          },
           "theme": {
             "$ref": "#/$defs/Theme",
             "default": "system"
+          },
+          "txn_delay": {
+            "default": 0,
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "title": "AppSettings",
@@ -612,12 +773,127 @@
       "name": "stk_push",
       "payload_schema": {
         "$defs": {
+          "AutoB2bExpressResponse": {
+            "oneOf": [
+              {
+                "enum": [
+                  "cancelled",
+                  "timeout",
+                  "missing_nominated_number",
+                  "merchant_kyc_fail",
+                  "network_error",
+                  "ussd_exception"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accepted": {
+                    "properties": {
+                      "operator_id": {
+                        "type": "string"
+                      },
+                      "pin": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "operator_id",
+                      "pin"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accepted"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "AutoStkResponse": {
+            "oneOf": [
+              {
+                "enum": [
+                  "cancelled",
+                  "offline",
+                  "timeout"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accepted": {
+                    "properties": {
+                      "pin": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "pin"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accepted"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "failed": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "failed"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "B2bExpressPromptSettings": {
+            "properties": {
+              "auto_response": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AutoB2bExpressResponse"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "auto_response_delay_secs": {
+                "default": 0,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "timeout_secs": {
+                "default": 30,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
           "Project": {
             "properties": {
-              "callback_url": {
-                "type": [
-                  "string",
-                  "null"
+              "b2b_express_prompt": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/B2bExpressPromptSettings"
+                  },
+                  {
+                    "type": "null"
+                  }
                 ]
               },
               "created_at": {
@@ -646,10 +922,23 @@
                 "minimum": 0,
                 "type": "integer"
               },
+              "stk_prompt": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/StkPromptSettings"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "txn_delay": {
                 "format": "uint32",
                 "minimum": 0,
-                "type": "integer"
+                "type": [
+                  "integer",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -657,7 +946,6 @@
               "name",
               "simulation_mode",
               "stk_delay",
-              "txn_delay",
               "created_at"
             ],
             "type": "object"
@@ -670,6 +958,34 @@
               "Realistic"
             ],
             "type": "string"
+          },
+          "StkPromptSettings": {
+            "properties": {
+              "auto_response": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AutoStkResponse"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "auto_response_delay_secs": {
+                "default": 0,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "timeout_secs": {
+                "default": 30,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "type": "object"
           },
           "User": {
             "properties": {

@@ -2,10 +2,9 @@ use chrono::{DateTime, Utc};
 use rand::seq::SliceRandom;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use std::time::Duration;
 use tokio::sync::oneshot;
 
-use crate::AppContext;
+use crate::{AppContext, settings::models::StkPromptSettings};
 
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -39,6 +38,7 @@ pub trait StkPromptBroker: Send + Sync {
     fn try_register(
         &self,
         prompt: PendingStkPrompt,
+        settings: StkPromptSettings,
     ) -> anyhow::Result<oneshot::Receiver<UserResponse>>;
     /// Resolve a pending prompt. Returns true when this call won the first-resolution race.
     fn resolve(&self, checkout_id: &str, result: UserResponse) -> anyhow::Result<bool>;
@@ -46,8 +46,6 @@ pub trait StkPromptBroker: Send + Sync {
     fn remove(&self, checkout_id: &str);
     /// List prompts that are currently waiting for a response.
     fn list_pending(&self) -> Vec<PendingStkPrompt>;
-    /// Maximum time the STK flow waits for a prompt response.
-    fn timeout(&self) -> Duration;
 }
 
 #[derive(Debug, Clone)]

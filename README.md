@@ -147,7 +147,6 @@ Good for containerized workflow.
       -e PESA_CONSUMER_KEY=fixed-consumer-key \
       -e PESA_CONSUMER_SECRET=fixed-consumer-secret \
       -e PESA_PASSKEY=fixed-passkey \
-      -e PESA_CALLBACK_URL=http://host.docker.internal:4000/mpesa/callback \
       -e PESA_USER_COUNT=2 \
       -e PESA_FIRST_USER_PHONE=254700000111 \
       -e PESA_USER_BALANCE=1000 \

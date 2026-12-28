@@ -62,8 +62,8 @@ pesa create_user --arg name=Alice --arg phone=254700000111 --arg balance=100 --a
 pesa call create_user --arg name=Alice --arg phone=254700000111 --arg balance=100 --arg pin=1234
 
 # Nested arguments use JSON flags or --args
-pesa create_project --args '{"input":{"business_id":1,"name":"Demo","callback_url":null,"simulation_mode":"Realistic","stk_delay":0,"txn_delay":0,"prefix":null}}'
-pesa create_project --input '{"business_id":1,"name":"Demo","callback_url":null,"simulation_mode":"Realistic","stk_delay":0,"txn_delay":0,"prefix":null}'
+pesa create_project --args '{"input":{"business_id":1,"name":"Demo","simulation_mode":"Realistic","stk_delay":0,"txn_delay":0,"prefix":null}}'
+pesa create_project --input '{"business_id":1,"name":"Demo","simulation_mode":"Realistic","stk_delay":0,"txn_delay":0,"prefix":null}'
 ```
 
 Top-level action arguments are camelCase on the JSON wire boundary, for example
@@ -189,7 +189,6 @@ Both cannot be set at the same time. Full configuration example:
   },
   "project": {
     "name": "Checkout Test Project",
-    "callbackUrl": "http://app:4000/mpesa/callback",
     "prefix": "test_",
     "simulationMode": "Realistic",
     "stkDelay": 0,
@@ -227,7 +226,7 @@ Common flat environment variables overlay `PESA_BOOTSTRAP` or
 - Business: `PESA_BUSINESS_NAME`, `PESA_SHORTCODE`, `PESA_WORKING_BALANCE`, `PESA_UTILITY_BALANCE`
 - Paybill callbacks: `PESA_PAYBILL_RESPONSE_TYPE`, `PESA_PAYBILL_VALIDATION_URL`, `PESA_PAYBILL_CONFIRMATION_URL`
 - Till: `PESA_TILL_NUMBER`, `PESA_TILL_RESPONSE_TYPE`, `PESA_TILL_VALIDATION_URL`, `PESA_TILL_CONFIRMATION_URL`, `PESA_TILL_LOCATION_DESCRIPTION`
-- Project: `PESA_PROJECT_NAME`, `PESA_CALLBACK_URL`, `PESA_PROJECT_PREFIX`, `PESA_SIMULATION_MODE`, `PESA_STK_DELAY`, `PESA_TXN_DELAY`
+- Project: `PESA_PROJECT_NAME`, `PESA_PROJECT_PREFIX`, `PESA_SIMULATION_MODE`, `PESA_STK_DELAY`, `PESA_TXN_DELAY`
 - Credentials: `PESA_CONSUMER_KEY`, `PESA_CONSUMER_SECRET`, `PESA_PASSKEY`
 - Sandbox: `PESA_SANDBOX_HOST`, `PESA_SANDBOX_PORT`, `PESA_SANDBOX_AUTO_START`
 - Users: `PESA_USER_COUNT`, `PESA_FIRST_USER_PHONE`, `PESA_USER_BALANCE`, `PESA_USER_PIN`, `PESA_USERS_JSON`
@@ -349,7 +348,6 @@ pesa call create_project --args '{
   "input": {
     "business_id": 1,
     "name": "Demo",
-    "callback_url": null,
     "simulation_mode": "Realistic",
     "stk_delay": 0,
     "txn_delay": 0,
@@ -508,7 +506,7 @@ done
 url="$(python3 -c 'import json,sys; print(json.loads(open(sys.argv[1]).readline())["url"])' "$ready_file")"
 
 pesa --url "$url" call create_business --args '{"input":{"name":"Demo Biz","short_code":"123456","initial_working_balance":1000.0,"initial_utility_balance":100.0}}'
-pesa --url "$url" call create_project --args '{"input":{"business_id":1,"name":"Demo Project","callback_url":null,"simulation_mode":"Realistic","stk_delay":0,"txn_delay":0,"prefix":null}}'
+pesa --url "$url" call create_project --args '{"input":{"business_id":1,"name":"Demo Project","simulation_mode":"Realistic","stk_delay":0,"txn_delay":0,"prefix":null}}'
 pesa --url "$url" sandbox start 1
 pesa --url "$url" events wait sandbox_status --cursor 0 --timeout-ms 5000
 pesa --url "$url" --json projects list

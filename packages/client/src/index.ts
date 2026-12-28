@@ -73,7 +73,6 @@ export interface BusinessOptions {
 
 export interface ProjectOptions {
   name?: string;
-  callbackUrl?: string | null;
   prefix?: string | null;
   simulationMode?: SimulationMode;
   stkDelay?: number;
@@ -164,11 +163,10 @@ export interface BootstrapProject {
   id: number;
   name: string;
   businessId: number;
-  callbackUrl?: string | null;
   prefix?: string | null;
   simulationMode: string;
   stkDelay: number;
-  txnDelay: number;
+  txnDelay?: number | null;
 }
 
 export interface BootstrapSandbox {
@@ -1057,7 +1055,6 @@ function buildBootstrapOverride(options: StartPesaOptions): Json {
   if (options.project) {
     const project: Json = {};
     if (options.project.name !== undefined) project.name = options.project.name;
-    if (options.project.callbackUrl !== undefined) project.callbackUrl = options.project.callbackUrl;
     if (options.project.prefix !== undefined) project.prefix = options.project.prefix;
     if (options.project.simulationMode !== undefined) project.simulationMode = options.project.simulationMode;
     if (options.project.stkDelay !== undefined) project.stkDelay = options.project.stkDelay;

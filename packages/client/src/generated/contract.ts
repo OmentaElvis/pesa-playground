@@ -479,12 +479,19 @@ export interface AppInfo {
 }
 
 export interface AppSettings {
+	b2b_express_prompt?: B2bExpressPromptSettings;
 	custom_keymaps?: Record<string, string> | null;
 	encryption_keys?: EncryptionKeys | null;
 	mcp_enabled?: boolean;
 	server_log_level?: LogLevel;
+	stk_prompt?: StkPromptSettings;
 	theme?: Theme;
+	txn_delay?: number;
 }
+
+export type AutoB2bExpressResponse = 'cancelled' | 'timeout' | 'missing_nominated_number' | 'merchant_kyc_fail' | 'network_error' | 'ussd_exception' | { accepted: { operator_id: string; pin: string } };
+
+export type AutoStkResponse = 'cancelled' | 'offline' | 'timeout' | { accepted: { pin: string } } | { failed: string };
 
 export interface B2bExpressPromptResolvedPayload {
 	request_ref_id: string;
@@ -493,6 +500,12 @@ export interface B2bExpressPromptResolvedPayload {
 }
 
 export type B2bExpressPromptResponse = 'cancelled' | 'timeout' | 'missing_nominated_number' | 'merchant_kyc_fail' | 'network_error' | 'ussd_exception' | { accepted: { operator_id: string; pin: string } };
+
+export interface B2bExpressPromptSettings {
+	auto_response?: AutoB2bExpressResponse | null;
+	auto_response_delay_secs?: number;
+	timeout_secs?: number;
+}
 
 export interface Business {
 	charges_amount: number;
@@ -553,13 +566,14 @@ export interface CreatePaybillAccount {
 }
 
 export interface CreateProject {
+	b2b_express_prompt?: B2bExpressPromptSettings | null;
 	business_id: number;
-	callback_url?: string | null;
 	name: string;
 	prefix?: string | null;
 	simulation_mode: SimulationMode;
 	stk_delay: number;
-	txn_delay: number;
+	stk_prompt?: StkPromptSettings | null;
+	txn_delay?: number | null;
 }
 
 export interface CreateTillAccount {
@@ -700,19 +714,20 @@ export interface PendingStkPrompt {
 }
 
 export interface Project {
-	callback_url?: string | null;
+	b2b_express_prompt?: B2bExpressPromptSettings | null;
 	created_at: string;
 	id: number;
 	name: string;
 	prefix?: string | null;
 	simulation_mode: SimulationMode;
 	stk_delay: number;
-	txn_delay: number;
+	stk_prompt?: StkPromptSettings | null;
+	txn_delay?: number | null;
 }
 
 export interface ProjectDetails {
+	b2b_express_prompt?: B2bExpressPromptSettings | null;
 	business_id: number;
-	callback_url?: string | null;
 	consumer_key: string;
 	consumer_secret: string;
 	created_at: string;
@@ -722,7 +737,8 @@ export interface ProjectDetails {
 	prefix?: string | null;
 	simulation_mode: SimulationMode;
 	stk_delay: number;
-	txn_delay: number;
+	stk_prompt?: StkPromptSettings | null;
+	txn_delay?: number | null;
 }
 
 export interface ProjectSummary {
@@ -785,6 +801,12 @@ export interface StkPromptResolvedPayload {
 	checkout_id: string;
 	resolved_at: string;
 	result: UserResponse;
+}
+
+export interface StkPromptSettings {
+	auto_response?: AutoStkResponse | null;
+	auto_response_delay_secs?: number;
+	timeout_secs?: number;
 }
 
 export interface StkpushEvent {
@@ -994,11 +1016,12 @@ export interface UpdatePaybillAccount {
 }
 
 export interface UpdateProject {
-	callback_url?: string | null;
+	b2b_express_prompt?: B2bExpressPromptSettings | null;
 	name?: string | null;
 	prefix?: string | null;
 	simulation_mode?: SimulationMode | null;
 	stk_delay?: number | null;
+	stk_prompt?: StkPromptSettings | null;
 	txn_delay?: number | null;
 }
 

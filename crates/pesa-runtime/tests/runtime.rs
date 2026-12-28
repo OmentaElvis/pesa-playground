@@ -10,12 +10,12 @@ use pesa_core::{
         },
         stkpush::ui::{PendingStkPrompt, StkPromptBroker, UserResponse},
     },
-    settings::models::AppSettings,
+    settings::models::{
+        AppSettings, AutoB2bExpressResponse, AutoStkResponse, B2bExpressPromptSettings,
+        StkPromptSettings,
+    },
 };
-use pesa_runtime::{
-    AutoB2bExpressResponse, AutoStkResponse, B2bExpressPromptPolicy, Runtime, RuntimeConfig,
-    RuntimeEventBus, StkPromptPolicy,
-};
+use pesa_runtime::{Runtime, RuntimeConfig, RuntimeEventBus};
 use serde_json::json;
 
 fn sample_b2b_express_prompt(request_ref_id: &str) -> PendingB2bExpressPrompt {
@@ -112,7 +112,7 @@ async fn memory_runtimes_are_isolated_and_work_in_parallel() {
 
     runtime_a
         .prompt_broker()
-        .try_register(sample_prompt("only-in-a"))
+        .try_register(sample_prompt("only-in-a"), StkPromptSettings::default())
         .expect("register prompt in a");
     assert_eq!(runtime_a.prompts().list_pending().len(), 1);
     assert!(runtime_b.prompts().list_pending().is_empty());
@@ -182,30 +182,28 @@ async fn event_bus_sequences_replays_and_waits() {
 
 #[tokio::test]
 async fn runtime_prompts_resolve_first_wins_and_emit_event() {
-    let policy = StkPromptPolicy {
-        timeout: Duration::from_secs(5),
-        auto_response: None,
-        auto_response_delay: Duration::ZERO,
-    };
-    let mut runtime = Runtime::start(RuntimeConfig::memory().with_stk_prompt(policy))
+    let mut runtime = Runtime::start(RuntimeConfig::memory())
         .await
         .expect("start runtime");
+    let settings = StkPromptSettings {
+        timeout_secs: 5,
+        ..Default::default()
+    };
 
     let broker = runtime.prompt_broker();
-    assert_eq!(broker.timeout(), Duration::from_secs(5));
     assert!(
         broker
-            .try_register(sample_prompt("checkout-duplicate"))
+            .try_register(sample_prompt("checkout-duplicate"), settings.clone())
             .is_ok()
     );
     assert!(
         broker
-            .try_register(sample_prompt("checkout-duplicate"))
+            .try_register(sample_prompt("checkout-duplicate"), settings.clone())
             .is_err()
     );
 
     let rx = broker
-        .try_register(sample_prompt("checkout-race"))
+        .try_register(sample_prompt("checkout-race"), settings)
         .expect("register race prompt");
     assert_eq!(broker.list_pending().len(), 2);
 
@@ -256,21 +254,21 @@ async fn runtime_prompts_resolve_first_wins_and_emit_event() {
 
 #[tokio::test]
 async fn runtime_b2b_express_prompt_auto_policy_resolves_prompt() {
-    let policy = B2bExpressPromptPolicy {
-        timeout: Duration::from_secs(2),
+    let settings = B2bExpressPromptSettings {
+        timeout_secs: 2,
         auto_response: Some(AutoB2bExpressResponse::Accepted {
             operator_id: "operator".to_string(),
             pin: "4321".to_string(),
         }),
-        auto_response_delay: Duration::from_millis(10),
+        auto_response_delay_secs: 0,
     };
-    let mut runtime = Runtime::start(RuntimeConfig::memory().with_b2b_express_prompt(policy))
+    let mut runtime = Runtime::start(RuntimeConfig::memory())
         .await
         .expect("start runtime");
 
     let rx = runtime
         .b2b_express_prompt_broker()
-        .try_register(sample_b2b_express_prompt("express-auto-1"))
+        .try_register(sample_b2b_express_prompt("express-auto-1"), settings)
         .expect("register auto prompt");
 
     let response = tokio::time::timeout(Duration::from_secs(1), rx)
@@ -308,7 +306,10 @@ async fn runtime_b2b_express_prompt_resolves_manually_and_tracks_idle() {
     let broker = runtime.b2b_express_prompt_broker();
 
     let rx = broker
-        .try_register(sample_b2b_express_prompt("express-manual-1"))
+        .try_register(
+            sample_b2b_express_prompt("express-manual-1"),
+            B2bExpressPromptSettings::default(),
+        )
         .expect("register prompt");
     let status = runtime.idle_status().await.expect("idle status");
     assert!(!status.idle);
@@ -336,20 +337,20 @@ async fn runtime_b2b_express_prompt_resolves_manually_and_tracks_idle() {
 
 #[tokio::test]
 async fn runtime_prompt_auto_policy_resolves_prompt() {
-    let policy = StkPromptPolicy {
-        timeout: Duration::from_secs(2),
+    let settings = StkPromptSettings {
+        timeout_secs: 2,
         auto_response: Some(AutoStkResponse::Accepted {
             pin: "4321".to_string(),
         }),
-        auto_response_delay: Duration::from_millis(10),
+        auto_response_delay_secs: 0,
     };
-    let mut runtime = Runtime::start(RuntimeConfig::memory().with_stk_prompt(policy))
+    let mut runtime = Runtime::start(RuntimeConfig::memory())
         .await
         .expect("start runtime");
 
     let rx = runtime
         .prompt_broker()
-        .try_register(sample_prompt("auto-1"))
+        .try_register(sample_prompt("auto-1"), settings)
         .expect("register auto prompt");
 
     let response = tokio::time::timeout(Duration::from_secs(1), rx)
@@ -395,7 +396,7 @@ async fn runtime_idle_status_tracks_activity_and_prompts() {
 
     runtime
         .prompt_broker()
-        .try_register(sample_prompt("idle-prompt"))
+        .try_register(sample_prompt("idle-prompt"), StkPromptSettings::default())
         .expect("register prompt");
     let with_prompt = runtime.idle_status().await.expect("prompt status");
     assert!(!with_prompt.idle);
@@ -435,7 +436,6 @@ async fn runtime_sandbox_flows_emit_events_and_shutdown_cleans_up() {
                 "input": {
                     "business_id": business_id,
                     "name": "Sandbox Project",
-                    "callback_url": null,
                     "simulation_mode": "Realistic",
                     "stk_delay": 0,
                     "txn_delay": 0,

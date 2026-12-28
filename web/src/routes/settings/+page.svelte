@@ -2,8 +2,10 @@
 	import * as Tabs from '$lib/components/ui/tabs';
 	import TransactionCostsTab from '$lib/components/settings/TransactionCostsTab.svelte';
 	import McpSettings from '$lib/components/settings/McpSettings.svelte';
+	import PromptSettings from '$lib/components/settings/PromptSettings.svelte';
 	import DangerAction from '$lib/components/shared/DangerAction.svelte';
 	import * as Card from '$lib/components/ui/card';
+	import { Input } from '$lib/components/ui/input';
 	import { toast } from 'svelte-sonner';
 	import { clearAllData, LogLevel, Theme } from '$lib/api';
 	import KeymapRow from '$lib/components/keymap/KeymapRow.svelte';
@@ -12,7 +14,7 @@
 	import * as Select from '$lib/components/ui/select/index.js';
 	import * as Item from '$lib/components/ui/item/index.js';
 	import { settings } from '$lib/stores/settings';
-	import { ArrowRight, MoonIcon, ScrollText, SunIcon, TestTubeDiagonal } from 'lucide-svelte';
+	import { ArrowRight, MoonIcon, ScrollText, SunIcon, TestTubeDiagonal, Timer } from 'lucide-svelte';
 
 	const keymapManager = getKeymapManager();
 	const allKeymapActions = getAllKeymapActionsStore();
@@ -36,6 +38,11 @@
 		keymapManager.resetAllKeybindings();
 		toast.info('All keybindings have been reset to default.');
 	}
+
+	async function handleTxnDelayChange(event: Event) {
+		const value = Math.max(0, Number((event.currentTarget as HTMLInputElement).value) || 0);
+		await settings.set({ txn_delay: value });
+	}
 </script>
 
 <div class="p-4">
@@ -44,10 +51,14 @@
 	<Tabs.Root value="general" class="w-full">
 		<Tabs.List>
 			<Tabs.Trigger value="general">General</Tabs.Trigger>
+			<Tabs.Trigger value="prompts">Prompts</Tabs.Trigger>
 			<Tabs.Trigger value="transaction-costs">Transaction Costs</Tabs.Trigger>
 			<Tabs.Trigger value="keymaps">Keymaps</Tabs.Trigger>
 			<!-- Add other settings tabs here -->
 		</Tabs.List>
+		<Tabs.Content value="prompts">
+			<PromptSettings />
+		</Tabs.Content>
 		<Tabs.Content value="keymaps">
 			<Card.Root>
 				<Card.Header>
@@ -144,6 +155,28 @@
 							</Select.Root>
 						</Item.Actions>
 						<Item.Actions />
+					</Item.Root>
+					<!-- transaction engine delay -->
+					<Item.Root variant="outline">
+						<Item.Media>
+							<Timer />
+						</Item.Media>
+						<Item.Content>
+							<Item.Title>Transaction engine delay</Item.Title>
+							<Item.Description>
+								Default synthetic delay in seconds before transaction engine tasks execute.
+								Projects can override this value.
+							</Item.Description>
+						</Item.Content>
+						<Item.Actions>
+							<Input
+								type="number"
+								min="0"
+								value={$settings.txn_delay ?? 0}
+								onchange={handleTxnDelayChange}
+								class="w-28"
+							/>
+						</Item.Actions>
 					</Item.Root>
 					<!-- MCP server -->
 					<McpSettings />

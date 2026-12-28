@@ -220,10 +220,14 @@ impl PpgAsyncRequest for B2bExpressCheckout {
             requested_at: Utc::now(),
         };
 
+        let global_settings = state.context.settings.get().await;
+        let prompt_settings = self
+            .project
+            .effective_b2b_express_prompt(&global_settings);
         let rx = match state
             .context
             .b2b_express_prompts
-            .try_register(prompt.clone())
+            .try_register(prompt.clone(), prompt_settings.clone())
         {
             Ok(rx) => rx,
             Err(error) => return Err(B2bExpressResultCode::Internal(error)),
@@ -244,7 +248,7 @@ impl PpgAsyncRequest for B2bExpressCheckout {
             )));
         }
 
-        let broker_timeout = state.context.b2b_express_prompts.timeout();
+        let broker_timeout = Duration::from_secs(prompt_settings.timeout_secs as u64);
         let result_code = match tokio::time::timeout(broker_timeout, rx).await {
             Ok(Ok(response)) => match response {
                 B2bExpressPromptResponse::Accepted { operator_id, pin } => {
@@ -325,11 +329,13 @@ impl B2bExpressCheckout {
         state: &ApiState,
     ) -> Result<B2bExpressResultCode, B2bExpressResultCode> {
         let db = &state.context.db;
+        let global_settings = state.context.settings.get().await;
+        let txn_delay = self.project.effective_txn_delay(&global_settings);
         let transfer_result = state
             .context
             .transfer(TransferConfig {
                 identifiers: self.ids.clone(),
-                delay: Duration::from_secs(self.project.txn_delay as u64),
+                delay: Duration::from_secs(txn_delay as u64),
                 source: Some(self.sender_mmf.account_id),
                 destination: self.recipient_utility.account_id,
                 amount: self.amount,

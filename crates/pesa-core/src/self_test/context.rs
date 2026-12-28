@@ -8,6 +8,7 @@ use crate::{
         },
         stkpush::ui::{PendingStkPrompt, StkPromptBroker, UserResponse},
     },
+    settings::models::{B2bExpressPromptSettings, StkPromptSettings},
 };
 use anyhow::{Context, anyhow};
 use dashmap::DashMap;
@@ -39,6 +40,7 @@ impl StkPromptBroker for TestStkPromptBroker {
     fn try_register(
         &self,
         prompt: PendingStkPrompt,
+        _settings: StkPromptSettings,
     ) -> anyhow::Result<oneshot::Receiver<UserResponse>> {
         let checkout_id = prompt.checkout_id.clone();
         if self.pending.contains_key(&checkout_id) {
@@ -69,10 +71,6 @@ impl StkPromptBroker for TestStkPromptBroker {
             .map(|entry| entry.value().0.clone())
             .collect()
     }
-
-    fn timeout(&self) -> Duration {
-        Duration::from_secs(30)
-    }
 }
 
 #[derive(Default)]
@@ -90,6 +88,7 @@ impl B2bExpressPromptBroker for TestB2bExpressPromptBroker {
     fn try_register(
         &self,
         prompt: PendingB2bExpressPrompt,
+        _settings: B2bExpressPromptSettings,
     ) -> anyhow::Result<oneshot::Receiver<B2bExpressPromptResponse>> {
         let request_ref_id = prompt.request_ref_id.clone();
         if self.pending.contains_key(&request_ref_id) {
@@ -129,10 +128,6 @@ impl B2bExpressPromptBroker for TestB2bExpressPromptBroker {
             .iter()
             .map(|entry| entry.value().0.clone())
             .collect()
-    }
-
-    fn timeout(&self) -> Duration {
-        Duration::from_secs(30)
     }
 }
 

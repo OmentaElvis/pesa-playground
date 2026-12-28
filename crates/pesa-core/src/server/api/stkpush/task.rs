@@ -339,7 +339,13 @@ impl PpgAsyncRequest for Stkpush {
             requested_at: Utc::now(),
         };
 
-        let rx = match state.context.stk_prompts.try_register(prompt) {
+        let global_settings = state.context.settings.get().await;
+        let prompt_settings = self.project.effective_stk_prompt(&global_settings);
+        let rx = match state
+            .context
+            .stk_prompts
+            .try_register(prompt, prompt_settings.clone())
+        {
             Ok(rx) => rx,
             Err(_) => {
                 // another task is handling the user, stop moving too fast
@@ -369,7 +375,7 @@ impl PpgAsyncRequest for Stkpush {
                 .await;
         }
 
-        let broker_timeout = state.context.stk_prompts.timeout();
+        let broker_timeout = Duration::from_secs(prompt_settings.timeout_secs as u64);
         let status = match tokio::time::timeout(broker_timeout, rx).await {
             Ok(Ok(value)) => match value {
                 UserResponse::Accepted { pin } => {

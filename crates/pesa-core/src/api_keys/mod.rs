@@ -159,10 +159,11 @@ mod tests {
         let project_input = CreateProject {
             business_id: business.id,
             name: "Test Project".to_string(),
-            callback_url: None,
             simulation_mode: SimulationMode::Realistic,
             stk_delay: 0,
-            txn_delay: 0,
+            txn_delay: Some(0),
+            stk_prompt: None,
+            b2b_express_prompt: None,
             prefix: None,
         };
         let project = Project::create(&db.conn, project_input).await.unwrap();

@@ -183,11 +183,13 @@ impl PpgAsyncRequest for B2C {
             ));
         }
 
+        let global_settings = state.context.settings.get().await;
+        let txn_delay = self.project.effective_txn_delay(&global_settings);
         let (transaction, events) = state
             .context
             .transfer(TransferConfig {
                 identifiers: self.ids.clone(),
-                delay: Duration::from_secs(self.project.txn_delay as u64),
+                delay: Duration::from_secs(txn_delay as u64),
                 source: Some(self.utility_account.account_id),
                 destination: self.user.account_id,
                 amount: self.amount,

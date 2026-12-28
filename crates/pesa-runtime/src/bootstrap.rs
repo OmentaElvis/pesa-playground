@@ -85,8 +85,6 @@ pub struct ProjectBootstrap {
     #[serde(default)]
     pub name: Option<String>,
     #[serde(default)]
-    pub callback_url: Option<String>,
-    #[serde(default)]
     pub prefix: Option<String>,
     #[serde(default)]
     pub simulation_mode: Option<String>,
@@ -194,11 +192,10 @@ pub struct BootstrapProjectResult {
     pub id: u32,
     pub name: String,
     pub business_id: u32,
-    pub callback_url: Option<String>,
     pub prefix: Option<String>,
     pub simulation_mode: String,
     pub stk_delay: u32,
-    pub txn_delay: u32,
+    pub txn_delay: Option<u32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -423,10 +420,6 @@ impl BootstrapConfig {
 
         if let Some(value) = get("PESA_PROJECT_NAME") {
             config.project.get_or_insert_default().name = Some(value);
-            flat_present = true;
-        }
-        if let Some(value) = get("PESA_CALLBACK_URL") {
-            config.project.get_or_insert_default().callback_url = Some(value);
             flat_present = true;
         }
         if let Some(value) = get("PESA_PROJECT_PREFIX") {
@@ -725,9 +718,6 @@ impl ProjectBootstrap {
         if other.name.is_some() {
             self.name = other.name;
         }
-        if other.callback_url.is_some() {
-            self.callback_url = other.callback_url;
-        }
         if other.prefix.is_some() {
             self.prefix = other.prefix;
         }
@@ -994,18 +984,17 @@ impl Runtime {
             Some(existing) => {
                 let update = UpdateProject {
                     name: None,
-                    callback_url: project_config.callback_url.clone(),
                     simulation_mode: project_config
                         .simulation_mode
                         .as_deref()
                         .map(parse_simulation_mode)
                         .transpose()?,
                     stk_delay: project_config.stk_delay,
-                    txn_delay: project_config.txn_delay,
+                    txn_delay: project_config.txn_delay.map(Some),
                     prefix: project_config.prefix.clone(),
+                    ..Default::default()
                 };
-                if update.callback_url.is_some()
-                    || update.simulation_mode.is_some()
+                if update.simulation_mode.is_some()
                     || update.stk_delay.is_some()
                     || update.txn_delay.is_some()
                     || update.prefix.is_some()
@@ -1020,10 +1009,11 @@ impl Runtime {
                     CreateProject {
                         business_id: business.id,
                         name: project_name,
-                        callback_url: project_config.callback_url.clone(),
                         simulation_mode,
                         stk_delay: project_config.stk_delay.unwrap_or(0),
-                        txn_delay: project_config.txn_delay.unwrap_or(0),
+                        txn_delay: project_config.txn_delay,
+                        stk_prompt: None,
+                        b2b_express_prompt: None,
                         prefix: project_config.prefix.clone(),
                     },
                     credentials,
@@ -1133,7 +1123,6 @@ impl Runtime {
                 id: project.id,
                 name: project.name,
                 business_id: project.business_id,
-                callback_url: project.callback_url,
                 prefix: project.prefix,
                 simulation_mode: project.simulation_mode.to_string(),
                 stk_delay: project.stk_delay,
@@ -1296,7 +1285,6 @@ mod tests {
             },
             "project": {
                 "name": "Boot Project",
-                "callbackUrl": "http://example.test/callback",
                 "prefix": "boot_",
                 "simulationMode": "AlwaysSuccess",
                 "credentials": {
@@ -1334,10 +1322,6 @@ mod tests {
         assert_eq!(result.credentials.till_number, Some(600124));
         assert_eq!(result.project.name, "Boot Project");
         assert_eq!(result.project.simulation_mode, "AlwaysSuccess");
-        assert_eq!(
-            result.project.callback_url.as_deref(),
-            Some("http://example.test/callback")
-        );
         let sandbox = result.sandbox.unwrap();
         assert!(sandbox.port > 0);
         assert_eq!(result.users.len(), 2);

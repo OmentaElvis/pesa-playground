@@ -158,11 +158,13 @@ impl PpgAsyncRequest for B2B {
     ) -> Result<Self::CallbackPayload, Self::Error> {
         let db = &state.context.db;
 
+        let global_settings = state.context.settings.get().await;
+        let txn_delay = self.project.effective_txn_delay(&global_settings);
         let transfer_result = state
             .context
             .transfer(TransferConfig {
                 identifiers: self.ids.clone(),
-                delay: Duration::from_secs(self.project.txn_delay as u64),
+                delay: Duration::from_secs(txn_delay as u64),
                 source: Some(self.sender_mmf.account_id),
                 destination: self.recipient_utility.account_id,
                 amount: self.amount,

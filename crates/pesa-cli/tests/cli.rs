@@ -232,7 +232,7 @@ async fn headless_server_action_event_and_stk_flow() {
     assert!(business_id > 0);
 
     let project_args = format!(
-        r#"{{"input":{{"business_id":{business_id},"name":"Proj","callback_url":null,"simulation_mode":"Realistic","stk_delay":0,"txn_delay":0,"prefix":null}}}}"#
+        r#"{{"input":{{"business_id":{business_id},"name":"Proj","simulation_mode":"Realistic","stk_delay":0,"txn_delay":0,"prefix":null}}}}"#
     );
     let project = json_attached(
         &url,

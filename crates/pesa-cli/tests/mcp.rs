@@ -320,7 +320,6 @@ async fn headless_mcp_stdio_flow_and_token_surface() {
                 "input": {
                     "business_id": business_id,
                     "name": "MCP Project",
-                    "callback_url": null,
                     "simulation_mode": "Realistic",
                     "stk_delay": 0,
                     "txn_delay": 0,

@@ -84,10 +84,11 @@ mod tests {
         let project_input = CreateProject {
             business_id: business.id,
             name: "Test Project".to_string(),
-            callback_url: Some("https://example.com/callback".to_string()),
             simulation_mode: crate::projects::SimulationMode::Realistic,
             stk_delay: 1000,
-            txn_delay: 0,
+            txn_delay: Some(0),
+            stk_prompt: None,
+            b2b_express_prompt: None,
             prefix: Some("TEST".to_string()),
         };
         let project = Project::create(db, project_input).await.unwrap();

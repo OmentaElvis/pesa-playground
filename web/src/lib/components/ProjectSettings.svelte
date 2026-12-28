@@ -8,7 +8,6 @@
 	import * as InputGroup from "$lib/components/ui/input-group/index.js";
 
 	import {
-		Globe,
 		Code,
 		Timer,
 		Tag,
@@ -16,18 +15,30 @@
 		SaveIcon,
 		MonitorCog,
 		AlarmClock,
-
-		DollarSign
-
+		DollarSign,
+		MessageSquare,
+		SlidersHorizontal
 	} from 'lucide-svelte';
-	import { getProject, updateProject, deleteProject } from '$lib/api';
-	import type { ProjectDetails, UpdateProjectData } from '$lib/api';
-	import { onMount } from 'svelte';
+	import { updateProject, deleteProject } from '$lib/api';
+	import type {
+		B2bExpressPromptSettings,
+		ProjectDetails,
+		StkPromptSettings,
+		UpdateProjectData
+	} from '$lib/api';
+	import { get } from 'svelte/store';
 	import { page } from '$app/state';
 	import { toast } from 'svelte-sonner';
 	import { goto } from '$app/navigation';
 	import DangerAction from './shared/DangerAction.svelte';
 	import CardFooter from './ui/card/card-footer.svelte';
+	import { Switch } from '$lib/components/ui/switch';
+	import PromptSettingsEditor from './settings/PromptSettingsEditor.svelte';
+	import { settings } from '$lib/stores/settings';
+	import {
+		defaultB2bExpressPromptSettings,
+		defaultStkPromptSettings
+	} from '$lib/prompts';
 
 	let { project = $bindable() }: {project: ProjectDetails} = $props();
 	let id = $derived(Number(page.params.id));
@@ -36,6 +47,72 @@
 	let originalData: ProjectDetails = project;
 	let saving = $state(false);
 	let error = $state('');
+	const initialGlobalSettings = get(settings);
+	let stkPromptOverride = $state(project.stk_prompt != null);
+	let stkPromptSettings = $state<StkPromptSettings>(
+		project.stk_prompt ?? initialGlobalSettings.stk_prompt ?? defaultStkPromptSettings()
+	);
+	let b2bExpressPromptOverride = $state(project.b2b_express_prompt != null);
+	let b2bExpressPromptSettings = $state<B2bExpressPromptSettings>(
+		project.b2b_express_prompt ??
+			initialGlobalSettings.b2b_express_prompt ??
+			defaultB2bExpressPromptSettings()
+	);
+	let txnDelayOverride = $state(project.txn_delay != null);
+	let txnDelayValue = $state<number>(
+		project.txn_delay ?? initialGlobalSettings.txn_delay ?? 0
+	);
+
+	function handleTxnDelayOverrideChange(checked: boolean) {
+		txnDelayOverride = checked;
+		if (checked && project.txn_delay == null) {
+			txnDelayValue = get(settings).txn_delay ?? 0;
+		}
+	}
+
+	function handleStkOverrideChange(checked: boolean) {
+		stkPromptOverride = checked;
+		if (checked && project.stk_prompt == null) {
+			stkPromptSettings = {
+				...(get(settings).stk_prompt ?? defaultStkPromptSettings())
+			};
+		}
+	}
+
+	function handleB2bExpressOverrideChange(checked: boolean) {
+		b2bExpressPromptOverride = checked;
+		if (checked && project.b2b_express_prompt == null) {
+			b2bExpressPromptSettings = {
+				...(get(settings).b2b_express_prompt ?? defaultB2bExpressPromptSettings())
+			};
+		}
+	}
+
+	function handleStkPromptChange(
+		event: CustomEvent<StkPromptSettings | B2bExpressPromptSettings>
+	) {
+		stkPromptSettings = event.detail as StkPromptSettings;
+	}
+
+	function handleB2bExpressPromptChange(
+		event: CustomEvent<StkPromptSettings | B2bExpressPromptSettings>
+	) {
+		b2bExpressPromptSettings = event.detail as B2bExpressPromptSettings;
+	}
+
+	let currentStkPrompt = $derived(stkPromptOverride ? stkPromptSettings : null);
+	let currentB2bExpressPrompt = $derived(
+		b2bExpressPromptOverride ? b2bExpressPromptSettings : null
+	);
+	let stkPromptChanged = $derived(
+		JSON.stringify(currentStkPrompt ?? null) !== JSON.stringify(project.stk_prompt ?? null)
+	);
+	let b2bExpressPromptChanged = $derived(
+		JSON.stringify(currentB2bExpressPrompt ?? null) !==
+			JSON.stringify(project.b2b_express_prompt ?? null)
+	);
+	let currentTxnDelay = $derived(txnDelayOverride ? txnDelayValue : null);
+	let txnDelayChanged = $derived((currentTxnDelay ?? null) !== (project.txn_delay ?? null));
 
 	async function handleSave() {
 		if (!project.name?.trim()) {
@@ -53,17 +130,20 @@
 			if (project.name !== originalData.name) {
 				updatePayload.name = project.name;
 			}
-			if (project.callback_url !== originalData.callback_url) {
-				updatePayload.callback_url = project.callback_url;
-			}
 			if (project.simulation_mode !== originalData.simulation_mode) {
 				updatePayload.simulation_mode = project.simulation_mode;
 			}
 			if (project.stk_delay !== originalData.stk_delay) {
 				updatePayload.stk_delay = project.stk_delay;
 			}
-			if (project.txn_delay !== originalData.txn_delay) {
-				updatePayload.txn_delay = project.txn_delay;
+			if (txnDelayChanged) {
+				updatePayload.txn_delay = currentTxnDelay;
+			}
+			if (stkPromptChanged) {
+				updatePayload.stk_prompt = currentStkPrompt;
+			}
+			if (b2bExpressPromptChanged) {
+				updatePayload.b2b_express_prompt = currentB2bExpressPrompt;
 			}
 			if (project.prefix !== originalData.prefix) {
 				updatePayload.prefix = project.prefix;
@@ -71,6 +151,12 @@
 
 			if (Object.keys(updatePayload).length > 0) {
 				await updateProject(id, updatePayload);
+				project = {
+					...project,
+					txn_delay: currentTxnDelay,
+					stk_prompt: currentStkPrompt,
+					b2b_express_prompt: currentB2bExpressPrompt
+				};
 				originalData = { ...project };
 			}
 
@@ -98,16 +184,17 @@
 	// Check if form has unsaved changes
 	let hasChanges = $derived(
 		project.name !== originalData?.name ||
-			project.callback_url !== originalData?.callback_url ||
 			project.simulation_mode !== originalData?.simulation_mode ||
 			project.stk_delay !== originalData?.stk_delay ||
-			project.txn_delay !== originalData?.txn_delay ||
-			project.prefix !== originalData?.prefix
+			project.prefix !== originalData?.prefix ||
+			txnDelayChanged ||
+			stkPromptChanged ||
+			b2bExpressPromptChanged
 	);
 
 	// Form validation
 	let isValid = $derived.by(() => {
-	  return (project.name?.trim() && project.stk_delay >= 0 && project.txn_delay >= 0)
+	  return (project.name?.trim() && project.stk_delay >= 0 && txnDelayValue >= 0)
 	});
 </script>
 
@@ -140,25 +227,6 @@
 						/>
 						<p class="text-xs text-muted-foreground">A friendly name for your project</p>
 					</div>
-
-					<!-- Callback URL -->
-					<Item.Root variant="outline">
-						<Item.Media>
-							<Globe />
-						</Item.Media>
-						<Item.Content>
-							<Item.Title>Callback URL (deprecated)</Item.Title>
-							<Item.Description>Where we'll send payment notifications for stkpush.</Item.Description>
-						</Item.Content>
-						<Item.Footer>
-							<Input
-								id="callback-url"
-								bind:value={project.callback_url}
-								placeholder="http://localhost:5001/callback"
-								class="w-full"
-							/>
-						</Item.Footer>
-					</Item.Root>
 
 					<!-- Custom Prefix -->
 					<Item.Root variant="outline">
@@ -200,6 +268,65 @@
 						</Item.Actions>
 					</Item.Root>
 
+					<!-- STK prompt settings -->
+					<Item.Root variant="outline">
+						<Item.Media>
+							<MessageSquare />
+						</Item.Media>
+						<Item.Content>
+							<Item.Title>Override global STK prompt settings</Item.Title>
+							<Item.Description>
+								By default this project uses the global STK prompt timeout and auto-response
+								settings. Enable this override to configure project-specific behavior.
+							</Item.Description>
+						</Item.Content>
+						<Item.Actions>
+							<Switch
+								checked={stkPromptOverride}
+								onCheckedChange={handleStkOverrideChange}
+							/>
+						</Item.Actions>
+					</Item.Root>
+					{#if stkPromptOverride}
+						<div class="rounded-md border p-4">
+							<PromptSettingsEditor
+								kind="stk"
+								settings={stkPromptSettings}
+								on:change={handleStkPromptChange}
+							/>
+						</div>
+					{/if}
+
+					<!-- B2B Express prompt settings -->
+					<Item.Root variant="outline">
+						<Item.Media>
+							<SlidersHorizontal />
+						</Item.Media>
+						<Item.Content>
+							<Item.Title>Override global B2B Express prompt settings</Item.Title>
+							<Item.Description>
+								By default this project uses the global B2B Express prompt timeout and
+								auto-response settings. Enable this override to configure project-specific
+								behavior.
+							</Item.Description>
+						</Item.Content>
+						<Item.Actions>
+							<Switch
+								checked={b2bExpressPromptOverride}
+								onCheckedChange={handleB2bExpressOverrideChange}
+							/>
+						</Item.Actions>
+					</Item.Root>
+					{#if b2bExpressPromptOverride}
+						<div class="rounded-md border p-4">
+							<PromptSettingsEditor
+								kind="b2b"
+								settings={b2bExpressPromptSettings}
+								on:change={handleB2bExpressPromptChange}
+							/>
+						</div>
+					{/if}
+
 					<!-- STK Delay -->
 					<Item.Root variant="outline">
 						<Item.Media>
@@ -222,19 +349,46 @@
 							<DollarSign />
 						</Item.Media>
 						<Item.Content>
-							<Item.Title>Transaction schedule delay</Item.Title>
-							<Item.Description >
-								Introduces a delay in transaction processing, allowing you to test the Transaction Status API in scenarios where transactions are not instantaneous.
-								A non-zero value simulates a slower transaction.
+							<Item.Title>Override global transaction engine delay</Item.Title>
+							<Item.Description>
+								By default this project uses the global transaction engine delay. Enable this
+								override to configure a project-specific synthetic delay for transaction engine
+								tasks.
 							</Item.Description>
 						</Item.Content>
 						<Item.Actions>
-							<InputGroup.Root>
-						    <InputGroup.Input placeholder="" type="number" min="0" max="30" bind:value={project.txn_delay} />
-						    <InputGroup.Addon align="inline-end">seconds</InputGroup.Addon>
-						  </InputGroup.Root>
+							<Switch
+								checked={txnDelayOverride}
+								onCheckedChange={handleTxnDelayOverrideChange}
+							/>
 						</Item.Actions>
 					</Item.Root>
+					{#if txnDelayOverride}
+						<Item.Root variant="outline">
+							<Item.Media>
+								<Timer />
+							</Item.Media>
+							<Item.Content>
+								<Item.Title>Transaction schedule delay</Item.Title>
+								<Item.Description>
+									Introduces a delay in transaction processing, allowing you to test the
+									Transaction Status API in scenarios where transactions are not instantaneous.
+								</Item.Description>
+							</Item.Content>
+							<Item.Actions>
+								<InputGroup.Root>
+									<InputGroup.Input
+										placeholder=""
+										type="number"
+										min="0"
+										max="30"
+										bind:value={txnDelayValue}
+									/>
+									<InputGroup.Addon align="inline-end">seconds</InputGroup.Addon>
+								</InputGroup.Root>
+							</Item.Actions>
+						</Item.Root>
+					{/if}
 
 				</CardContent>
 				<CardFooter>

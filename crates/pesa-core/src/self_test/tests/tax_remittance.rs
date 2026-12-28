@@ -349,10 +349,11 @@ impl TestStep for TaxRemittanceTest {
             CreateProject {
                 business_id: kra_business.id,
                 name: "KRA Project".to_string(),
-                callback_url: None,
                 simulation_mode: SimulationMode::Realistic,
                 stk_delay: 0,
-                txn_delay: 0,
+                txn_delay: Some(0),
+                stk_prompt: None,
+                b2b_express_prompt: None,
                 prefix: None,
             },
         )

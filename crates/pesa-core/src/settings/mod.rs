@@ -152,6 +152,9 @@ mod tests {
             encryption_keys: None,
             custom_keymaps: None,
             mcp_enabled: true,
+            stk_prompt: Default::default(),
+            b2b_express_prompt: Default::default(),
+            txn_delay: 0,
         };
         let content = serde_json::to_string_pretty(&custom_settings).unwrap();
         tokio::fs::write(&path, content).await.unwrap();
@@ -200,6 +203,9 @@ mod tests {
             encryption_keys: None,
             custom_keymaps: None,
             mcp_enabled: false,
+            stk_prompt: Default::default(),
+            b2b_express_prompt: Default::default(),
+            txn_delay: 0,
         };
 
         manager.set(new_settings.clone()).await.unwrap();

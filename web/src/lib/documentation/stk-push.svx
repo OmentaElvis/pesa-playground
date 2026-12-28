@@ -162,3 +162,7 @@ This simulates the scenario where the STK Push cannot be delivered to the custom
 
 - **Action:** Click the "Simulate Offline" button on the STK prompt.
 - **Result:** Your `CallBackURL` will receive a failure callback with a `ResultCode` indicating that the user is unavailable or their device is unreachable.
+
+### Automatic Prompt Responses
+
+Prompt behavior can be configured globally in Settings under Prompts, or overridden for a project in Project Settings. The timeout controls how long a prompt waits for a response, and the auto-response delay controls how long to wait before applying an automatic response. Manual mode keeps prompts interactive.

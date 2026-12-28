@@ -3,8 +3,10 @@ pub use sea_orm_migration::prelude::*;
 pub mod sqlite_helpers;
 pub use sqlite_helpers::{AddForeignKeyBuilder, DropForeignKeyBuilder};
 
+mod add_project_prompt_settings;
 mod add_stk_push_requests;
 mod initial_schema;
+mod make_project_txn_delay_nullable;
 
 pub struct Migrator;
 #[cfg(test)]
@@ -16,6 +18,8 @@ impl MigratorTrait for Migrator {
         vec![
             Box::new(initial_schema::Migration),
             Box::new(add_stk_push_requests::Migration),
+            Box::new(add_project_prompt_settings::Migration),
+            Box::new(make_project_txn_delay_nullable::Migration),
         ]
     }
 }

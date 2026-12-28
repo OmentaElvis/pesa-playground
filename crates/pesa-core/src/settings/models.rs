@@ -11,6 +11,74 @@ pub struct EncryptionKeys {
     pub private_key: String,
 }
 
+pub const DEFAULT_PROMPT_TIMEOUT_SECS: u32 = 30;
+
+fn default_prompt_timeout_secs() -> u32 {
+    DEFAULT_PROMPT_TIMEOUT_SECS
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AutoStkResponse {
+    Accepted { pin: String },
+    Cancelled,
+    Offline,
+    Timeout,
+    Failed(String),
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema)]
+pub struct StkPromptSettings {
+    #[serde(default = "default_prompt_timeout_secs")]
+    pub timeout_secs: u32,
+    #[serde(default)]
+    pub auto_response: Option<AutoStkResponse>,
+    #[serde(default)]
+    pub auto_response_delay_secs: u32,
+}
+
+impl Default for StkPromptSettings {
+    fn default() -> Self {
+        Self {
+            timeout_secs: DEFAULT_PROMPT_TIMEOUT_SECS,
+            auto_response: None,
+            auto_response_delay_secs: 0,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AutoB2bExpressResponse {
+    Accepted { operator_id: String, pin: String },
+    Cancelled,
+    Timeout,
+    MissingNominatedNumber,
+    MerchantKycFail,
+    NetworkError,
+    UssdException,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema)]
+pub struct B2bExpressPromptSettings {
+    #[serde(default = "default_prompt_timeout_secs")]
+    pub timeout_secs: u32,
+    #[serde(default)]
+    pub auto_response: Option<AutoB2bExpressResponse>,
+    #[serde(default)]
+    pub auto_response_delay_secs: u32,
+}
+
+impl Default for B2bExpressPromptSettings {
+    fn default() -> Self {
+        Self {
+            timeout_secs: DEFAULT_PROMPT_TIMEOUT_SECS,
+            auto_response: None,
+            auto_response_delay_secs: 0,
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, JsonSchema)]
 pub struct AppSettings {
     #[serde(default = "default_theme")]
@@ -21,6 +89,12 @@ pub struct AppSettings {
     pub custom_keymaps: Option<HashMap<String, String>>,
     #[serde(default)]
     pub mcp_enabled: bool,
+    #[serde(default)]
+    pub stk_prompt: StkPromptSettings,
+    #[serde(default)]
+    pub b2b_express_prompt: B2bExpressPromptSettings,
+    #[serde(default)]
+    pub txn_delay: u32,
 }
 
 fn default_theme() -> Theme {
@@ -35,6 +109,9 @@ impl Default for AppSettings {
             encryption_keys: None,
             custom_keymaps: None,
             mcp_enabled: false,
+            stk_prompt: StkPromptSettings::default(),
+            b2b_express_prompt: B2bExpressPromptSettings::default(),
+            txn_delay: 0,
         }
     }
 }

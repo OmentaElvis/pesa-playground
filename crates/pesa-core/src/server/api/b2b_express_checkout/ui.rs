@@ -1,10 +1,9 @@
 use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use std::time::Duration;
 use tokio::sync::oneshot;
 
-use crate::AppContext;
+use crate::{AppContext, settings::models::B2bExpressPromptSettings};
 
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -44,6 +43,7 @@ pub trait B2bExpressPromptBroker: Send + Sync {
     fn try_register(
         &self,
         prompt: PendingB2bExpressPrompt,
+        settings: B2bExpressPromptSettings,
     ) -> anyhow::Result<oneshot::Receiver<B2bExpressPromptResponse>>;
     /// Resolve a pending prompt. Returns true when this call won the first-resolution race.
     fn resolve(
@@ -55,8 +55,6 @@ pub trait B2bExpressPromptBroker: Send + Sync {
     fn remove(&self, request_ref_id: &str);
     /// List prompts that are currently waiting for a response.
     fn list_pending(&self) -> Vec<PendingB2bExpressPrompt>;
-    /// Maximum time the B2B Express flow waits for a prompt response.
-    fn timeout(&self) -> Duration;
 }
 
 pub async fn resolve_b2b_express_prompt(

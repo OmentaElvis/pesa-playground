@@ -118,7 +118,7 @@ impl TestStep for TransactionStatusQueryTest {
             &context.app_context.db,
             project.id,
             UpdateProject {
-                txn_delay: Some(3),
+                txn_delay: Some(Some(3)),
                 ..Default::default()
             },
         )
@@ -155,7 +155,7 @@ impl TestStep for TransactionStatusQueryTest {
             &context.app_context.db,
             project.id,
             UpdateProject {
-                txn_delay: Some(0),
+                txn_delay: Some(Some(0)),
                 ..Default::default()
             },
         )

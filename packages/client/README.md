@@ -114,7 +114,6 @@ export PESA_SHORTCODE=600001
 export PESA_CONSUMER_KEY=fixed-consumer-key
 export PESA_CONSUMER_SECRET=fixed-consumer-secret
 export PESA_PASSKEY=fixed-passkey
-export PESA_CALLBACK_URL=http://127.0.0.1:4000/mpesa/callback
 export PESA_SANDBOX_PORT=8100
 export PESA_USER_COUNT=2
 export PESA_FIRST_USER_PHONE=254700000111
@@ -609,6 +608,8 @@ test.describe("checkout", () => {
 ```
 
 ## STK prompts
+
+Prompt behavior can be configured globally in Pesa Playground settings or overridden per project. When an automatic STK or B2B Express response is configured, the runtime resolves matching prompts without waiting for a test client handler or UI interaction.
 
 When a realistic project receives an STK push, the runtime emits `stk_push` and waits for a prompt response. Use `pesa.stk.onPrompt(handler)` to register a handler for each prompt. It returns an unsubscribe function.
 

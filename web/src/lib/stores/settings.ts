@@ -1,5 +1,9 @@
 import { writable, type Writable } from 'svelte/store';
 import { type AppSettings, LogLevel, Theme, setSettings, listen } from '$lib/api';
+import {
+	defaultB2bExpressPromptSettings,
+	defaultStkPromptSettings
+} from '$lib/prompts';
 import { toast } from 'svelte-sonner';
 
 // Default settings
@@ -7,7 +11,10 @@ export const defaultAppSettings: AppSettings = {
 	theme: Theme.System,
 	server_log_level: LogLevel.Info,
 	custom_keymaps: null,
-	mcp_enabled: false
+	mcp_enabled: false,
+	stk_prompt: defaultStkPromptSettings(),
+	b2b_express_prompt: defaultB2bExpressPromptSettings(),
+	txn_delay: 0
 };
 
 type SettingsStore = Writable<AppSettings> & {

@@ -202,7 +202,6 @@ describe("Pesa Playground test client", () => {
     const callback = await startCallbackServer();
     const pesa = await startPesa({
       pesaBin: runtimeBinary,
-      project: { callbackUrl: callback.url },
     });
     try {
       const user = await pesa.createUser({
@@ -258,7 +257,6 @@ describe("Pesa Playground test client", () => {
     const callback = await startCallbackServer();
     const pesa = await startPesa({
       pesaBin: runtimeBinary,
-      project: { callbackUrl: callback.url },
     });
     try {
       const user = await pesa.createUser({
@@ -322,7 +320,6 @@ describe("Pesa Playground test client", () => {
     const callback = await startCallbackServer();
     const pesa = await startPesa({
       pesaBin: runtimeBinary,
-      project: { callbackUrl: callback.url },
     });
     try {
       const initial = await pesa.idle();
@@ -387,7 +384,6 @@ describe("Pesa Playground test client", () => {
     const callback = await startCallbackServer();
     const pesa = await startPesa({
       pesaBin: runtimeBinary,
-      project: { callbackUrl: callback.url },
     });
     try {
       const user = await pesa.createUser({
@@ -518,6 +514,74 @@ describe("Pesa Playground test client", () => {
     }
   });
 
+  test("applies global and project prompt settings", async () => {
+    const callback = await startCallbackServer();
+    const pesa = await startPesa({ pesaBin: runtimeBinary });
+    try {
+      const user = await pesa.createUser({
+        name: "Settings User",
+        phone: "254700000110",
+        balance: 500,
+        pin: "4321",
+      });
+
+      const settings = await pesa.getSettings();
+      await pesa.setSettings({
+        ...settings,
+        stk_prompt: {
+          timeout_secs: 5,
+          auto_response: { accepted: { pin: "4321" } },
+          auto_response_delay_secs: 0,
+        },
+      });
+
+      const accepted = await sendStkPush({
+        sandboxUrl: pesa.url,
+        credentials: pesa.credentials,
+        phone: user.phone,
+        amount: 55,
+        callbackUrl: callback.url,
+      });
+      assert.equal(accepted.status, 200);
+      const transaction = await pesa.transactions.waitFor({
+        amount: 55,
+        phone: user.phone,
+        timeoutMs: 10_000,
+      });
+      assert.equal(transaction.status, "completed");
+      await waitForValue(() => callback.requests.length >= 1);
+
+      const project = await pesa.getProject(pesa.bootstrap.project.id);
+      await pesa.updateProject(project.id, {
+        stk_prompt: {
+          timeout_secs: 5,
+          auto_response: "cancelled",
+          auto_response_delay_secs: 0,
+        },
+      });
+      const beforeCancel = await pesa.accounting.snapshot({ phones: [user.phone] });
+      const cancelled = await sendStkPush({
+        sandboxUrl: pesa.url,
+        credentials: pesa.credentials,
+        phone: user.phone,
+        amount: 45,
+        callbackUrl: callback.url,
+      });
+      assert.equal(cancelled.status, 200);
+      await waitForValue(() => callback.requests.length >= 2);
+      await pesa.waitForIdle({ timeoutMs: 5_000 });
+      const afterCancel = await pesa.accounting.snapshot({ phones: [user.phone] });
+      assert.equal(
+        afterCancel.users[user.phone].balance,
+        beforeCancel.users[user.phone].balance,
+      );
+      assert.equal((await pesa.stk.pending()).length, 0);
+    } finally {
+      await pesa.stop();
+      await callback.close();
+    }
+  });
+
   test("resolves the runtime from explicit, env, and error paths", async () => {
     const previous = process.env.PESA_BIN;
     try {
@@ -583,7 +647,6 @@ describe("Pesa Playground test client", () => {
         PESA_SHORTCODE: "600321",
         PESA_CONSUMER_KEY: "fixed-consumer-key",
         PESA_CONSUMER_SECRET: "fixed-consumer-secret",
-        PESA_CALLBACK_URL: "http://127.0.0.1:4999/callback",
         PESA_SANDBOX_PORT: "0",
         PESA_USER_COUNT: "2",
         PESA_FIRST_USER_PHONE: "254700000801",
@@ -598,7 +661,6 @@ describe("Pesa Playground test client", () => {
       assert.equal(pesa.credentials.consumerKey, "fixed-consumer-key");
       assert.equal(pesa.credentials.consumerSecret, "fixed-consumer-secret");
       assert.ok(pesa.credentials.passkey);
-      assert.equal(pesa.bootstrap.project.callbackUrl, "http://127.0.0.1:4999/callback");
 
       const users = await pesa.users.list();
       assert.equal(users.length, 2);
@@ -917,7 +979,7 @@ describe("Pesa Playground test client", () => {
         PESA_USER_COUNT: "3",
       },
       business: { name: "Option Business", shortCode: "600654" },
-      project: { name: "Option Project", callbackUrl: "http://127.0.0.1:4998/cb" },
+      project: { name: "Option Project" },
       credentials: { consumerKey: "option-key", consumerSecret: "option-secret", passkey: "option-pass" },
       users: {
         explicit: [{ name: "Option User", phone: "254700000901", balance: 40, pin: "8765" }],
@@ -931,7 +993,6 @@ describe("Pesa Playground test client", () => {
       assert.equal(pesa.credentials.passkey, "option-pass");
       assert.equal(pesa.credentials.shortCode, "600654");
       assert.equal(pesa.bootstrap.project.name, "Option Project");
-      assert.equal(pesa.bootstrap.project.callbackUrl, "http://127.0.0.1:4998/cb");
       const users = await pesa.users.list();
       assert.equal(users.length, 1);
       assert.equal(users[0].phone, "254700000901");

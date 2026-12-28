@@ -12,6 +12,7 @@ use pesa_core::server::api::b2b_express_checkout::ui::{
 };
 use pesa_core::server::api::stkpush::ui::{PendingStkPrompt, StkPromptBroker, UserResponse};
 use pesa_core::settings::SettingsManager;
+use pesa_core::settings::models::{B2bExpressPromptSettings, StkPromptSettings};
 use pesa_core::tests::TestDb;
 use serde_json::{Value, json};
 
@@ -228,6 +229,7 @@ impl B2bExpressPromptBroker for NoopB2bExpressPromptBroker {
     fn try_register(
         &self,
         _prompt: PendingB2bExpressPrompt,
+        _settings: B2bExpressPromptSettings,
     ) -> anyhow::Result<tokio::sync::oneshot::Receiver<B2bExpressPromptResponse>> {
         anyhow::bail!("NoopB2bExpressPromptBroker does not accept prompts")
     }
@@ -245,10 +247,6 @@ impl B2bExpressPromptBroker for NoopB2bExpressPromptBroker {
     fn list_pending(&self) -> Vec<PendingB2bExpressPrompt> {
         Vec::new()
     }
-
-    fn timeout(&self) -> std::time::Duration {
-        std::time::Duration::from_secs(30)
-    }
 }
 
 struct NoopStkPromptBroker;
@@ -257,6 +255,7 @@ impl StkPromptBroker for NoopStkPromptBroker {
     fn try_register(
         &self,
         _prompt: PendingStkPrompt,
+        _settings: StkPromptSettings,
     ) -> anyhow::Result<tokio::sync::oneshot::Receiver<UserResponse>> {
         anyhow::bail!("NoopStkPromptBroker does not accept prompts")
     }
@@ -269,10 +268,6 @@ impl StkPromptBroker for NoopStkPromptBroker {
 
     fn list_pending(&self) -> Vec<PendingStkPrompt> {
         Vec::new()
-    }
-
-    fn timeout(&self) -> std::time::Duration {
-        std::time::Duration::from_secs(30)
     }
 }
 

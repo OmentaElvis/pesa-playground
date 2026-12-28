@@ -6,10 +6,13 @@ use sea_orm::prelude::DateTimeUtc;
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DbErr, EntityTrait, FromQueryResult, QueryFilter, RelationTrait,
 };
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use strum::{Display, EnumString};
 
-use crate::api_keys::ApiKey;
+use crate::{
+    api_keys::ApiKey,
+    settings::models::{AppSettings, B2bExpressPromptSettings, StkPromptSettings},
+};
 
 pub mod db;
 pub mod ui;
@@ -18,10 +21,11 @@ pub mod ui;
 pub struct Project {
     pub id: u32,
     pub name: String,
-    pub callback_url: Option<String>,
     pub simulation_mode: SimulationMode,
     pub stk_delay: u32,
-    pub txn_delay: u32,
+    pub txn_delay: Option<u32>,
+    pub stk_prompt: Option<StkPromptSettings>,
+    pub b2b_express_prompt: Option<B2bExpressPromptSettings>,
     pub prefix: Option<String>,
     pub created_at: DateTimeUtc,
 }
@@ -38,10 +42,14 @@ pub enum SimulationMode {
 pub struct CreateProject {
     pub business_id: u32,
     pub name: String,
-    pub callback_url: Option<String>,
     pub simulation_mode: SimulationMode,
     pub stk_delay: u32,
-    pub txn_delay: u32,
+    #[serde(default)]
+    pub txn_delay: Option<u32>,
+    #[serde(default)]
+    pub stk_prompt: Option<StkPromptSettings>,
+    #[serde(default)]
+    pub b2b_express_prompt: Option<B2bExpressPromptSettings>,
     pub prefix: Option<String>,
 }
 
@@ -56,11 +64,54 @@ pub struct ProjectCredentialOverrides {
 #[derive(Serialize, Deserialize, Debug, Default, Clone, JsonSchema)]
 pub struct UpdateProject {
     pub name: Option<String>,
-    pub callback_url: Option<String>,
     pub simulation_mode: Option<SimulationMode>,
     pub stk_delay: Option<u32>,
-    pub txn_delay: Option<u32>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_prompt_override",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "Option<u32>")]
+    pub txn_delay: Option<Option<u32>>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_prompt_override",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "Option<StkPromptSettings>")]
+    pub stk_prompt: Option<Option<StkPromptSettings>>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_optional_prompt_override",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "Option<B2bExpressPromptSettings>")]
+    pub b2b_express_prompt: Option<Option<B2bExpressPromptSettings>>,
     pub prefix: Option<String>,
+}
+
+fn deserialize_optional_prompt_override<'de, D, T>(
+    deserializer: D,
+) -> Result<Option<Option<T>>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<T>::deserialize(deserializer).map(Some)
+}
+
+fn parse_prompt_settings<T: serde::de::DeserializeOwned>(value: &Option<String>) -> Option<T> {
+    value
+        .as_deref()
+        .and_then(|serialized| serde_json::from_str(serialized).ok())
+}
+
+fn serialize_prompt_settings<T: Serialize>(value: &Option<T>) -> anyhow::Result<Option<String>> {
+    value
+        .as_ref()
+        .map(serde_json::to_string)
+        .transpose()
+        .context("Failed to serialize project prompt settings")
 }
 
 #[derive(Serialize, Debug)]
@@ -74,11 +125,12 @@ pub struct ProjectCredentials {
 pub struct ProjectDetails {
     pub id: u32,
     pub name: String,
-    pub callback_url: Option<String>,
     pub simulation_mode: SimulationMode,
     pub business_id: u32,
     pub stk_delay: u32,
-    pub txn_delay: u32,
+    pub txn_delay: Option<u32>,
+    pub stk_prompt: Option<StkPromptSettings>,
+    pub b2b_express_prompt: Option<B2bExpressPromptSettings>,
     pub prefix: Option<String>,
     pub created_at: DateTime<Utc>,
     pub consumer_key: String,
@@ -101,7 +153,6 @@ pub struct ProjectSummary {
 pub struct ProjectFilter {
     pub name: Option<String>,
     pub simulation_mode: Option<SimulationMode>,
-    pub has_callback_url: Option<bool>,
     pub created_after: Option<i64>,
     pub created_before: Option<i64>,
     pub limit: Option<u64>,
@@ -156,14 +207,18 @@ impl Project {
             ));
         }
 
+        let stk_prompt = serialize_prompt_settings(&input.stk_prompt)?;
+        let b2b_express_prompt = serialize_prompt_settings(&input.b2b_express_prompt)?;
+
         let create = db::ActiveModel {
             business_id: Set(input.business_id),
             name: Set(input.name.clone()),
-            callback_url: Set(input.callback_url),
             prefix: Set(input.prefix),
             simulation_mode: Set(input.simulation_mode.to_string()),
             stk_delay: Set(input.stk_delay),
             txn_delay: Set(input.txn_delay),
+            stk_prompt: Set(stk_prompt),
+            b2b_express_prompt: Set(b2b_express_prompt),
             created_at: Set(Utc::now().to_utc()),
             ..Default::default()
         };
@@ -190,10 +245,11 @@ impl Project {
         Ok(ProjectDetails {
             id: project.id,
             name: project.name,
-            callback_url: project.callback_url,
             simulation_mode: input.simulation_mode,
             stk_delay: project.stk_delay,
             txn_delay: project.txn_delay,
+            stk_prompt: parse_prompt_settings(&project.stk_prompt),
+            b2b_express_prompt: parse_prompt_settings(&project.b2b_express_prompt),
             prefix: project.prefix,
             created_at: project.created_at,
             consumer_key: key.consumer_key,
@@ -321,9 +377,10 @@ impl Project {
         Ok(ProjectDetails {
             id: project.id,
             name: project.name,
-            callback_url: project.callback_url,
             stk_delay: project.stk_delay,
             txn_delay: project.txn_delay,
+            stk_prompt: parse_prompt_settings(&project.stk_prompt),
+            b2b_express_prompt: parse_prompt_settings(&project.b2b_express_prompt),
             created_at: project.created_at,
             simulation_mode: project
                 .simulation_mode
@@ -354,9 +411,6 @@ impl Project {
         if let Some(name) = input.name {
             active_model.name = Set(name);
         }
-        if let Some(callback_url) = input.callback_url {
-            active_model.callback_url = Set(Some(callback_url));
-        }
         if let Some(simulation_mode) = input.simulation_mode {
             active_model.simulation_mode = Set(simulation_mode.to_string());
         }
@@ -365,6 +419,12 @@ impl Project {
         }
         if let Some(txn_delay) = input.txn_delay {
             active_model.txn_delay = Set(txn_delay);
+        }
+        if let Some(stk_prompt) = input.stk_prompt {
+            active_model.stk_prompt = Set(serialize_prompt_settings(&stk_prompt)?);
+        }
+        if let Some(b2b_express_prompt) = input.b2b_express_prompt {
+            active_model.b2b_express_prompt = Set(serialize_prompt_settings(&b2b_express_prompt)?);
         }
         if let Some(prefix) = input.prefix {
             active_model.prefix = Set(Some(prefix));
@@ -378,13 +438,14 @@ impl Project {
         Ok(Some(Project {
             id: updated_project.id,
             name: updated_project.name,
-            callback_url: updated_project.callback_url,
             simulation_mode: updated_project
                 .simulation_mode
                 .parse()
                 .unwrap_or(SimulationMode::Realistic),
             stk_delay: updated_project.stk_delay,
             txn_delay: updated_project.txn_delay,
+            stk_prompt: parse_prompt_settings(&updated_project.stk_prompt),
+            b2b_express_prompt: parse_prompt_settings(&updated_project.b2b_express_prompt),
             prefix: updated_project.prefix,
             created_at: updated_project.created_at,
         }))
@@ -408,16 +469,38 @@ impl From<&db::Model> for Project {
         Self {
             id: value.id,
             name: value.name.to_string(),
-            callback_url: value.callback_url.clone(),
             simulation_mode: value
                 .simulation_mode
                 .parse()
                 .unwrap_or(SimulationMode::Realistic),
             stk_delay: value.stk_delay,
             txn_delay: value.txn_delay,
+            stk_prompt: parse_prompt_settings(&value.stk_prompt),
+            b2b_express_prompt: parse_prompt_settings(&value.b2b_express_prompt),
             prefix: value.prefix.clone(),
             created_at: value.created_at,
         }
+    }
+}
+
+impl Project {
+    pub fn effective_txn_delay(&self, settings: &AppSettings) -> u32 {
+        self.txn_delay.unwrap_or(settings.txn_delay)
+    }
+
+    pub fn effective_stk_prompt(&self, settings: &AppSettings) -> StkPromptSettings {
+        self.stk_prompt
+            .clone()
+            .unwrap_or_else(|| settings.stk_prompt.clone())
+    }
+
+    pub fn effective_b2b_express_prompt(
+        &self,
+        settings: &AppSettings,
+    ) -> B2bExpressPromptSettings {
+        self.b2b_express_prompt
+            .clone()
+            .unwrap_or_else(|| settings.b2b_express_prompt.clone())
     }
 }
 
@@ -441,10 +524,11 @@ mod tests {
         CreateProject {
             business_id,
             name: "Test Project".to_string(),
-            callback_url: Some("https://example.com/callback".to_string()),
             simulation_mode: SimulationMode::Realistic,
             stk_delay: 1000,
-            txn_delay: 0,
+            txn_delay: Some(0),
+            stk_prompt: None,
+            b2b_express_prompt: None,
             prefix: Some("TEST".to_string()),
         }
     }
@@ -637,6 +721,111 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn test_update_project_prompt_overrides_and_clear() {
+        use crate::settings::models::{
+            AutoB2bExpressResponse, AutoStkResponse, B2bExpressPromptSettings, StkPromptSettings,
+        };
+
+        let db = TestDb::in_memory().await.unwrap();
+        let business = setup_test_business(&db).await;
+        let created = Project::create(&db.conn, create_test_project_input(business.id))
+            .await
+            .unwrap();
+        assert!(created.stk_prompt.is_none());
+        assert!(created.b2b_express_prompt.is_none());
+
+        let stk_prompt = StkPromptSettings {
+            timeout_secs: 12,
+            auto_response: Some(AutoStkResponse::Accepted {
+                pin: "4321".to_string(),
+            }),
+            auto_response_delay_secs: 2,
+        };
+        let b2b_prompt = B2bExpressPromptSettings {
+            timeout_secs: 15,
+            auto_response: Some(AutoB2bExpressResponse::Cancelled),
+            auto_response_delay_secs: 1,
+        };
+        let updated = Project::update(
+            &db.conn,
+            created.id,
+            UpdateProject {
+                stk_prompt: Some(Some(stk_prompt.clone())),
+                b2b_express_prompt: Some(Some(b2b_prompt.clone())),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert_eq!(updated.stk_prompt, Some(stk_prompt.clone()));
+        assert_eq!(updated.b2b_express_prompt, Some(b2b_prompt.clone()));
+
+        let clear: UpdateProject = serde_json::from_str(r#"{"stk_prompt": null}"#).unwrap();
+        assert_eq!(clear.stk_prompt, Some(None));
+        let clear_delay: UpdateProject = serde_json::from_str(r#"{"txn_delay": null}"#).unwrap();
+        assert_eq!(clear_delay.txn_delay, Some(None));
+        let unchanged: UpdateProject = serde_json::from_str("{}").unwrap();
+        assert_eq!(unchanged.stk_prompt, None);
+        assert_eq!(unchanged.txn_delay, None);
+
+        let mut global = AppSettings::default();
+        global.txn_delay = 7;
+        let updated = Project::update(
+            &db.conn,
+            created.id,
+            UpdateProject {
+                txn_delay: Some(Some(4)),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert_eq!(updated.txn_delay, Some(4));
+        assert_eq!(updated.effective_txn_delay(&global), 4);
+
+        let updated = Project::update(
+            &db.conn,
+            created.id,
+            UpdateProject {
+                txn_delay: Some(None),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert_eq!(updated.txn_delay, None);
+        assert_eq!(updated.effective_txn_delay(&global), 7);
+        assert_eq!(updated.effective_stk_prompt(&global), stk_prompt);
+        assert_eq!(updated.effective_b2b_express_prompt(&global), b2b_prompt);
+
+        let updated = Project::update(
+            &db.conn,
+            created.id,
+            UpdateProject {
+                stk_prompt: Some(None),
+                b2b_express_prompt: Some(None),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert!(updated.stk_prompt.is_none());
+        assert!(updated.b2b_express_prompt.is_none());
+        assert_eq!(
+            updated.effective_stk_prompt(&global),
+            global.stk_prompt.clone()
+        );
+        assert_eq!(
+            updated.effective_b2b_express_prompt(&global),
+            global.b2b_express_prompt.clone()
+        );
+    }
+
+    #[tokio::test]
     async fn test_project_simulation_modes() {
         let db = TestDb::in_memory().await.unwrap();
         let business = setup_test_business(&db).await;
@@ -650,10 +839,11 @@ mod tests {
             let input = CreateProject {
                 business_id: business.id,
                 name: format!("{:?} Project", mode),
-                callback_url: None,
                 simulation_mode: mode.clone(),
                 stk_delay: 0,
-                txn_delay: 0,
+                txn_delay: Some(0),
+                stk_prompt: None,
+                b2b_express_prompt: None,
                 prefix: None,
             };
             let project = Project::create(&db.conn, input).await.unwrap();
