@@ -31,7 +31,8 @@
 		onSystemThemeChanged
 	} from '$runtime/platform';
 	import type { SystemTheme } from '$lib/platform/types';
-	import { isApiReady, getUserByPhone, type UserResponse } from '$lib/api';
+	import { isApiReady, getUserByPhone, getProject, type UserResponse } from '$lib/api';
+	import { DEFAULT_PROMPT_TIMEOUT_SECS } from '$lib/prompts';
 	import { createKeymapManager, type KeymapManager } from '$lib/keymap';
 	import {
 		generateProjectSandboxKeymaps,
@@ -71,11 +72,18 @@
 	let b2bExpressOpened: boolean = $state(false);
 	let activeB2bExpressPrompt = $derived($activePendingB2bExpressPrompt);
 	let activeStkUser = $state<Awaited<ReturnType<typeof getUserByPhone>>>(null);
+	let stkPromptTimeoutSecs: number = $state(DEFAULT_PROMPT_TIMEOUT_SECS);
+	let b2bExpressPromptTimeoutSecs: number = $state(DEFAULT_PROMPT_TIMEOUT_SECS);
+	let promptClockNow: number = $state(Date.now());
+	let promptClock: ReturnType<typeof setInterval> | undefined;
 	let titlebar: HTMLDivElement | null = $state(null);
 
 	let showSplash = $state(true); // State for splash screen visibility
 
 	onMount(async () => {
+		promptClock = setInterval(() => {
+			promptClockNow = Date.now();
+		}, 200);
 		void getSystemTheme()
 			.then((theme) => {
 				systemTheme = theme;
@@ -121,6 +129,75 @@
 	onDestroy(() => {
 		unlistenSystemTheme?.();
 		unlistenSystemTheme = undefined;
+		if (promptClock) {
+			clearInterval(promptClock);
+			promptClock = undefined;
+		}
+	});
+
+	function getPromptTimeoutFallback(kind: 'stk' | 'b2b_express'): number {
+		const current = get(settings);
+		return kind === 'stk'
+			? (current.stk_prompt?.timeout_secs ?? DEFAULT_PROMPT_TIMEOUT_SECS)
+			: (current.b2b_express_prompt?.timeout_secs ?? DEFAULT_PROMPT_TIMEOUT_SECS);
+	}
+
+	async function fetchPromptTimeout(
+		projectId: number,
+		kind: 'stk' | 'b2b_express',
+		fallback: number
+	): Promise<number> {
+		try {
+			const project = await getProject(projectId);
+			const override =
+				kind === 'stk'
+					? project.stk_prompt?.timeout_secs
+					: project.b2b_express_prompt?.timeout_secs;
+			return override ?? fallback;
+		} catch (error) {
+			console.error(`Failed to load ${kind} prompt timeout:`, error);
+			return fallback;
+		}
+	}
+
+	$effect(() => {
+		const prompt = activeStkPrompt;
+		const fallback = getPromptTimeoutFallback('stk');
+		if (!prompt) {
+			stkPromptTimeoutSecs = fallback;
+			return;
+		}
+		const checkoutId = prompt.checkout_id;
+		stkPromptTimeoutSecs = fallback;
+		let cancelled = false;
+		void fetchPromptTimeout(prompt.project_id, 'stk', fallback).then((timeout) => {
+			if (!cancelled && activeStkPrompt?.checkout_id === checkoutId) {
+				stkPromptTimeoutSecs = timeout;
+			}
+		});
+		return () => {
+			cancelled = true;
+		};
+	});
+
+	$effect(() => {
+		const prompt = activeB2bExpressPrompt;
+		const fallback = getPromptTimeoutFallback('b2b_express');
+		if (!prompt) {
+			b2bExpressPromptTimeoutSecs = fallback;
+			return;
+		}
+		const requestRefId = prompt.request_ref_id;
+		b2bExpressPromptTimeoutSecs = fallback;
+		let cancelled = false;
+		void fetchPromptTimeout(prompt.project_id, 'b2b_express', fallback).then((timeout) => {
+			if (!cancelled && activeB2bExpressPrompt?.request_ref_id === requestRefId) {
+				b2bExpressPromptTimeoutSecs = timeout;
+			}
+		});
+		return () => {
+			cancelled = true;
+		};
 	});
 
 	$effect(() => {
@@ -335,8 +412,21 @@
 			</div>
 		</div>
 	</Sidebar.Provider>
-	<StkPushDialog bind:open={stkPushOpened} prompt={activeStkPrompt} user={activeStkUser} on:action={stkPushAction} />
-	<B2bExpressPromptDialog bind:open={b2bExpressOpened} prompt={activeB2bExpressPrompt} on:action={b2bExpressPromptAction} />
+	<StkPushDialog
+		bind:open={stkPushOpened}
+		prompt={activeStkPrompt}
+		user={activeStkUser}
+		timeoutSecs={stkPromptTimeoutSecs}
+		now={promptClockNow}
+		on:action={stkPushAction}
+	/>
+	<B2bExpressPromptDialog
+		bind:open={b2bExpressOpened}
+		prompt={activeB2bExpressPrompt}
+		timeoutSecs={b2bExpressPromptTimeoutSecs}
+		now={promptClockNow}
+		on:action={b2bExpressPromptAction}
+	/>
 	<Toaster position="top-right" richColors offset="40px" />
 {/if}
 
