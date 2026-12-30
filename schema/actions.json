@@ -10453,6 +10453,992 @@
     },
     {
       "arg_names": [
+        "log_id"
+      ],
+      "args_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "logId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "logId"
+        ],
+        "title": "ActionGetApiLogDetailsArgs",
+        "type": "object"
+      },
+      "context_required": true,
+      "description": "Get an API log entry with its linked request lifecycle details.",
+      "destructive": false,
+      "exposures": {
+        "cli": true,
+        "mcp": true,
+        "rpc": true,
+        "ui": true
+      },
+      "mcp_core": false,
+      "mcp_priority": 1000,
+      "name": "get_api_log_details",
+      "read_only": true,
+      "result_schema": {
+        "$defs": {
+          "AccountTypeForFunding": {
+            "enum": [
+              "Utility",
+              "Mmf",
+              "User"
+            ],
+            "type": "string"
+          },
+          "ApiLog": {
+            "properties": {
+              "created_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "duration": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "error_desc": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "method": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "project_id": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "request_body": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "request_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "response_body": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status_code": {
+                "format": "uint16",
+                "maximum": 65535,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "project_id",
+              "method",
+              "path",
+              "status_code",
+              "created_at",
+              "duration"
+            ],
+            "type": "object"
+          },
+          "ApiLogDetail": {
+            "properties": {
+              "callbacks": {
+                "items": {
+                  "$ref": "#/$defs/CallbackLog"
+                },
+                "type": "array"
+              },
+              "external_ids": {
+                "items": {
+                  "$ref": "#/$defs/RequestId"
+                },
+                "type": "array"
+              },
+              "log": {
+                "$ref": "#/$defs/ApiLog"
+              },
+              "parties": {
+                "items": {
+                  "$ref": "#/$defs/ApiLogParty"
+                },
+                "type": "array"
+              },
+              "request": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Request"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "tasks": {
+                "items": {
+                  "$ref": "#/$defs/RequestTask"
+                },
+                "type": "array"
+              },
+              "transactions": {
+                "items": {
+                  "$ref": "#/$defs/Transaction"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "log",
+              "external_ids",
+              "tasks",
+              "transactions",
+              "callbacks",
+              "parties"
+            ],
+            "type": "object"
+          },
+          "ApiLogParty": {
+            "properties": {
+              "account_id": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "account_type": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "balance": {
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "business_id": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "disabled": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "id": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "identifier": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "kind": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "phone": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "short_code": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "name"
+            ],
+            "type": "object"
+          },
+          "CallbackLog": {
+            "description": "A struct representing a single callback log record from the database.",
+            "properties": {
+              "callback_type": {
+                "$ref": "#/$defs/CallbackType"
+              },
+              "callback_url": {
+                "type": "string"
+              },
+              "conversation_id": {
+                "type": "string"
+              },
+              "created_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "error": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "originator_id": {
+                "type": "string"
+              },
+              "payload": true,
+              "project_id": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "request_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "response_body": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "response_headers": true,
+              "response_status": {
+                "format": "int32",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "status": {
+                "$ref": "#/$defs/CallbackStatus"
+              },
+              "transaction_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "updated_at": {
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "project_id",
+              "conversation_id",
+              "originator_id",
+              "callback_url",
+              "callback_type",
+              "payload",
+              "status",
+              "created_at"
+            ],
+            "type": "object"
+          },
+          "CallbackStatus": {
+            "enum": [
+              "Pending",
+              "Delivered",
+              "Failed"
+            ],
+            "type": "string"
+          },
+          "CallbackType": {
+            "enum": [
+              "StkPush",
+              "B2bResult",
+              "B2bExpressCheckout",
+              "B2cResult",
+              "BalanceQuery",
+              "C2bValidation",
+              "C2bConfirmation",
+              "Reversal",
+              "TaxRemittance",
+              "TransactionStatus"
+            ],
+            "type": "string"
+          },
+          "CommandID": {
+            "enum": [
+              "SalaryPayment",
+              "BusinessPayment",
+              "PromotionPayment"
+            ],
+            "type": "string"
+          },
+          "CommandID2": {
+            "enum": [
+              "BusinessPayBill",
+              "BusinessBuyGoods",
+              "BusinessPayToBulk"
+            ],
+            "type": "string"
+          },
+          "Request": {
+            "properties": {
+              "business_id": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "completed_at": {
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "created_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "error_message": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "project_id": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "request_body": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "request_status": {
+                "$ref": "#/$defs/RequestStatus"
+              },
+              "request_type": {
+                "$ref": "#/$defs/RequestType"
+              },
+              "response_body": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "source_api_key_id": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "source_component": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "source_operator_id": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "source_type": {
+                "$ref": "#/$defs/SourceType"
+              },
+              "started_at": {
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "user_id": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "source_type",
+              "request_type",
+              "request_status",
+              "created_at"
+            ],
+            "type": "object"
+          },
+          "RequestId": {
+            "properties": {
+              "external_id": {
+                "type": "string"
+              },
+              "id": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "id_type": {
+                "type": "string"
+              },
+              "request_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "request_id",
+              "id_type",
+              "external_id"
+            ],
+            "type": "object"
+          },
+          "RequestStatus": {
+            "enum": [
+              "Completed",
+              "Failed",
+              "Pending",
+              "Unknown"
+            ],
+            "type": "string"
+          },
+          "RequestTask": {
+            "properties": {
+              "amount": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "conversation_id": {
+                "type": "string"
+              },
+              "created_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "destination": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "error": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "notes": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/TransactionNote"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "originator_conversation_id": {
+                "type": "string"
+              },
+              "process_after": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "source": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "status": {
+                "$ref": "#/$defs/TransactionStatus"
+              },
+              "transaction_id": {
+                "type": "string"
+              },
+              "transaction_type": {
+                "$ref": "#/$defs/TransactionType"
+              },
+              "updated_at": {
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "status",
+              "process_after",
+              "created_at",
+              "transaction_id",
+              "conversation_id",
+              "originator_conversation_id",
+              "transaction_type",
+              "amount",
+              "destination"
+            ],
+            "type": "object"
+          },
+          "RequestType": {
+            "enum": [
+              "StkPush",
+              "StkPushQuery",
+              "C2bRegisterUrl",
+              "C2bSimulation",
+              "B2bPayment",
+              "B2bExpressCheckout",
+              "B2cPayment",
+              "TaxRemittance",
+              "BalanceQuery",
+              "C2bLipa",
+              "Oauth",
+              "TransactionStatus",
+              "DynamicQr",
+              "Reversal",
+              "Other"
+            ],
+            "type": "string"
+          },
+          "SourceType": {
+            "enum": [
+              "Api",
+              "System",
+              "Ui"
+            ],
+            "type": "string"
+          },
+          "Transaction": {
+            "properties": {
+              "amount": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "created_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "currency": {
+                "type": "string"
+              },
+              "fee": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "from": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "notes": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/TransactionNote"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "reversal_of": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status": {
+                "$ref": "#/$defs/TransactionStatus"
+              },
+              "to": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "transaction_type": {
+                "$ref": "#/$defs/TransactionType"
+              },
+              "updated_at": {
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "to",
+              "amount",
+              "fee",
+              "currency",
+              "status",
+              "transaction_type",
+              "created_at"
+            ],
+            "type": "object"
+          },
+          "TransactionNote": {
+            "oneOf": [
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "bill_ref_number": {
+                        "type": "string"
+                      },
+                      "paybill_number": {
+                        "format": "uint32",
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "paybill_number",
+                      "bill_ref_number"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "PaybillPayment",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "till_number": {
+                        "format": "uint32",
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "till_number"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "TillPayment",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "account_type": {
+                        "$ref": "#/$defs/AccountTypeForFunding"
+                      }
+                    },
+                    "required": [
+                      "account_type"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "AccountSetupFunding",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "kind": {
+                        "$ref": "#/$defs/CommandID"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "Disbursment",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "original_transaction_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "original_transaction_id"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "Reversal",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "account_reference": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "command_id": {
+                        "$ref": "#/$defs/CommandID2"
+                      },
+                      "occassion": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "receiver_short_code": {
+                        "type": "string"
+                      },
+                      "requester": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "sender_short_code": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "command_id",
+                      "sender_short_code",
+                      "receiver_short_code"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "B2bPayment",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "account_reference": {
+                        "type": "string"
+                      },
+                      "receiver_short_code": {
+                        "type": "string"
+                      },
+                      "sender_short_code": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sender_short_code",
+                      "receiver_short_code",
+                      "account_reference"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "TaxRemittance",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "partner_name": {
+                        "type": "string"
+                      },
+                      "payment_reference": {
+                        "type": "string"
+                      },
+                      "receiver_short_code": {
+                        "type": "string"
+                      },
+                      "request_ref_id": {
+                        "type": "string"
+                      },
+                      "sender_short_code": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "partner_name",
+                      "payment_reference",
+                      "sender_short_code",
+                      "receiver_short_code",
+                      "request_ref_id"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "B2bExpressCheckout",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "TransactionStatus": {
+            "enum": [
+              "pending",
+              "failed",
+              "completed",
+              "reversed"
+            ],
+            "type": "string"
+          },
+          "TransactionType": {
+            "enum": [
+              "paybill",
+              "buy_goods",
+              "send_money",
+              "airtime",
+              "reversal",
+              "withdraw",
+              "deposit",
+              "charge_settlement",
+              "revenue_sweep",
+              "topup_utility",
+              "disbursment",
+              "b2b_payment",
+              "b2b_express_checkout",
+              "tax_remittance"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ApiLogDetail"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Nullable_ApiLogDetail"
+      },
+      "ui_only": false
+    },
+    {
+      "arg_names": [
         "log_id",
         "request"
       ],

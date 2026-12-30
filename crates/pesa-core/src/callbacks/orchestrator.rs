@@ -115,6 +115,7 @@ mod tests {
             originator_id: "originator".to_string(),
             payload: json!({"test": "data"}),
             transaction_id: Some("txn123".to_string()),
+            request_id: None,
         };
 
         CallbackOrchestrator::handle_callback(&test_db.conn, params, json!({"result": "success"}))
@@ -145,6 +146,7 @@ mod tests {
             originator_id: "originator".to_string(),
             payload: json!({"test": "data"}),
             transaction_id: Some("txn123".to_string()),
+            request_id: None,
         };
 
         CallbackOrchestrator::handle_callback(&test_db.conn, params, json!({"result": "fail"}))

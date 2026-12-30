@@ -145,6 +145,21 @@ impl PpgAsyncRequest for B2C {
             }
         };
 
+        if ids.is_tracked {
+            if let Err(error) = state
+                .context
+                .request_lifecycle_manager
+                .add_external_id(
+                    &ids.request_id,
+                    "originator_conversation_id",
+                    &req.originator_conversation_id,
+                )
+                .await
+            {
+                tracing::error!("Failed to store B2C originator conversation id: {}", error);
+            }
+        }
+
         Ok((
             B2CRequestResponse {
                 conversation_id: ids.conversation_id.to_string(),

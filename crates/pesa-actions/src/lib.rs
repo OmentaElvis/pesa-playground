@@ -275,6 +275,9 @@ pesa_macros::declare_actions! {
     /// Get an API log entry.
     #[read_only]
     get_api_log(log_id: String) -> Option<pesa_core::api_logs::ApiLog> => pesa_core::api_logs::ui::get_api_log,
+    /// Get an API log entry with its linked request lifecycle details.
+    #[read_only]
+    get_api_log_details(log_id: String) -> Option<pesa_core::api_logs::ApiLogDetail> => pesa_core::api_logs::ui::get_api_log_detail,
     /// Update mutable fields of an API log entry.
     update_api_log(log_id: String, request: pesa_core::api_logs::UpdateApiLogRequest) -> Option<pesa_core::api_logs::ApiLog> => pesa_core::api_logs::ui::update_api_log,
     /// Delete an API log entry.

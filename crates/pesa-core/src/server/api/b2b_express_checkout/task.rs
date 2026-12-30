@@ -180,6 +180,20 @@ impl PpgAsyncRequest for B2bExpressCheckout {
             }
         };
 
+        if ids.is_tracked {
+            if let Err(error) = state
+                .context
+                .request_lifecycle_manager
+                .add_external_id(&ids.request_id, "request_ref_id", &req.request_ref_id)
+                .await
+            {
+                tracing::error!(
+                    "Failed to store B2B Express request reference id: {}",
+                    error
+                );
+            }
+        }
+
         Ok((
             B2bExpressCheckoutResponse {
                 code: "0".to_string(),
@@ -221,9 +235,7 @@ impl PpgAsyncRequest for B2bExpressCheckout {
         };
 
         let global_settings = state.context.settings.get().await;
-        let prompt_settings = self
-            .project
-            .effective_b2b_express_prompt(&global_settings);
+        let prompt_settings = self.project.effective_b2b_express_prompt(&global_settings);
         let rx = match state
             .context
             .b2b_express_prompts

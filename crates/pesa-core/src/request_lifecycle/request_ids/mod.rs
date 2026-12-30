@@ -1,3 +1,4 @@
+use schemars::JsonSchema;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter,
 };
@@ -6,7 +7,7 @@ use serde::{Deserialize, Serialize};
 pub mod db;
 pub mod ui;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct RequestId {
     pub id: u32,
     pub request_id: String,
@@ -41,6 +42,21 @@ impl RequestId {
 
         let inserted = model.insert(db).await?;
         Ok(inserted.into())
+    }
+
+    pub async fn upsert<C: ConnectionTrait>(
+        db: &C,
+        request_id: String,
+        id_type: String,
+        external_id: String,
+    ) -> anyhow::Result<Self> {
+        db::Entity::delete_many()
+            .filter(db::Column::RequestId.eq(&request_id))
+            .filter(db::Column::IdType.eq(&id_type))
+            .exec(db)
+            .await?;
+
+        Self::create(db, request_id, id_type, external_id).await
     }
 
     pub async fn find_by_request_id<C: ConnectionTrait>(

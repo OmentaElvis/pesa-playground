@@ -1,4 +1,4 @@
-use super::UpdateApiLogRequest;
+use super::{ApiLogDetail, UpdateApiLogRequest};
 use anyhow::Result;
 
 use crate::AppContext;
@@ -8,6 +8,10 @@ pub use super::ApiLogFilter;
 
 pub async fn get_api_log(ctx: &AppContext, log_id: String) -> Result<Option<ApiLog>> {
     ApiLog::read_by_id(&ctx.db, log_id).await
+}
+
+pub async fn get_api_log_detail(ctx: &AppContext, log_id: String) -> Result<Option<ApiLogDetail>> {
+    ApiLog::get_detail(&ctx.db, &log_id).await
 }
 
 pub async fn update_api_log(

@@ -267,6 +267,22 @@ impl PpgAsyncRequest for Stkpush {
             )
         })?;
 
+        if ids.is_tracked {
+            let manager = &state.context.request_lifecycle_manager;
+            if let Err(error) = manager
+                .add_external_id(&ids.request_id, "checkout_request_id", &checkout_id)
+                .await
+            {
+                tracing::error!("Failed to store STK checkout request id: {}", error);
+            }
+            if let Err(error) = manager
+                .add_external_id(&ids.request_id, "merchant_request_id", &merchant_id)
+                .await
+            {
+                tracing::error!("Failed to store STK merchant request id: {}", error);
+            }
+        }
+
         Ok((
             StkPushResponse {
                 merchant_request_id: merchant_id.clone(),

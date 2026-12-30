@@ -25,6 +25,32 @@ pub struct ApiLog {
     pub request_id: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct ApiLogParty {
+    pub kind: String,
+    pub id: Option<u32>,
+    pub name: String,
+    pub identifier: Option<String>,
+    pub account_id: Option<u32>,
+    pub account_type: Option<String>,
+    pub balance: Option<i64>,
+    pub business_id: Option<u32>,
+    pub short_code: Option<String>,
+    pub phone: Option<String>,
+    pub disabled: Option<bool>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct ApiLogDetail {
+    pub log: ApiLog,
+    pub request: Option<crate::request_lifecycle::Request>,
+    pub external_ids: Vec<crate::request_lifecycle::request_ids::RequestId>,
+    pub tasks: Vec<crate::request_lifecycle::RequestTask>,
+    pub transactions: Vec<crate::transactions::Transaction>,
+    pub callbacks: Vec<crate::callbacks::CallbackLog>,
+    pub parties: Vec<ApiLogParty>,
+}
+
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct CreateApiLogRequest {
     pub project_id: i64,
@@ -336,6 +362,376 @@ impl ApiLog {
             .await?;
         Ok(log.map(|l| l.into()))
     }
+
+    pub async fn get_detail<C: ConnectionTrait>(
+        db: &C,
+        log_id: &str,
+    ) -> anyhow::Result<Option<ApiLogDetail>> {
+        let Some(log) = Self::read_by_id(db, log_id.to_string()).await? else {
+            return Ok(None);
+        };
+
+        let request_id = log.request_id.clone().unwrap_or_else(|| log.id.clone());
+        let full =
+            crate::request_lifecycle::FullRequestView::get_full_request(db, &request_id).await?;
+
+        let detail = match full {
+            Some(view) => (
+                Some(view.request),
+                view.external_ids,
+                view.jobs,
+                view.transactions,
+                view.callbacks,
+            ),
+            None => (None, Vec::new(), Vec::new(), Vec::new(), Vec::new()),
+        };
+        let (request, external_ids, jobs, transactions, callbacks) = detail;
+        let tasks: Vec<crate::request_lifecycle::RequestTask> =
+            jobs.into_iter().map(Into::into).collect();
+
+        let mut parties = Vec::new();
+        for transaction in &transactions {
+            if let Some(from) = transaction.from {
+                add_account_party(db, from, &mut parties).await?;
+            }
+            add_account_party(db, transaction.to, &mut parties).await?;
+        }
+        for task in &tasks {
+            if let Some(source) = task.source {
+                add_account_party(db, source, &mut parties).await?;
+            }
+            add_account_party(db, task.destination, &mut parties).await?;
+        }
+        add_request_parties(db, &log, request.as_ref(), &mut parties).await?;
+
+        Ok(Some(ApiLogDetail {
+            log,
+            request,
+            external_ids,
+            tasks,
+            transactions,
+            callbacks,
+            parties,
+        }))
+    }
+}
+
+fn push_party(parties: &mut Vec<ApiLogParty>, party: ApiLogParty) {
+    let duplicate = parties.iter().any(|existing| {
+        existing.kind == party.kind
+            && ((existing.id.is_some() && existing.id == party.id)
+                || (existing.account_id.is_some() && existing.account_id == party.account_id)
+                || (existing.phone.is_some() && existing.phone == party.phone)
+                || (existing.short_code.is_some() && existing.short_code == party.short_code))
+    });
+    if !duplicate {
+        parties.push(party);
+    }
+}
+
+async fn add_account_party<C: ConnectionTrait>(
+    db: &C,
+    account_id: u32,
+    parties: &mut Vec<ApiLogParty>,
+) -> anyhow::Result<()> {
+    use crate::accounts::AccountType;
+
+    let Some(account) = crate::accounts::Account::get_account(db, account_id).await? else {
+        return Ok(());
+    };
+
+    match account.account_type {
+        AccountType::User => {
+            if let Some(user) =
+                crate::accounts::user_profiles::User::find_by_id(db, account_id).await?
+            {
+                push_party(
+                    parties,
+                    ApiLogParty {
+                        kind: "user".to_string(),
+                        id: Some(user.account_id),
+                        name: user.name,
+                        identifier: Some(user.phone.clone()),
+                        account_id: Some(account_id),
+                        account_type: Some("user".to_string()),
+                        balance: Some(account.balance),
+                        business_id: None,
+                        short_code: None,
+                        phone: Some(user.phone),
+                        disabled: Some(account.disabled),
+                    },
+                );
+                return Ok(());
+            }
+        }
+        AccountType::Mmf => {
+            if let Some(mmf) =
+                crate::accounts::mmf_accounts::MmfAccount::find_by_id(db, account_id).await?
+                && let Some(business) =
+                    crate::business::Business::get_by_id(db, mmf.business_id).await?
+            {
+                push_party(
+                    parties,
+                    ApiLogParty {
+                        kind: "business".to_string(),
+                        id: Some(business.id),
+                        name: business.name,
+                        identifier: Some(business.short_code.clone()),
+                        account_id: Some(account_id),
+                        account_type: Some("working".to_string()),
+                        balance: Some(account.balance),
+                        business_id: Some(business.id),
+                        short_code: Some(business.short_code),
+                        phone: None,
+                        disabled: Some(account.disabled),
+                    },
+                );
+                return Ok(());
+            }
+        }
+        AccountType::Utility => {
+            if let Some(utility) =
+                crate::accounts::utility_accounts::UtilityAccount::find_by_id(db, account_id)
+                    .await?
+                && let Some(business) =
+                    crate::business::Business::get_by_id(db, utility.business_id).await?
+            {
+                push_party(
+                    parties,
+                    ApiLogParty {
+                        kind: "business".to_string(),
+                        id: Some(business.id),
+                        name: business.name,
+                        identifier: Some(business.short_code.clone()),
+                        account_id: Some(account_id),
+                        account_type: Some("utility".to_string()),
+                        balance: Some(account.balance),
+                        business_id: Some(business.id),
+                        short_code: Some(business.short_code),
+                        phone: None,
+                        disabled: Some(account.disabled),
+                    },
+                );
+                return Ok(());
+            }
+        }
+        AccountType::System => {}
+    }
+
+    push_party(
+        parties,
+        ApiLogParty {
+            kind: "account".to_string(),
+            id: Some(account.id),
+            name: crate::accounts::Account::get_display_name(db, account.id).await?,
+            identifier: Some(account.id.to_string()),
+            account_id: Some(account.id),
+            account_type: Some(account.account_type.to_string()),
+            balance: Some(account.balance),
+            business_id: None,
+            short_code: None,
+            phone: None,
+            disabled: Some(account.disabled),
+        },
+    );
+    Ok(())
+}
+
+fn request_body_value(
+    log: &ApiLog,
+    request: Option<&crate::request_lifecycle::Request>,
+) -> Option<serde_json::Value> {
+    if let Some(body) = request.and_then(|request| request.request_body.as_deref())
+        && let Ok(value) = serde_json::from_str(body)
+    {
+        return Some(value);
+    }
+
+    let wrapper: serde_json::Value = serde_json::from_str(log.request_body.as_deref()?).ok()?;
+    let body = wrapper.get("body")?;
+    if let Some(body) = body.as_str() {
+        serde_json::from_str(body).ok()
+    } else {
+        Some(body.clone())
+    }
+}
+
+fn collect_party_values(value: &serde_json::Value, output: &mut Vec<(String, String)>) {
+    let Some(object) = value.as_object() else {
+        return;
+    };
+
+    for (key, value) in object {
+        let lower = key.to_ascii_lowercase();
+        let is_party_key = matches!(
+            lower.as_str(),
+            "partya"
+                | "partyb"
+                | "shortcode"
+                | "businessshortcode"
+                | "receiverparty"
+                | "phonenumber"
+                | "msisdn"
+                | "primaryshortcode"
+                | "receivershortcode"
+                | "cpi"
+        );
+
+        match value {
+            serde_json::Value::String(text) if is_party_key => {
+                output.push((lower.clone(), text.trim().to_string()));
+            }
+            serde_json::Value::Number(number) if is_party_key => {
+                output.push((lower.clone(), number.to_string()));
+            }
+            serde_json::Value::Object(_) => collect_party_values(value, output),
+            _ => {}
+        }
+    }
+}
+
+async fn add_request_parties<C: ConnectionTrait>(
+    db: &C,
+    log: &ApiLog,
+    request: Option<&crate::request_lifecycle::Request>,
+    parties: &mut Vec<ApiLogParty>,
+) -> anyhow::Result<()> {
+    let Some(body) = request_body_value(log, request) else {
+        return Ok(());
+    };
+
+    let mut values = Vec::new();
+    collect_party_values(&body, &mut values);
+
+    for (key, value) in values {
+        if value.is_empty() {
+            continue;
+        }
+        match key.as_str() {
+            "primaryshortcode" => {
+                if let Ok(number) = value.parse::<u32>()
+                    && let Some(till) =
+                        crate::accounts::till_accounts::TillAccount::get_by_till_number(db, number)
+                            .await?
+                    && let Some(business) =
+                        crate::business::Business::get_by_id(db, till.business_id).await?
+                {
+                    push_party(
+                        parties,
+                        ApiLogParty {
+                            kind: "business".to_string(),
+                            id: Some(business.id),
+                            name: business.name,
+                            identifier: Some(till.till_number.to_string()),
+                            account_id: None,
+                            account_type: None,
+                            balance: None,
+                            business_id: Some(business.id),
+                            short_code: Some(business.short_code),
+                            phone: None,
+                            disabled: None,
+                        },
+                    );
+                }
+            }
+            "receivershortcode" => {
+                if let Ok(number) = value.parse::<u32>()
+                    && let Some(paybill) =
+                        crate::accounts::paybill_accounts::PaybillAccount::get_by_paybill_number(
+                            db, number,
+                        )
+                        .await?
+                    && let Some(business) =
+                        crate::business::Business::get_by_id(db, paybill.business_id).await?
+                {
+                    push_party(
+                        parties,
+                        ApiLogParty {
+                            kind: "business".to_string(),
+                            id: Some(business.id),
+                            name: business.name,
+                            identifier: Some(paybill.paybill_number.to_string()),
+                            account_id: None,
+                            account_type: None,
+                            balance: None,
+                            business_id: Some(business.id),
+                            short_code: Some(business.short_code),
+                            phone: None,
+                            disabled: None,
+                        },
+                    );
+                }
+            }
+            _ => {
+                if let Some(user) =
+                    crate::accounts::user_profiles::User::get_user_by_phone(db, &value).await?
+                {
+                    push_party(
+                        parties,
+                        ApiLogParty {
+                            kind: "user".to_string(),
+                            id: Some(user.account_id),
+                            name: user.name,
+                            identifier: Some(user.phone.clone()),
+                            account_id: Some(user.account_id),
+                            account_type: Some("user".to_string()),
+                            balance: Some(user.balance),
+                            business_id: None,
+                            short_code: None,
+                            phone: Some(user.phone),
+                            disabled: Some(user.disabled),
+                        },
+                    );
+                    continue;
+                }
+
+                let business = if let Some(business) =
+                    crate::business::Business::get_by_short_code(db, &value).await?
+                {
+                    Some(business)
+                } else if let Ok(number) = value.parse::<u32>() {
+                    if let Some(paybill) =
+                        crate::accounts::paybill_accounts::PaybillAccount::get_by_paybill_number(
+                            db, number,
+                        )
+                        .await?
+                    {
+                        crate::business::Business::get_by_id(db, paybill.business_id).await?
+                    } else if let Some(till) =
+                        crate::accounts::till_accounts::TillAccount::get_by_till_number(db, number)
+                            .await?
+                    {
+                        crate::business::Business::get_by_id(db, till.business_id).await?
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                };
+
+                if let Some(business) = business {
+                    push_party(
+                        parties,
+                        ApiLogParty {
+                            kind: "business".to_string(),
+                            id: Some(business.id),
+                            name: business.name,
+                            identifier: Some(business.short_code.clone()),
+                            account_id: None,
+                            account_type: None,
+                            balance: None,
+                            business_id: Some(business.id),
+                            short_code: Some(business.short_code),
+                            phone: None,
+                            disabled: None,
+                        },
+                    );
+                }
+            }
+        }
+    }
+
+    Ok(())
 }
 
 #[cfg(test)]
@@ -498,7 +894,7 @@ mod tests {
             let mut ids = Identifiers::new();
             ids.request_id = format!("req-{}", i);
             setup_test_request(&db, &ids, project_id).await;
-        ids.is_tracked = true;
+            ids.is_tracked = true;
             create_test_log_builder(project_id)
                 .save(&db.conn, &ids)
                 .await
@@ -522,7 +918,7 @@ mod tests {
             let mut ids = Identifiers::new();
             ids.request_id = format!("req-{}", i);
             setup_test_request(&db, &ids, project_id).await;
-        ids.is_tracked = true;
+            ids.is_tracked = true;
             create_test_log_builder(project_id)
                 .save(&db.conn, &ids)
                 .await
@@ -535,5 +931,128 @@ mod tests {
         };
         let count = ApiLog::count(&db.conn, filter).await.unwrap();
         assert_eq!(count, 5);
+    }
+
+    #[tokio::test]
+    async fn test_api_log_detail_includes_linked_request_artifacts() {
+        use crate::callbacks::{CallbackLog, CallbackType, CreateCallbackParams, DispatchOutcome};
+        use crate::transaction_jobs::{JobPayload, TransactionJob};
+        use crate::transactions::TransactionType;
+        use serde_json::json;
+
+        let db = TestDb::in_memory().await.unwrap();
+        let project_id = setup_test_project(&db).await;
+        let mut ids = Identifiers::new();
+        ids.request_id = "detail-req-id".to_string();
+        setup_test_request(&db, &ids, project_id).await;
+        ids.is_tracked = true;
+
+        let manager = crate::request_lifecycle::RequestLifecycleManager::new(db.conn.clone());
+        manager
+            .add_external_id(&ids.request_id, "checkout_request_id", "ws_CO_detail")
+            .await
+            .unwrap();
+
+        crate::accounts::user_profiles::User::create_from(
+            &db.conn,
+            "254700000111".to_string(),
+            "Alice".to_string(),
+            "1234".to_string(),
+            500,
+        )
+        .await
+        .unwrap();
+
+        create_test_log_builder(project_id)
+            .request_body(
+                json!({
+                    "headers": {},
+                    "body": {
+                        "BusinessShortCode": "999999",
+                        "PhoneNumber": "254700000111"
+                    }
+                })
+                .to_string(),
+            )
+            .save(&db.conn, &ids)
+            .await
+            .unwrap();
+
+        let callback = CallbackLog::create(
+            &db.conn,
+            CreateCallbackParams {
+                project_id,
+                callback_type: CallbackType::StkPush,
+                url: "http://127.0.0.1/callback".to_string(),
+                conversation_id: ids.conversation_id.clone(),
+                originator_id: ids.originator_conversation_id.clone(),
+                payload: json!({"ResultCode": 0}),
+                transaction_id: Some(ids.transaction_id.clone()),
+                request_id: Some(ids.request_id.clone()),
+            },
+        )
+        .await
+        .unwrap();
+        let callback = callback
+            .update_dispatch_status(
+                &db.conn,
+                DispatchOutcome::Delivered {
+                    status_code: 200,
+                    headers: json!({}),
+                    body: "OK".to_string(),
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            callback.request_id.as_deref(),
+            Some(ids.request_id.as_str())
+        );
+
+        TransactionJob::create(
+            &db.conn,
+            &ids,
+            Utc::now(),
+            JobPayload {
+                source: None,
+                destination: 1,
+                amount: 100,
+                txn_type: TransactionType::B2bPayment,
+                notes: None,
+            },
+        )
+        .await
+        .unwrap();
+
+        let detail = ApiLog::get_detail(&db.conn, &ids.request_id)
+            .await
+            .unwrap()
+            .expect("log detail");
+        assert_eq!(detail.log.id, ids.request_id);
+        assert_eq!(detail.request.expect("linked request").id, ids.request_id);
+        assert!(
+            detail
+                .external_ids
+                .iter()
+                .any(|entry| entry.id_type == "checkout_request_id"
+                    && entry.external_id == "ws_CO_detail")
+        );
+        assert_eq!(detail.tasks.len(), 1);
+        assert_eq!(detail.tasks[0].transaction_id, ids.transaction_id);
+        assert_eq!(detail.callbacks.len(), 1);
+        assert_eq!(
+            detail.callbacks[0].request_id.as_deref(),
+            Some("detail-req-id")
+        );
+        assert!(
+            detail
+                .parties
+                .iter()
+                .any(|party| party.kind == "business"
+                    && party.short_code.as_deref() == Some("999999"))
+        );
+        assert!(detail.parties.iter().any(|party| party.kind == "user"
+            && party.phone.as_deref() == Some("254700000111")
+            && party.name == "Alice"));
     }
 }

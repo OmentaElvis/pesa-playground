@@ -132,6 +132,23 @@ impl RequestLifecycleManager {
         Ok(())
     }
 
+    pub async fn add_external_id(
+        &self,
+        request_id: &str,
+        id_type: &str,
+        external_id: &str,
+    ) -> Result<()> {
+        super::request_ids::RequestId::upsert(
+            &self.db,
+            request_id.to_string(),
+            id_type.to_string(),
+            external_id.to_string(),
+        )
+        .await
+        .map_err(|e| anyhow::anyhow!("{}", e))?;
+        Ok(())
+    }
+
     pub async fn add_external_ids(
         &self,
         identifiers: &Identifiers,

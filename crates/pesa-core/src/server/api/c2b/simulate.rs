@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     accounts::{paybill_accounts::PaybillAccount, till_accounts::TillAccount},
     server::{ApiError, ApiState, MpesaError, api::auth},
-    transactions::ui::{LipaArgs, LipaPaymentType, lipa},
+    transactions::ui::{LipaArgs, LipaPaymentType, lipa_with_identifiers},
     utils::identifiers::Identifiers,
 };
 
@@ -97,7 +97,7 @@ pub async fn simulate(
         }
     };
 
-    lipa(
+    lipa_with_identifiers(
         &state.context,
         LipaArgs {
             user_phone: req.msisdn.to_string(),
@@ -106,6 +106,7 @@ pub async fn simulate(
             business_number: req.short_code,
             account_number: req.bill_ref_number,
         },
+        ids.clone(),
     )
     .await
     .map_err(|error| ApiError::new(MpesaError::InvalidRequestFormat, error.to_string()))?;

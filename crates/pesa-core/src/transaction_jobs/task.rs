@@ -12,7 +12,7 @@ use crate::{
 };
 use anyhow::{Context, Result};
 use chrono::Utc;
-use sea_orm::ConnectionTrait;
+use sea_orm::{ActiveModelTrait, ActiveValue::Set, ConnectionTrait, EntityTrait};
 use std::{
     cmp::{Ordering, Reverse},
     collections::BinaryHeap,
@@ -124,6 +124,16 @@ async fn process_single_transaction_job<C: ConnectionTrait>(
 
     match transaction_result {
         Ok((txn, events)) => {
+            if let Err(e) =
+                attach_transaction_request_id(conn, &txn.id, &job.identifiers.request_id).await
+            {
+                tracing::error!(
+                    target: "transactions",
+                    "Failed to attach request id to transaction {}: {}",
+                    txn.id,
+                    e
+                );
+            }
             status = TransactionStatus::Completed;
             result_payload = Some(JobResultPayload::Completed(txn.clone()));
             final_result = Ok((txn, events));
@@ -160,6 +170,22 @@ async fn process_single_transaction_job<C: ConnectionTrait>(
             "Failed to send transaction result back to caller: channel closed"
         );
     }
+}
+
+async fn attach_transaction_request_id<C: ConnectionTrait>(
+    conn: &C,
+    transaction_id: &str,
+    request_id: &str,
+) -> Result<(), sea_orm::DbErr> {
+    if let Some(model) = crate::transactions::db::Entity::find_by_id(transaction_id)
+        .one(conn)
+        .await?
+    {
+        let mut active: crate::transactions::db::ActiveModel = model.into();
+        active.request_id = Set(Some(request_id.to_string()));
+        active.update(conn).await?;
+    }
+    Ok(())
 }
 
 impl<C: ConnectionTrait> TransactionManager<C> {

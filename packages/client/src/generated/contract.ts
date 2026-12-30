@@ -60,6 +60,7 @@ export const ACTION_NAMES = [
 	'list_accounts_full_transaction_logs',
 	'count_transaction_logs',
 	'get_api_log',
+	'get_api_log_details',
 	'update_api_log',
 	'delete_api_log',
 	'list_api_logs',
@@ -230,6 +231,10 @@ export interface ActionGetAccountArgs {
 }
 
 export interface ActionGetApiLogArgs {
+	logId: string;
+}
+
+export interface ActionGetApiLogDetailsArgs {
 	logId: string;
 }
 
@@ -462,6 +467,16 @@ export interface ApiLog {
 	status_code: number;
 }
 
+export interface ApiLogDetail {
+	callbacks: Array<CallbackLog>;
+	external_ids: Array<RequestId>;
+	log: ApiLog;
+	parties: Array<ApiLogParty>;
+	request?: Request | null;
+	tasks: Array<RequestTask>;
+	transactions: Array<Transaction>;
+}
+
 export interface ApiLogFilter {
 	limit?: number | null;
 	method?: string | null;
@@ -469,6 +484,20 @@ export interface ApiLogFilter {
 	path?: string | null;
 	project_id?: number | null;
 	status_code?: number | null;
+}
+
+export interface ApiLogParty {
+	account_id?: number | null;
+	account_type?: string | null;
+	balance?: number | null;
+	business_id?: number | null;
+	disabled?: boolean | null;
+	id?: number | null;
+	identifier?: string | null;
+	kind: string;
+	name: string;
+	phone?: string | null;
+	short_code?: string | null;
 }
 
 export interface AppInfo {
@@ -529,6 +558,46 @@ export interface BusinessSummary {
 	short_code: string;
 	utility_account: UtilityAccount;
 }
+
+export interface CallbackLog {
+	callback_type: CallbackType;
+	callback_url: string;
+	conversation_id: string;
+	created_at: string;
+	error?: string | null;
+	id: number;
+	originator_id: string;
+	payload: unknown;
+	project_id: number;
+	request_id?: string | null;
+	response_body?: string | null;
+	response_headers?: unknown;
+	response_status?: number | null;
+	status: CallbackStatus;
+	transaction_id?: string | null;
+	updated_at?: string | null;
+}
+
+export const CallbackStatus = {
+	Pending: 'Pending',
+	Delivered: 'Delivered',
+	Failed: 'Failed',
+} as const;
+export type CallbackStatus = (typeof CallbackStatus)[keyof typeof CallbackStatus];
+
+export const CallbackType = {
+	StkPush: 'StkPush',
+	B2bResult: 'B2bResult',
+	B2bExpressCheckout: 'B2bExpressCheckout',
+	B2cResult: 'B2cResult',
+	BalanceQuery: 'BalanceQuery',
+	C2bValidation: 'C2bValidation',
+	C2bConfirmation: 'C2bConfirmation',
+	Reversal: 'Reversal',
+	TaxRemittance: 'TaxRemittance',
+	TransactionStatus: 'TransactionStatus',
+} as const;
+export type CallbackType = (typeof CallbackType)[keyof typeof CallbackType];
 
 export const CommandID = {
 	SalaryPayment: 'SalaryPayment',
@@ -751,6 +820,76 @@ export interface ProjectSummary {
 	simulation_mode: string;
 }
 
+export interface Request {
+	business_id?: number | null;
+	completed_at?: string | null;
+	created_at: string;
+	error_message?: string | null;
+	id: string;
+	project_id?: number | null;
+	request_body?: string | null;
+	request_status: RequestStatus;
+	request_type: RequestType;
+	response_body?: string | null;
+	source_api_key_id?: number | null;
+	source_component?: string | null;
+	source_operator_id?: number | null;
+	source_type: SourceType;
+	started_at?: string | null;
+	user_id?: number | null;
+}
+
+export interface RequestId {
+	external_id: string;
+	id: number;
+	id_type: string;
+	request_id: string;
+}
+
+export const RequestStatus = {
+	Completed: 'Completed',
+	Failed: 'Failed',
+	Pending: 'Pending',
+	Unknown: 'Unknown',
+} as const;
+export type RequestStatus = (typeof RequestStatus)[keyof typeof RequestStatus];
+
+export interface RequestTask {
+	amount: number;
+	conversation_id: string;
+	created_at: string;
+	destination: number;
+	error?: string | null;
+	id: string;
+	notes?: TransactionNote | null;
+	originator_conversation_id: string;
+	process_after: string;
+	source?: number | null;
+	status: TransactionStatus;
+	transaction_id: string;
+	transaction_type: TransactionType;
+	updated_at?: string | null;
+}
+
+export const RequestType = {
+	StkPush: 'StkPush',
+	StkPushQuery: 'StkPushQuery',
+	C2bRegisterUrl: 'C2bRegisterUrl',
+	C2bSimulation: 'C2bSimulation',
+	B2bPayment: 'B2bPayment',
+	B2bExpressCheckout: 'B2bExpressCheckout',
+	B2cPayment: 'B2cPayment',
+	TaxRemittance: 'TaxRemittance',
+	BalanceQuery: 'BalanceQuery',
+	C2bLipa: 'C2bLipa',
+	Oauth: 'Oauth',
+	TransactionStatus: 'TransactionStatus',
+	DynamicQr: 'DynamicQr',
+	Reversal: 'Reversal',
+	Other: 'Other',
+} as const;
+export type RequestType = (typeof RequestType)[keyof typeof RequestType];
+
 export const ResponseType = {
 	Completed: 'Completed',
 	Cancelled: 'Cancelled',
@@ -789,6 +928,13 @@ export interface Sorting {
 	by: string;
 	direction: SortDirection;
 }
+
+export const SourceType = {
+	Api: 'Api',
+	System: 'System',
+	Ui: 'Ui',
+} as const;
+export type SourceType = (typeof SourceType)[keyof typeof SourceType];
 
 export interface Status {
 	error?: string | null;
@@ -1114,6 +1260,7 @@ export interface ActionArgsMap {
 	list_accounts_full_transaction_logs: ActionListAccountsFullTransactionLogsArgs;
 	count_transaction_logs: ActionCountTransactionLogsArgs;
 	get_api_log: ActionGetApiLogArgs;
+	get_api_log_details: ActionGetApiLogDetailsArgs;
 	update_api_log: ActionUpdateApiLogArgs;
 	delete_api_log: ActionDeleteApiLogArgs;
 	list_api_logs: ActionListApiLogsArgs;
@@ -1202,6 +1349,7 @@ export interface ActionResultMap {
 	list_accounts_full_transaction_logs: Array<FullTransactionLog>;
 	count_transaction_logs: number;
 	get_api_log: ApiLog | null;
+	get_api_log_details: ApiLogDetail | null;
 	update_api_log: ApiLog | null;
 	delete_api_log: boolean;
 	list_api_logs: Array<ApiLog>;
@@ -1379,6 +1527,8 @@ export interface ContractActions {
 	countTransactionLogs(accounts: Array<number>): Promise<number>;
 	/** Get an API log entry. */
 	getApiLog(logId: string): Promise<ApiLog | null>;
+	/** Get an API log entry with its linked request lifecycle details. */
+	getApiLogDetails(logId: string): Promise<ApiLogDetail | null>;
 	/** Update mutable fields of an API log entry. */
 	updateApiLog(logId: string, request: UpdateApiLogRequest): Promise<ApiLog | null>;
 	/** Delete an API log entry. */
@@ -1664,6 +1814,10 @@ export function createContractActions(invoke: Invoke): ContractActions {
 		/** Get an API log entry. */
 		getApiLog(logId: string): Promise<ApiLog | null> {
 			return invoke<ApiLog | null>('get_api_log', { logId });
+		},
+		/** Get an API log entry with its linked request lifecycle details. */
+		getApiLogDetails(logId: string): Promise<ApiLogDetail | null> {
+			return invoke<ApiLogDetail | null>('get_api_log_details', { logId });
 		},
 		/** Update mutable fields of an API log entry. */
 		updateApiLog(logId: string, request: UpdateApiLogRequest): Promise<ApiLog | null> {
@@ -2064,6 +2218,11 @@ export async function countTransactionLogs(accounts: Array<number>): Promise<num
 /** Get an API log entry. */
 export async function getApiLog(logId: string): Promise<ApiLog | null> {
 	return defaultActions.getApiLog(logId);
+}
+
+/** Get an API log entry with its linked request lifecycle details. */
+export async function getApiLogDetails(logId: string): Promise<ApiLogDetail | null> {
+	return defaultActions.getApiLogDetails(logId);
 }
 
 /** Update mutable fields of an API log entry. */

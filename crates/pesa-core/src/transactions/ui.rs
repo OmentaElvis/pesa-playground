@@ -200,8 +200,7 @@ pub async fn transfer(
 
 pub async fn reverse(ctx: &AppContext, id: String) -> Result<Transaction> {
     let reversal_id = Identifiers::generate_transaction_id();
-    let (txn, events) =
-        Ledger::reverse_locked(&ctx.db, &ctx.ledger_lock, &id, &reversal_id)
+    let (txn, events) = Ledger::reverse_locked(&ctx.db, &ctx.ledger_lock, &id, &reversal_id)
         .await
         .context("Transfer Error")?;
 
@@ -236,6 +235,22 @@ pub struct LipaArgs {
 }
 
 pub async fn c2b_lipa_logic(ctx: &AppContext, args: LipaArgs) -> Result<()> {
+    c2b_lipa_logic_with_identifiers(ctx, args, None).await
+}
+
+pub async fn lipa_with_identifiers(
+    ctx: &AppContext,
+    args: LipaArgs,
+    identifiers: Identifiers,
+) -> Result<()> {
+    c2b_lipa_logic_with_identifiers(ctx, args, Some(identifiers)).await
+}
+
+async fn c2b_lipa_logic_with_identifiers(
+    ctx: &AppContext,
+    args: LipaArgs,
+    identifiers: Option<Identifiers>,
+) -> Result<()> {
     let conn = &ctx.db;
     match args.payment_type {
         LipaPaymentType::Paybill => {
@@ -376,6 +391,7 @@ pub async fn c2b_lipa_logic(ctx: &AppContext, args: LipaArgs) -> Result<()> {
                 business_id,
                 notes,
                 business,
+                identifiers,
             },
             ctx,
         )
@@ -402,6 +418,7 @@ struct ProcessLipaArgs {
     business_id: u32,
     notes: TransactionNote,
     business: Business,
+    identifiers: Option<Identifiers>,
 }
 
 async fn process_lipa<C: sea_orm::ConnectionTrait>(
@@ -409,23 +426,35 @@ async fn process_lipa<C: sea_orm::ConnectionTrait>(
     args: ProcessLipaArgs,
     ctx: AppContext,
 ) {
-    let mut ids = Identifiers::new();
-
-    if let Err(e) = ctx
-        .request_lifecycle_manager
-        .create_system_request(
-            &ids,
-            "c2b_lipa",
-            crate::request_lifecycle::RequestType::C2bLipa,
-            None,
-            Some(args.business_id),
-            Some(args.user.account_id),
-        )
-        .await
-    {
-        tracing::error!("Failed to create system request for c2b_lipa: {}", e);
-    }
-
+    let mut ids = match args.identifiers {
+        Some(identifiers) => identifiers,
+        None => {
+            let mut identifiers = Identifiers::new();
+            if let Err(e) = ctx
+                .request_lifecycle_manager
+                .create_system_request(
+                    &identifiers,
+                    "c2b_lipa",
+                    crate::request_lifecycle::RequestType::C2bLipa,
+                    None,
+                    Some(args.business_id),
+                    Some(args.user.account_id),
+                )
+                .await
+            {
+                tracing::error!("Failed to create system request for c2b_lipa: {}", e);
+            }
+            identifiers.is_tracked = true;
+            if let Err(e) = ctx
+                .request_lifecycle_manager
+                .add_external_ids(&identifiers, None)
+                .await
+            {
+                tracing::error!("Failed to link c2b_lipa external ids: {}", e);
+            }
+            identifiers
+        }
+    };
     ids.is_tracked = true;
 
     let parts: Vec<&str> = args.user.name.split_whitespace().collect();

@@ -3,6 +3,7 @@ use chrono::{DateTime, Utc};
 pub use db::RequestStatus;
 pub use db::RequestType;
 pub use db::SourceType;
+use schemars::JsonSchema;
 
 use sea_orm::ActiveModelTrait;
 use sea_orm::RelationTrait;
@@ -49,7 +50,7 @@ impl RequestType {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct Request {
     pub id: String,
     pub source_type: SourceType,
@@ -100,6 +101,52 @@ pub struct FullRequestView {
     pub transactions: Vec<crate::transactions::Transaction>,
     pub callbacks: Vec<crate::callbacks::CallbackLog>,
     pub jobs: Vec<crate::transaction_jobs::TransactionJob>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct RequestTask {
+    pub id: String,
+    pub status: crate::transactions::TransactionStatus,
+    pub process_after: DateTime<Utc>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: Option<DateTime<Utc>>,
+    pub transaction_id: String,
+    pub conversation_id: String,
+    pub originator_conversation_id: String,
+    pub transaction_type: crate::transactions::TransactionType,
+    pub amount: i64,
+    pub source: Option<u32>,
+    pub destination: u32,
+    pub notes: Option<crate::transactions::TransactionNote>,
+    pub error: Option<String>,
+}
+
+impl From<crate::transaction_jobs::TransactionJob> for RequestTask {
+    fn from(job: crate::transaction_jobs::TransactionJob) -> Self {
+        let error = match &job.result_payload {
+            Some(crate::transaction_jobs::JobResultPayload::Failed { message }) => {
+                Some(message.clone())
+            }
+            _ => None,
+        };
+
+        Self {
+            id: job.id.to_string(),
+            status: job.status,
+            process_after: job.process_after,
+            created_at: job.created_at,
+            updated_at: job.updated_at,
+            transaction_id: job.identifiers.transaction_id,
+            conversation_id: job.identifiers.conversation_id,
+            originator_conversation_id: job.identifiers.originator_conversation_id,
+            transaction_type: job.payload.txn_type,
+            amount: job.payload.amount,
+            source: job.payload.source,
+            destination: job.payload.destination,
+            notes: job.payload.notes,
+            error,
+        }
+    }
 }
 
 #[derive(Debug, serde::Deserialize, Default)]

@@ -11,7 +11,9 @@ use serde_json::json;
 use std::collections::HashMap;
 use tokio::time::Instant;
 
-use crate::{api_logs::ApiLog, request_lifecycle::paths, server::ApiState, utils::identifiers::Identifiers};
+use crate::{
+    api_logs::ApiLog, request_lifecycle::paths, server::ApiState, utils::identifiers::Identifiers,
+};
 
 use super::ApiError;
 
@@ -38,6 +40,18 @@ pub async fn logging_middleware(
     // Extract headers as HashMap
     let headers_map = extract_headers(&headers);
     let (request, request_body) = extract_request_body(request).await;
+
+    if ids.is_tracked {
+        if let Err(err) = state
+            .context
+            .request_lifecycle_manager
+            .start_request(&ids.request_id)
+            .await
+        {
+            tracing::error!("Failed to mark API request as started: {}", err);
+        }
+    }
+
     let response = next.run(request).await;
     if !path.starts_with("/mpesa") && path != paths::B2B_EXPRESS_CHECKOUT {
         return Ok(response);
@@ -55,6 +69,20 @@ pub async fn logging_middleware(
     // Extract response information
     let status_code = response.status();
     let (response, response_body) = extract_response_body(response).await;
+
+    if ids.is_tracked {
+        let request_error = error_desc
+            .clone()
+            .or_else(|| (!status_code.is_success()).then(|| format!("HTTP {status_code}")));
+        if let Err(err) = state
+            .context
+            .request_lifecycle_manager
+            .complete_request(&ids.request_id, response_body.clone(), request_error)
+            .await
+        {
+            tracing::error!("Failed to mark API request as completed: {}", err);
+        }
+    }
 
     let mut builder = ApiLog::builder()
         .project_id(state.project_id)

@@ -16,7 +16,7 @@ use pesa_core::settings::models::{B2bExpressPromptSettings, StkPromptSettings};
 use pesa_core::tests::TestDb;
 use serde_json::{Value, json};
 
-const EXPECTED_ACTION_COUNT: usize = 85;
+const EXPECTED_ACTION_COUNT: usize = 86;
 
 fn workspace_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))

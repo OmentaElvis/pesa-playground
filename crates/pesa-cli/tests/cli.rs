@@ -124,7 +124,7 @@ async fn headless_server_action_event_and_stk_flow() {
     let actions_output = run_pesa(&["--json", "actions", "list"]).await;
     let actions = parse_json_output(&actions_output);
     let actions = actions.as_array().expect("action list");
-    assert_eq!(actions.len(), 85);
+    assert_eq!(actions.len(), 86);
     assert!(actions.iter().any(|action| action["name"] == "create_user"));
 
     let schema_output = run_pesa(&["--json", "actions", "schema", "get_app_info"]).await;

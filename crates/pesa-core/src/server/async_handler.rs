@@ -128,6 +128,9 @@ fn spawn_async_job<T: PpgAsyncRequest>(state: ApiState, identifiers: Identifiers
                 originator_id: job.get_originator_id().to_string(),
                 payload: serde_json::to_value(&final_payload).unwrap_or_default(),
                 transaction_id: T::get_transaction_id(&final_payload),
+                request_id: identifiers
+                    .is_tracked
+                    .then(|| identifiers.request_id.clone()),
             };
 
             // Delegate the entire callback lifecycle to the orchestrator.

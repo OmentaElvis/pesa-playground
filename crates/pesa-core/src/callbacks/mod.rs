@@ -1,4 +1,5 @@
 use chrono::Utc;
+use schemars::JsonSchema;
 use sea_orm::prelude::DateTimeUtc;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, DbErr, EntityTrait, QueryFilter, Set,
@@ -11,7 +12,16 @@ pub mod dispatch;
 pub mod orchestrator;
 
 #[derive(
-    Debug, Clone, strum::EnumString, strum::Display, Deserialize, Serialize, Default, PartialEq, Eq,
+    Debug,
+    Clone,
+    strum::EnumString,
+    strum::Display,
+    Deserialize,
+    Serialize,
+    Default,
+    PartialEq,
+    Eq,
+    JsonSchema,
 )]
 #[strum(serialize_all = "snake_case")]
 pub enum CallbackType {
@@ -29,7 +39,16 @@ pub enum CallbackType {
 }
 
 #[derive(
-    Debug, Clone, strum::EnumString, strum::Display, Deserialize, Serialize, Default, PartialEq, Eq,
+    Debug,
+    Clone,
+    strum::EnumString,
+    strum::Display,
+    Deserialize,
+    Serialize,
+    Default,
+    PartialEq,
+    Eq,
+    JsonSchema,
 )]
 #[strum(serialize_all = "snake_case")]
 pub enum CallbackStatus {
@@ -40,7 +59,7 @@ pub enum CallbackStatus {
 }
 
 /// A struct representing a single callback log record from the database.
-#[derive(Debug, Clone, Deserialize, Serialize, Default)]
+#[derive(Debug, Clone, Deserialize, Serialize, Default, JsonSchema)]
 pub struct CallbackLog {
     pub id: u32,
     pub project_id: u32,
@@ -69,6 +88,7 @@ pub struct CreateCallbackParams {
     pub originator_id: String,
     pub payload: Value,
     pub transaction_id: Option<String>,
+    pub request_id: Option<String>,
 }
 
 /// Represents the outcome of a dispatch attempt.
@@ -125,6 +145,7 @@ impl CallbackLog {
             payload: Set(serde_json::to_string(&params.payload).unwrap_or_default()),
             status: Set(CallbackStatus::Pending.to_string()),
             created_at: Set(Utc::now().to_utc()),
+            request_id: Set(params.request_id),
             ..Default::default()
         }
         .insert(db)
@@ -205,7 +226,7 @@ impl From<CallbackLog> for db::ActiveModel {
             error: Set(log.error),
             created_at: Set(log.created_at),
             updated_at: Set(log.updated_at),
-            request_id: Set(None),
+            request_id: Set(log.request_id),
         }
     }
 }
@@ -251,6 +272,7 @@ mod tests {
             originator_id: "originator_456".to_string(),
             payload: json!({"test": "data"}),
             transaction_id: Some("txn_789".to_string()),
+            request_id: None,
         }
     }
 
