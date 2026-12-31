@@ -756,7 +756,7 @@ mod tests {
             profile: McpProfile::Full,
             read_only: false,
         });
-        assert_eq!(catalog.tools.len(), 91);
+        assert_eq!(catalog.tools.len(), 92);
         let mut seen = HashSet::new();
         let mut cursor: Option<String> = None;
         let mut pages = 0;
@@ -776,7 +776,7 @@ mod tests {
             }
         }
         assert_eq!(pages, 4);
-        assert_eq!(all_names.len(), 91);
+        assert_eq!(all_names.len(), 92);
         assert!(
             all_names[..PAGE_SIZE]
                 .iter()

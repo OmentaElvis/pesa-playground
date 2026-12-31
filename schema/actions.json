@@ -364,11 +364,6 @@
               "simulation_mode": {
                 "$ref": "#/$defs/SimulationMode"
               },
-              "stk_delay": {
-                "format": "uint32",
-                "minimum": 0,
-                "type": "integer"
-              },
               "stk_prompt": {
                 "anyOf": [
                   {
@@ -393,8 +388,7 @@
             "required": [
               "business_id",
               "name",
-              "simulation_mode",
-              "stk_delay"
+              "simulation_mode"
             ],
             "type": "object"
           },
@@ -659,11 +653,6 @@
           "simulation_mode": {
             "$ref": "#/$defs/SimulationMode"
           },
-          "stk_delay": {
-            "format": "uint32",
-            "minimum": 0,
-            "type": "integer"
-          },
           "stk_prompt": {
             "anyOf": [
               {
@@ -688,7 +677,6 @@
           "name",
           "simulation_mode",
           "business_id",
-          "stk_delay",
           "created_at",
           "consumer_key",
           "consumer_secret",
@@ -929,11 +917,6 @@
           "simulation_mode": {
             "$ref": "#/$defs/SimulationMode"
           },
-          "stk_delay": {
-            "format": "uint32",
-            "minimum": 0,
-            "type": "integer"
-          },
           "stk_prompt": {
             "anyOf": [
               {
@@ -958,7 +941,6 @@
           "name",
           "simulation_mode",
           "business_id",
-          "stk_delay",
           "created_at",
           "consumer_key",
           "consumer_secret",
@@ -1314,14 +1296,6 @@
                   }
                 ]
               },
-              "stk_delay": {
-                "format": "uint32",
-                "minimum": 0,
-                "type": [
-                  "integer",
-                  "null"
-                ]
-              },
               "stk_prompt": {
                 "anyOf": [
                   {
@@ -1521,11 +1495,6 @@
               "simulation_mode": {
                 "$ref": "#/$defs/SimulationMode"
               },
-              "stk_delay": {
-                "format": "uint32",
-                "minimum": 0,
-                "type": "integer"
-              },
               "stk_prompt": {
                 "anyOf": [
                   {
@@ -1549,7 +1518,6 @@
               "id",
               "name",
               "simulation_mode",
-              "stk_delay",
               "created_at"
             ],
             "type": "object"

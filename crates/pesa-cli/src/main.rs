@@ -72,7 +72,7 @@ enum Command {
     /// Call any action from the generated contract
     #[command(
         long_about = "Call an action from the action contract.\n\nAction names, arguments, result schemas, and usage examples are discoverable without reading source code:\n\n  pesa actions list\n  pesa actions schema <ACTION>\n\nTop-level action commands are also accepted, so `pesa create_user ...` is equivalent to `pesa call create_user ...`. Positional `KEY=VALUE` arguments are also accepted.\n\nUse --arg KEY=VALUE for simple top-level arguments. Values are coerced using the action schema (string fields stay strings, numeric fields become numbers). Use --args JSON for nested objects, arrays, or exact JSON values.",
-        after_help = "Examples:\n  pesa actions schema create_user\n  pesa create_user name=Alice phone=254700000111 balance=100 pin=1234\n  pesa call create_user --arg name=Alice --arg phone=254700000111 --arg balance=100 --arg pin=1234\n  pesa call create_project --args '{\"input\":{\"business_id\":1,\"name\":\"Demo\",\"simulation_mode\":\"Realistic\",\"stk_delay\":0,\"txn_delay\":0,\"prefix\":null}}'\n  pesa --url http://127.0.0.1:3000 --json get_app_info"
+        after_help = "Examples:\n  pesa actions schema create_user\n  pesa create_user name=Alice phone=254700000111 balance=100 pin=1234\n  pesa call create_user --arg name=Alice --arg phone=254700000111 --arg balance=100 --arg pin=1234\n  pesa call create_project --args '{\"input\":{\"business_id\":1,\"name\":\"Demo\",\"simulation_mode\":\"Realistic\",\"txn_delay\":0,\"prefix\":null}}'\n  pesa --url http://127.0.0.1:3000 --json get_app_info"
     )]
     Call(CallArgs),
     /// Inspect the action contract

@@ -47,8 +47,7 @@
 			newBusinessShortCode: undefined,
 			simulationMode: SimulationMode.Realistic,
 			initialWorkingBalance: 10000,
-			initialUtilityBalance: 500,
-			stkDelay: 0
+			initialUtilityBalance: 500
 		},
 		onSubmit: handleSubmit
 	});
@@ -85,8 +84,7 @@
 			const newProject = await createProject({
 				name: values.projectName,
 				business_id: businessId,
-				simulation_mode: values.simulationMode,
-				stk_delay: Number(values.stkDelay) || 0
+				simulation_mode: values.simulationMode
 			});
 
 			toast.success('Project created successfully!');
@@ -276,14 +274,6 @@
 									{/each}
 								</Select.Content>
 							</Select.Root>
-						</Field>
-						<Field>
-							<FieldLabel for="stkDelay">STK Push Delay (ms)</FieldLabel>
-							<Input id="stkDelay" name="stkDelay" type="number" bind:value={$data.stkDelay} />
-							<FieldDescription>
-								The delay in milliseconds before the STK push is shown.
-							</FieldDescription>
-							{@render ErrorMessage($errors, 'stkDelay')}
 						</Field>
 					</FieldGroup>
 				</FieldSet>

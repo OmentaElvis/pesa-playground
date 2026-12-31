@@ -289,7 +289,7 @@ The B2B payment request endpoint supports Business Pay Bill, Business Buy Goods,
 
 #### Utility & Simulation
 - ✅ Configurable failure modes (timeout, insufficient funds, declined)
-- ✅ Configurable STK and transaction engine delays at global and project levels
+- ✅ Configurable transaction engine delays at global and project levels
 - ✅ Configurable interactive or automatic STK Push and B2B Express Checkout prompt responses
 - ✅ Sandbox-to-production parity testing through the Node/TypeScript test client
 

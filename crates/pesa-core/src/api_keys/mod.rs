@@ -160,7 +160,6 @@ mod tests {
             business_id: business.id,
             name: "Test Project".to_string(),
             simulation_mode: SimulationMode::Realistic,
-            stk_delay: 0,
             txn_delay: Some(0),
             stk_prompt: None,
             b2b_express_prompt: None,

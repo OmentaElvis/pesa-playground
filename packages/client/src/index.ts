@@ -75,7 +75,6 @@ export interface ProjectOptions {
   name?: string;
   prefix?: string | null;
   simulationMode?: SimulationMode;
-  stkDelay?: number;
   txnDelay?: number;
 }
 
@@ -165,7 +164,6 @@ export interface BootstrapProject {
   businessId: number;
   prefix?: string | null;
   simulationMode: string;
-  stkDelay: number;
   txnDelay?: number | null;
 }
 
@@ -1057,7 +1055,6 @@ function buildBootstrapOverride(options: StartPesaOptions): Json {
     if (options.project.name !== undefined) project.name = options.project.name;
     if (options.project.prefix !== undefined) project.prefix = options.project.prefix;
     if (options.project.simulationMode !== undefined) project.simulationMode = options.project.simulationMode;
-    if (options.project.stkDelay !== undefined) project.stkDelay = options.project.stkDelay;
     if (options.project.txnDelay !== undefined) project.txnDelay = options.project.txnDelay;
     if (Object.keys(project).length > 0) override.project = project;
   }

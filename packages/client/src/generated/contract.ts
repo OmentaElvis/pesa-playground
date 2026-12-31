@@ -640,7 +640,6 @@ export interface CreateProject {
 	name: string;
 	prefix?: string | null;
 	simulation_mode: SimulationMode;
-	stk_delay: number;
 	stk_prompt?: StkPromptSettings | null;
 	txn_delay?: number | null;
 }
@@ -789,7 +788,6 @@ export interface Project {
 	name: string;
 	prefix?: string | null;
 	simulation_mode: SimulationMode;
-	stk_delay: number;
 	stk_prompt?: StkPromptSettings | null;
 	txn_delay?: number | null;
 }
@@ -805,7 +803,6 @@ export interface ProjectDetails {
 	passkey: string;
 	prefix?: string | null;
 	simulation_mode: SimulationMode;
-	stk_delay: number;
 	stk_prompt?: StkPromptSettings | null;
 	txn_delay?: number | null;
 }
@@ -1166,7 +1163,6 @@ export interface UpdateProject {
 	name?: string | null;
 	prefix?: string | null;
 	simulation_mode?: SimulationMode | null;
-	stk_delay?: number | null;
 	stk_prompt?: StkPromptSettings | null;
 	txn_delay?: number | null;
 }

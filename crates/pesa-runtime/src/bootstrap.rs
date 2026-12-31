@@ -89,8 +89,6 @@ pub struct ProjectBootstrap {
     #[serde(default)]
     pub simulation_mode: Option<String>,
     #[serde(default)]
-    pub stk_delay: Option<u32>,
-    #[serde(default)]
     pub txn_delay: Option<u32>,
     #[serde(default)]
     pub credentials: Option<CredentialsBootstrap>,
@@ -194,7 +192,6 @@ pub struct BootstrapProjectResult {
     pub business_id: u32,
     pub prefix: Option<String>,
     pub simulation_mode: String,
-    pub stk_delay: u32,
     pub txn_delay: Option<u32>,
 }
 
@@ -428,14 +425,6 @@ impl BootstrapConfig {
         }
         if let Some(value) = get("PESA_SIMULATION_MODE") {
             config.project.get_or_insert_default().simulation_mode = Some(value);
-            flat_present = true;
-        }
-        if let Some(value) = get("PESA_STK_DELAY") {
-            config.project.get_or_insert_default().stk_delay = Some(
-                value
-                    .parse::<u32>()
-                    .with_context(|| format!("Invalid value for PESA_STK_DELAY: {value}"))?,
-            );
             flat_present = true;
         }
         if let Some(value) = get("PESA_TXN_DELAY") {
@@ -724,9 +713,6 @@ impl ProjectBootstrap {
         if other.simulation_mode.is_some() {
             self.simulation_mode = other.simulation_mode;
         }
-        if other.stk_delay.is_some() {
-            self.stk_delay = other.stk_delay;
-        }
         if other.txn_delay.is_some() {
             self.txn_delay = other.txn_delay;
         }
@@ -989,13 +975,11 @@ impl Runtime {
                         .as_deref()
                         .map(parse_simulation_mode)
                         .transpose()?,
-                    stk_delay: project_config.stk_delay,
                     txn_delay: project_config.txn_delay.map(Some),
                     prefix: project_config.prefix.clone(),
                     ..Default::default()
                 };
                 if update.simulation_mode.is_some()
-                    || update.stk_delay.is_some()
                     || update.txn_delay.is_some()
                     || update.prefix.is_some()
                 {
@@ -1010,7 +994,6 @@ impl Runtime {
                         business_id: business.id,
                         name: project_name,
                         simulation_mode,
-                        stk_delay: project_config.stk_delay.unwrap_or(0),
                         txn_delay: project_config.txn_delay,
                         stk_prompt: None,
                         b2b_express_prompt: None,
@@ -1125,7 +1108,6 @@ impl Runtime {
                 business_id: project.business_id,
                 prefix: project.prefix,
                 simulation_mode: project.simulation_mode.to_string(),
-                stk_delay: project.stk_delay,
                 txn_delay: project.txn_delay,
             },
             credentials: BootstrapCredentialsResult {

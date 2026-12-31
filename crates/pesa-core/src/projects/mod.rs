@@ -22,7 +22,6 @@ pub struct Project {
     pub id: u32,
     pub name: String,
     pub simulation_mode: SimulationMode,
-    pub stk_delay: u32,
     pub txn_delay: Option<u32>,
     pub stk_prompt: Option<StkPromptSettings>,
     pub b2b_express_prompt: Option<B2bExpressPromptSettings>,
@@ -43,7 +42,6 @@ pub struct CreateProject {
     pub business_id: u32,
     pub name: String,
     pub simulation_mode: SimulationMode,
-    pub stk_delay: u32,
     #[serde(default)]
     pub txn_delay: Option<u32>,
     #[serde(default)]
@@ -65,7 +63,6 @@ pub struct ProjectCredentialOverrides {
 pub struct UpdateProject {
     pub name: Option<String>,
     pub simulation_mode: Option<SimulationMode>,
-    pub stk_delay: Option<u32>,
     #[serde(
         default,
         deserialize_with = "deserialize_optional_prompt_override",
@@ -127,7 +124,6 @@ pub struct ProjectDetails {
     pub name: String,
     pub simulation_mode: SimulationMode,
     pub business_id: u32,
-    pub stk_delay: u32,
     pub txn_delay: Option<u32>,
     pub stk_prompt: Option<StkPromptSettings>,
     pub b2b_express_prompt: Option<B2bExpressPromptSettings>,
@@ -215,7 +211,6 @@ impl Project {
             name: Set(input.name.clone()),
             prefix: Set(input.prefix),
             simulation_mode: Set(input.simulation_mode.to_string()),
-            stk_delay: Set(input.stk_delay),
             txn_delay: Set(input.txn_delay),
             stk_prompt: Set(stk_prompt),
             b2b_express_prompt: Set(b2b_express_prompt),
@@ -246,7 +241,6 @@ impl Project {
             id: project.id,
             name: project.name,
             simulation_mode: input.simulation_mode,
-            stk_delay: project.stk_delay,
             txn_delay: project.txn_delay,
             stk_prompt: parse_prompt_settings(&project.stk_prompt),
             b2b_express_prompt: parse_prompt_settings(&project.b2b_express_prompt),
@@ -312,7 +306,6 @@ impl Project {
             .column(db::Column::SimulationMode)
             .column(db::Column::CreatedAt)
             .column(db::Column::BusinessId)
-            .column(db::Column::StkDelay)
             .column(crate::business::db::Column::ShortCode)
             .column_as(crate::business::db::Column::Name, "business_name")
             .into_model::<ProjectSummary>()
@@ -377,7 +370,6 @@ impl Project {
         Ok(ProjectDetails {
             id: project.id,
             name: project.name,
-            stk_delay: project.stk_delay,
             txn_delay: project.txn_delay,
             stk_prompt: parse_prompt_settings(&project.stk_prompt),
             b2b_express_prompt: parse_prompt_settings(&project.b2b_express_prompt),
@@ -414,9 +406,6 @@ impl Project {
         if let Some(simulation_mode) = input.simulation_mode {
             active_model.simulation_mode = Set(simulation_mode.to_string());
         }
-        if let Some(stk_delay) = input.stk_delay {
-            active_model.stk_delay = Set(stk_delay);
-        }
         if let Some(txn_delay) = input.txn_delay {
             active_model.txn_delay = Set(txn_delay);
         }
@@ -442,7 +431,6 @@ impl Project {
                 .simulation_mode
                 .parse()
                 .unwrap_or(SimulationMode::Realistic),
-            stk_delay: updated_project.stk_delay,
             txn_delay: updated_project.txn_delay,
             stk_prompt: parse_prompt_settings(&updated_project.stk_prompt),
             b2b_express_prompt: parse_prompt_settings(&updated_project.b2b_express_prompt),
@@ -473,7 +461,6 @@ impl From<&db::Model> for Project {
                 .simulation_mode
                 .parse()
                 .unwrap_or(SimulationMode::Realistic),
-            stk_delay: value.stk_delay,
             txn_delay: value.txn_delay,
             stk_prompt: parse_prompt_settings(&value.stk_prompt),
             b2b_express_prompt: parse_prompt_settings(&value.b2b_express_prompt),
@@ -525,7 +512,6 @@ mod tests {
             business_id,
             name: "Test Project".to_string(),
             simulation_mode: SimulationMode::Realistic,
-            stk_delay: 1000,
             txn_delay: Some(0),
             stk_prompt: None,
             b2b_express_prompt: None,
@@ -840,7 +826,6 @@ mod tests {
                 business_id: business.id,
                 name: format!("{:?} Project", mode),
                 simulation_mode: mode.clone(),
-                stk_delay: 0,
                 txn_delay: Some(0),
                 stk_prompt: None,
                 b2b_express_prompt: None,

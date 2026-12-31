@@ -917,11 +917,6 @@
               "simulation_mode": {
                 "$ref": "#/$defs/SimulationMode"
               },
-              "stk_delay": {
-                "format": "uint32",
-                "minimum": 0,
-                "type": "integer"
-              },
               "stk_prompt": {
                 "anyOf": [
                   {
@@ -945,7 +940,6 @@
               "id",
               "name",
               "simulation_mode",
-              "stk_delay",
               "created_at"
             ],
             "type": "object"

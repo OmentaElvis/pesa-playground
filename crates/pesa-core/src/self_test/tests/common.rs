@@ -184,7 +184,6 @@ pub(super) async fn create_project(
             business_id,
             name: name.to_string(),
             simulation_mode: projects::SimulationMode::Realistic,
-            stk_delay: 0,
             txn_delay: Some(0),
             stk_prompt: None,
             b2b_express_prompt: None,

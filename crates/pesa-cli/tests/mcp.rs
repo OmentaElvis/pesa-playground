@@ -324,7 +324,6 @@ async fn headless_mcp_stdio_flow_and_token_surface() {
                     "business_id": business_id,
                     "name": "MCP Project",
                     "simulation_mode": "Realistic",
-                    "stk_delay": 0,
                     "txn_delay": 0,
                     "prefix": null
                 }
@@ -502,10 +501,10 @@ async fn mcp_read_only_and_full_profile_pagination() {
         }
     }
     assert_eq!(pages, 4);
-    assert_eq!(names.len(), 91);
+    assert_eq!(names.len(), 92);
     assert_eq!(
         names.iter().collect::<std::collections::HashSet<_>>().len(),
-        91
+        92
     );
     assert_eq!(names[6], "get_businesses");
     assert!(names.contains(&"delete_business".to_string()));

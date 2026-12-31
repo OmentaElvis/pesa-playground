@@ -133,9 +133,6 @@
 			if (project.simulation_mode !== originalData.simulation_mode) {
 				updatePayload.simulation_mode = project.simulation_mode;
 			}
-			if (project.stk_delay !== originalData.stk_delay) {
-				updatePayload.stk_delay = project.stk_delay;
-			}
 			if (txnDelayChanged) {
 				updatePayload.txn_delay = currentTxnDelay;
 			}
@@ -185,7 +182,6 @@
 	let hasChanges = $derived(
 		project.name !== originalData?.name ||
 			project.simulation_mode !== originalData?.simulation_mode ||
-			project.stk_delay !== originalData?.stk_delay ||
 			project.prefix !== originalData?.prefix ||
 			txnDelayChanged ||
 			stkPromptChanged ||
@@ -194,7 +190,7 @@
 
 	// Form validation
 	let isValid = $derived.by(() => {
-	  return (project.name?.trim() && project.stk_delay >= 0 && txnDelayValue >= 0)
+	  return (project.name?.trim() && txnDelayValue >= 0)
 	});
 </script>
 
@@ -326,23 +322,6 @@
 							/>
 						</div>
 					{/if}
-
-					<!-- STK Delay -->
-					<Item.Root variant="outline">
-						<Item.Media>
-							<Timer />
-						</Item.Media>
-						<Item.Content>
-							<Item.Title>STK Push Delay</Item.Title>
-							<Item.Description>STK push delay time. This is the number of seconds the core will wait before pushing an STK prompt.</Item.Description>
-						</Item.Content>
-						<Item.Actions>
-							<InputGroup.Root>
-						    <InputGroup.Input placeholder="" type="number" min="0" max="30" bind:value={project.stk_delay} />
-						    <InputGroup.Addon align="inline-end">seconds</InputGroup.Addon>
-						  </InputGroup.Root>
-						</Item.Actions>
-					</Item.Root>
 
 					<Item.Root variant="outline">
 						<Item.Media>

@@ -437,7 +437,6 @@ async fn runtime_sandbox_flows_emit_events_and_shutdown_cleans_up() {
                     "business_id": business_id,
                     "name": "Sandbox Project",
                     "simulation_mode": "Realistic",
-                    "stk_delay": 0,
                     "txn_delay": 0,
                     "prefix": null
                 }
