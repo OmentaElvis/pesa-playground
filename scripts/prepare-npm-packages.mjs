@@ -8,8 +8,13 @@ const args = process.argv.slice(2);
 const command = args[0];
 
 const platformTargets = {
-  "linux-x64": { os: "linux", cpu: "x64", executable: "pesa-test-runtime" },
-  "linux-arm64": { os: "linux", cpu: "arm64", executable: "pesa-test-runtime" },
+  "linux-x64": { os: "linux", cpu: "x64", libc: ["glibc"], executable: "pesa-test-runtime" },
+  "linux-arm64": {
+    os: "linux",
+    cpu: "arm64",
+    libc: ["glibc"],
+    executable: "pesa-test-runtime",
+  },
   "darwin-x64": { os: "darwin", cpu: "x64", executable: "pesa-test-runtime" },
   "darwin-arm64": { os: "darwin", cpu: "arm64", executable: "pesa-test-runtime" },
   "win32-x64": { os: "win32", cpu: "x64", executable: "pesa-test-runtime.exe" },
@@ -128,6 +133,7 @@ function preparePlatform() {
       repository: repositoryField(),
       os: [target.os],
       cpu: [target.cpu],
+      ...(target.libc ? { libc: target.libc } : {}),
       files: ["bin", "README.md", "LICENSE"],
       engines: { node: ">=20" },
       publishConfig: { access: "public" },

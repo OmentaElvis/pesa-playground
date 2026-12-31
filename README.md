@@ -171,10 +171,13 @@ You can download prebuilt binaries directly from the [Releases page](https://git
 
 Available formats include:
 
--   AppImage (Linux)
--   .deb (Linux)
--   .rpm (Linux)
--   setup.exe (Windows)
+-   AppImage (Linux x64)
+-   .deb (Linux x64)
+-   .rpm (Linux x64)
+-   .dmg (macOS universal, Apple Silicon and Intel)
+-   setup.exe (Windows x64)
+
+The prebuilt desktop installers are currently unsigned. On macOS, allow the app in System Settings, Privacy & Security after the first launch attempt. On Windows, SmartScreen may show an Unknown publisher warning and require choosing More info before running the installer.
 
 ## 🖥️ Headless CLI
 
@@ -188,7 +191,13 @@ headless server), or attach explicitly with `--url`. Commands that depend on a
 live runtime, such as sandbox and event operations, fail clearly if no runtime
 is active.
 
-Build it from source with:
+Install the CLI with Cargo:
+
+```bash
+cargo install --git https://github.com/OmentaElvis/pesa-playground.git pesa-cli
+```
+
+Or build it from a local checkout:
 
 ```bash
 cargo build -p pesa-cli

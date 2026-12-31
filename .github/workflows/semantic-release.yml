@@ -12,6 +12,10 @@ permissions:
   packages: write
   id-token: write
 
+concurrency:
+  group: semantic-release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   release:
     name: Release
@@ -38,11 +42,6 @@ jobs:
 
       - name: Install Node dependencies
         run: pnpm install --frozen-lockfile
-
-      - name: Install Tauri prerequisites (Linux)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
 
       - name: Get next release version
         id: get_release
@@ -80,6 +79,16 @@ jobs:
       tag_name: ${{ needs.release.outputs.release_tag }}
     secrets: inherit
 
+  call-tauri-macos-build:
+    name: Build (macOS)
+    needs: release
+    if: needs.release.outputs.release_tag
+    uses: ./.github/workflows/build-tauri-macos.yml
+    with:
+      tag_name: ${{ needs.release.outputs.release_tag }}
+      version: ${{ needs.release.outputs.release_version }}
+    secrets: inherit
+
   call-docker-build:
     name: Build (Docker)
     needs: release
@@ -90,8 +99,10 @@ jobs:
     secrets: inherit
 
   call-stage-npm-packages:
-    name: Build and stage npm packages
-    needs: release
+    name: Stage npm packages
+    needs:
+      - release
+      - call-tauri-macos-build
     if: needs.release.outputs.release_tag
     permissions:
       contents: read

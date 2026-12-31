@@ -7,7 +7,13 @@ and B2B Express Checkout prompts, transactions, logs, events, settings, and
 self-tests, or expose them to AI clients through MCP. Its actions and events
 come from the same versioned contract used across Pesa Playground clients.
 
-Build it from the repository root:
+Install the CLI with Cargo:
+
+```bash
+cargo install --git https://github.com/OmentaElvis/pesa-playground.git pesa-cli
+```
+
+Or build it from the repository root:
 
 ```bash
 cargo build -p pesa-cli
