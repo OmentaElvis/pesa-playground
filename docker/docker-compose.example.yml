@@ -11,7 +11,6 @@ services:
       PESA_CONSUMER_SECRET: fixed-consumer-secret
       PESA_PASSKEY: fixed-passkey
       PESA_PROJECT_NAME: Checkout Test Project
-      PESA_CALLBACK_URL: http://app:4000/mpesa/callback
       PESA_USER_COUNT: "2"
       PESA_FIRST_USER_PHONE: "254700000111"
       PESA_USER_BALANCE: "1000"
