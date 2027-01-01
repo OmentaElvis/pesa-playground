@@ -43,6 +43,9 @@ jobs:
       - name: Cache Cargo
         uses: Swatinem/rust-cache@v2
 
+      - name: Verify locked dependency graph
+        run: cargo metadata --locked --no-deps --format-version 1 > /dev/null
+
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
 
