@@ -298,7 +298,9 @@ mod init_tests {
         let mut db = Database::new(&db_path).await.unwrap();
         db.init().await.unwrap();
 
-        crate::app_metadata::set_metadata(&db.conn, "schema_version", "1.3.0")
+        let current = semver::Version::parse(env!("CARGO_PKG_VERSION")).unwrap();
+        let stored_version = format!("{}.{}.0", current.major, current.minor + 1);
+        crate::app_metadata::set_metadata(&db.conn, "schema_version", &stored_version)
             .await
             .unwrap();
 
