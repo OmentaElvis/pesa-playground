@@ -51,8 +51,12 @@ try {
       ...wrapperTarballs,
       ...platformTarballs,
     ],
-    { cwd: temp, stdio: "inherit" },
+    { cwd: temp, stdio: "inherit", shell: process.platform === "win32" },
   );
+  if (install.error) {
+    console.error(install.error.message);
+    process.exit(1);
+  }
   if (install.status !== 0) {
     process.exit(install.status ?? 1);
   }

@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -48,13 +48,24 @@ function repositoryField() {
 
 function packDirectory(stagingDir, outputDir) {
   mkdirSync(outputDir, { recursive: true });
-  const result = spawnSync("npm", ["pack", "--pack-destination", outputDir], {
+  const destination = relative(stagingDir, outputDir) || ".";
+  const result = spawnSync("npm", ["pack", "--pack-destination", destination], {
     cwd: stagingDir,
     encoding: "utf8",
-    stdio: ["ignore", "pipe", "inherit"],
+    stdio: ["ignore", "pipe", "pipe"],
+    shell: process.platform === "win32",
   });
+  if (result.error) {
+    throw new Error(`npm pack failed for ${stagingDir}: ${result.error.message}`);
+  }
   if (result.status !== 0) {
-    throw new Error(`npm pack failed for ${stagingDir}`);
+    const details = [result.stderr, result.stdout]
+      .map((value) => value?.trim())
+      .filter(Boolean)
+      .join("\n");
+    throw new Error(
+      `npm pack failed for ${stagingDir}${details ? `:\n${details}` : ""}`,
+    );
   }
   const tarball = result.stdout.trim().split(/\r?\n/).at(-1);
   if (!tarball || !existsSync(join(outputDir, tarball))) {
