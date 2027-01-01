@@ -31,13 +31,6 @@
   "engines": {
     "node": ">=20"
   },
-  "optionalDependencies": {
-    "@pesa-playground/test-runtime-darwin-arm64": "1.4.1",
-    "@pesa-playground/test-runtime-darwin-x64": "1.4.1",
-    "@pesa-playground/test-runtime-linux-arm64": "1.4.1",
-    "@pesa-playground/test-runtime-linux-x64": "1.4.1",
-    "@pesa-playground/test-runtime-win32-x64": "1.4.1"
-  },
   "publishConfig": {
     "access": "public"
   },
