@@ -566,6 +566,11 @@ pub fn generate_typescript() -> String {
         emit_action_wrapper(&mut out, action, &named);
     }
 
+    while out.ends_with('\n') {
+        out.pop();
+    }
+    out.push('\n');
+
     out
 }
 

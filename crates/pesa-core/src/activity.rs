@@ -37,11 +37,19 @@ pub struct ActivityGuard {
 
 impl Drop for ActivityGuard {
     fn drop(&mut self) {
-        let _ = self
-            .active
-            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |value| {
-                Some(value.saturating_sub(1))
-            });
+        let mut current = self.active.load(Ordering::SeqCst);
+        loop {
+            let next = current.saturating_sub(1);
+            match self.active.compare_exchange_weak(
+                current,
+                next,
+                Ordering::SeqCst,
+                Ordering::SeqCst,
+            ) {
+                Ok(_) => break,
+                Err(value) => current = value,
+            }
+        }
     }
 }
 

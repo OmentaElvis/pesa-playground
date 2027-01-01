@@ -42,6 +42,7 @@ test-results/
 
 # Generated assets
 /static/
+/src/lib/generated/
 
 #misc
 src/styles/prism-atom-dark.css

@@ -89,7 +89,7 @@ export const ACTION_NAMES = [
 	'get_mmf_account_by_business_id',
 	'revenue_settlement',
 	'get_transaction_manager_stats',
-	'run_self_tests'
+	'run_self_tests',
 ] as const;
 export type ActionName = (typeof ACTION_NAMES)[number];
 
@@ -107,7 +107,7 @@ export const EVENT_NAMES = [
 	'self_test_plan',
 	'self_test_step_update',
 	'self_test_finish',
-	'self_test_progress_log'
+	'self_test_progress_log',
 ] as const;
 export type EventName = (typeof EVENT_NAMES)[number];
 
@@ -123,17 +123,16 @@ export const AccountType = {
 	User: 'user',
 	System: 'system',
 	Mmf: 'mmf',
-	Utility: 'utility'
+	Utility: 'utility',
 } as const;
 export type AccountType = (typeof AccountType)[keyof typeof AccountType];
 
 export const AccountTypeForFunding = {
 	Utility: 'Utility',
 	Mmf: 'Mmf',
-	User: 'User'
+	User: 'User',
 } as const;
-export type AccountTypeForFunding =
-	(typeof AccountTypeForFunding)[keyof typeof AccountTypeForFunding];
+export type AccountTypeForFunding = (typeof AccountTypeForFunding)[keyof typeof AccountTypeForFunding];
 
 export interface ActionCalculateTransactionFeeArgs {
 	amount: number;
@@ -519,21 +518,9 @@ export interface AppSettings {
 	txn_delay?: number;
 }
 
-export type AutoB2bExpressResponse =
-	| 'cancelled'
-	| 'timeout'
-	| 'missing_nominated_number'
-	| 'merchant_kyc_fail'
-	| 'network_error'
-	| 'ussd_exception'
-	| { accepted: { operator_id: string; pin: string } };
+export type AutoB2bExpressResponse = 'cancelled' | 'timeout' | 'missing_nominated_number' | 'merchant_kyc_fail' | 'network_error' | 'ussd_exception' | { accepted: { operator_id: string; pin: string } };
 
-export type AutoStkResponse =
-	| 'cancelled'
-	| 'offline'
-	| 'timeout'
-	| { accepted: { pin: string } }
-	| { failed: string };
+export type AutoStkResponse = 'cancelled' | 'offline' | 'timeout' | { accepted: { pin: string } } | { failed: string };
 
 export interface B2bExpressPromptResolvedPayload {
 	request_ref_id: string;
@@ -541,14 +528,7 @@ export interface B2bExpressPromptResolvedPayload {
 	result: B2bExpressPromptResponse;
 }
 
-export type B2bExpressPromptResponse =
-	| 'cancelled'
-	| 'timeout'
-	| 'missing_nominated_number'
-	| 'merchant_kyc_fail'
-	| 'network_error'
-	| 'ussd_exception'
-	| { accepted: { operator_id: string; pin: string } };
+export type B2bExpressPromptResponse = 'cancelled' | 'timeout' | 'missing_nominated_number' | 'merchant_kyc_fail' | 'network_error' | 'ussd_exception' | { accepted: { operator_id: string; pin: string } };
 
 export interface B2bExpressPromptSettings {
 	auto_response?: AutoB2bExpressResponse | null;
@@ -601,7 +581,7 @@ export interface CallbackLog {
 export const CallbackStatus = {
 	Pending: 'Pending',
 	Delivered: 'Delivered',
-	Failed: 'Failed'
+	Failed: 'Failed',
 } as const;
 export type CallbackStatus = (typeof CallbackStatus)[keyof typeof CallbackStatus];
 
@@ -615,21 +595,21 @@ export const CallbackType = {
 	C2bConfirmation: 'C2bConfirmation',
 	Reversal: 'Reversal',
 	TaxRemittance: 'TaxRemittance',
-	TransactionStatus: 'TransactionStatus'
+	TransactionStatus: 'TransactionStatus',
 } as const;
 export type CallbackType = (typeof CallbackType)[keyof typeof CallbackType];
 
 export const CommandID = {
 	SalaryPayment: 'SalaryPayment',
 	BusinessPayment: 'BusinessPayment',
-	PromotionPayment: 'PromotionPayment'
+	PromotionPayment: 'PromotionPayment',
 } as const;
 export type CommandID = (typeof CommandID)[keyof typeof CommandID];
 
 export const CommandID2 = {
 	BusinessPayBill: 'BusinessPayBill',
 	BusinessBuyGoods: 'BusinessBuyGoods',
-	BusinessPayToBulk: 'BusinessPayToBulk'
+	BusinessPayToBulk: 'BusinessPayToBulk',
 } as const;
 export type CommandID2 = (typeof CommandID2)[keyof typeof CommandID2];
 
@@ -675,7 +655,7 @@ export interface CreateTillAccount {
 
 export const Direction = {
 	Outflow: 'Outflow',
-	Inflow: 'Inflow'
+	Inflow: 'Inflow',
 } as const;
 export type Direction = (typeof Direction)[keyof typeof Direction];
 
@@ -720,7 +700,7 @@ export interface HistoryScope {
 export const HistoryScopeType = {
 	User: 'User',
 	Business: 'Business',
-	All: 'All'
+	All: 'All',
 } as const;
 export type HistoryScopeType = (typeof HistoryScopeType)[keyof typeof HistoryScopeType];
 
@@ -734,7 +714,7 @@ export interface LipaArgs {
 
 export const LipaPaymentType = {
 	Paybill: 'Paybill',
-	Till: 'Till'
+	Till: 'Till',
 } as const;
 export type LipaPaymentType = (typeof LipaPaymentType)[keyof typeof LipaPaymentType];
 
@@ -743,7 +723,7 @@ export const LogLevel = {
 	Debug: 'Debug',
 	Info: 'Info',
 	Warn: 'Warn',
-	Error: 'Error'
+	Error: 'Error',
 } as const;
 export type LogLevel = (typeof LogLevel)[keyof typeof LogLevel];
 
@@ -867,7 +847,7 @@ export const RequestStatus = {
 	Completed: 'Completed',
 	Failed: 'Failed',
 	Pending: 'Pending',
-	Unknown: 'Unknown'
+	Unknown: 'Unknown',
 } as const;
 export type RequestStatus = (typeof RequestStatus)[keyof typeof RequestStatus];
 
@@ -903,13 +883,13 @@ export const RequestType = {
 	TransactionStatus: 'TransactionStatus',
 	DynamicQr: 'DynamicQr',
 	Reversal: 'Reversal',
-	Other: 'Other'
+	Other: 'Other',
 } as const;
 export type RequestType = (typeof RequestType)[keyof typeof RequestType];
 
 export const ResponseType = {
 	Completed: 'Completed',
-	Cancelled: 'Cancelled'
+	Cancelled: 'Cancelled',
 } as const;
 export type ResponseType = (typeof ResponseType)[keyof typeof ResponseType];
 
@@ -931,13 +911,13 @@ export const SimulationMode = {
 	AlwaysSuccess: 'AlwaysSuccess',
 	AlwaysFail: 'AlwaysFail',
 	Random: 'Random',
-	Realistic: 'Realistic'
+	Realistic: 'Realistic',
 } as const;
 export type SimulationMode = (typeof SimulationMode)[keyof typeof SimulationMode];
 
 export const SortDirection = {
 	Asc: 'Asc',
-	Desc: 'Desc'
+	Desc: 'Desc',
 } as const;
 export type SortDirection = (typeof SortDirection)[keyof typeof SortDirection];
 
@@ -949,7 +929,7 @@ export interface Sorting {
 export const SourceType = {
 	Api: 'Api',
 	System: 'System',
-	Ui: 'Ui'
+	Ui: 'Ui',
 } as const;
 export type SourceType = (typeof SourceType)[keyof typeof SourceType];
 
@@ -1008,7 +988,7 @@ export const TestStatus = {
 	Passed: 'passed',
 	Failed: 'failed',
 	Panicked: 'panicked',
-	TimedOut: 'timed_out'
+	TimedOut: 'timed_out',
 } as const;
 export type TestStatus = (typeof TestStatus)[keyof typeof TestStatus];
 
@@ -1027,7 +1007,7 @@ export interface TestStepUpdatePayload {
 export const Theme = {
 	Dark: 'dark',
 	Light: 'light',
-	System: 'system'
+	System: 'system',
 } as const;
 export type Theme = (typeof Theme)[keyof typeof Theme];
 
@@ -1117,42 +1097,11 @@ export interface TransactionManagerStats {
 export const TransactionManagerStatus = {
 	Running: 'Running',
 	Panicked: 'Panicked',
-	Stopped: 'Stopped'
+	Stopped: 'Stopped',
 } as const;
-export type TransactionManagerStatus =
-	(typeof TransactionManagerStatus)[keyof typeof TransactionManagerStatus];
+export type TransactionManagerStatus = (typeof TransactionManagerStatus)[keyof typeof TransactionManagerStatus];
 
-export type TransactionNote =
-	| { data: { bill_ref_number: string; paybill_number: number }; type: 'PaybillPayment' }
-	| { data: { till_number: number }; type: 'TillPayment' }
-	| { data: { account_type: AccountTypeForFunding }; type: 'AccountSetupFunding' }
-	| { data: { kind: CommandID }; type: 'Disbursment' }
-	| { data: { original_transaction_id: string }; type: 'Reversal' }
-	| {
-			data: {
-				account_reference?: string | null;
-				command_id: CommandID2;
-				occassion?: string | null;
-				receiver_short_code: string;
-				requester?: string | null;
-				sender_short_code: string;
-			};
-			type: 'B2bPayment';
-	  }
-	| {
-			data: { account_reference: string; receiver_short_code: string; sender_short_code: string };
-			type: 'TaxRemittance';
-	  }
-	| {
-			data: {
-				partner_name: string;
-				payment_reference: string;
-				receiver_short_code: string;
-				request_ref_id: string;
-				sender_short_code: string;
-			};
-			type: 'B2bExpressCheckout';
-	  };
+export type TransactionNote = { data: { bill_ref_number: string; paybill_number: number }; type: 'PaybillPayment' } | { data: { till_number: number }; type: 'TillPayment' } | { data: { account_type: AccountTypeForFunding }; type: 'AccountSetupFunding' } | { data: { kind: CommandID }; type: 'Disbursment' } | { data: { original_transaction_id: string }; type: 'Reversal' } | { data: { account_reference?: string | null; command_id: CommandID2; occassion?: string | null; receiver_short_code: string; requester?: string | null; sender_short_code: string }; type: 'B2bPayment' } | { data: { account_reference: string; receiver_short_code: string; sender_short_code: string }; type: 'TaxRemittance' } | { data: { partner_name: string; payment_reference: string; receiver_short_code: string; request_ref_id: string; sender_short_code: string }; type: 'B2bExpressCheckout' };
 
 export interface TransactionStats {
 	failed_count: number;
@@ -1167,7 +1116,7 @@ export const TransactionStatus = {
 	Pending: 'pending',
 	Failed: 'failed',
 	Completed: 'completed',
-	Reversed: 'reversed'
+	Reversed: 'reversed',
 } as const;
 export type TransactionStatus = (typeof TransactionStatus)[keyof typeof TransactionStatus];
 
@@ -1185,7 +1134,7 @@ export const TransactionType = {
 	Disbursment: 'disbursment',
 	B2bPayment: 'b2b_payment',
 	B2bExpressCheckout: 'b2b_express_checkout',
-	TaxRemittance: 'tax_remittance'
+	TaxRemittance: 'tax_remittance',
 } as const;
 export type TransactionType = (typeof TransactionType)[keyof typeof TransactionType];
 
@@ -1240,12 +1189,7 @@ export interface User {
 	registered_at: string;
 }
 
-export type UserResponse =
-	| 'cancelled'
-	| 'offline'
-	| 'timeout'
-	| { accepted: { pin: string } }
-	| { failed: string };
+export type UserResponse = 'cancelled' | 'offline' | 'timeout' | { accepted: { pin: string } } | { failed: string };
 
 export interface UtilityAccount {
 	account_id: number;
@@ -1518,12 +1462,7 @@ export interface ContractActions {
 	/** Find a user by phone number. */
 	getUserByPhone(phone: string): Promise<User | null>;
 	/** Update a user's name, PIN, or phone number. */
-	updateUser(
-		userId: number,
-		name?: string | null,
-		pin?: string | null,
-		phone?: string | null
-	): Promise<void>;
+	updateUser(userId: number, name?: string | null, pin?: string | null, phone?: string | null): Promise<void>;
 	/** Create a paybill account. */
 	createPaybillAccount(input: CreatePaybillAccount): Promise<PaybillAccount>;
 	/** Get a paybill account with balance details. */
@@ -1553,20 +1492,13 @@ export interface ContractActions {
 	/** List transactions matching a filter. */
 	listTransactions(filter: TransactionFilter): Promise<Array<Transaction>>;
 	/** List system transactions. */
-	listSystemTransactions(
-		limit?: number | null,
-		offset?: number | null
-	): Promise<Array<Transaction>>;
+	listSystemTransactions(limit?: number | null, offset?: number | null): Promise<Array<Transaction>>;
 	/** Count transactions matching a filter. */
 	countTransactions(filter: TransactionFilter): Promise<number>;
 	/** Find a transaction by checkout request ID. */
 	getTransactionByCheckoutRequest(checkoutRequestId: string): Promise<Transaction | null>;
 	/** List transactions sent by a user. */
-	getUserTransactions(
-		userId: number,
-		limit?: number | null,
-		offset?: number | null
-	): Promise<Array<Transaction>>;
+	getUserTransactions(userId: number, limit?: number | null, offset?: number | null): Promise<Array<Transaction>>;
 	/** List the most recent transactions. */
 	getRecentTransactions(limit?: number | null): Promise<Array<Transaction>>;
 	/** Get aggregate transaction statistics. */
@@ -1574,13 +1506,7 @@ export interface ContractActions {
 	/** Query transaction history with scopes, filters, and sorting. */
 	getTransactionHistory(filter: HistoryFilter): Promise<Array<TransactionHistoryEntry>>;
 	/** Transfer funds between ledger accounts. */
-	transfer(
-		source: number | null | undefined,
-		destination: number,
-		amount: number,
-		txnType: TransactionType,
-		notes?: TransactionNote | null
-	): Promise<Transaction>;
+	transfer(source: number | null | undefined, destination: number, amount: number, txnType: TransactionType, notes?: TransactionNote | null): Promise<Transaction>;
 	/** Reverse a completed transaction. */
 	reverse(id: string): Promise<Transaction>;
 	/** Pay a paybill or till with the C2B simulation flow. */
@@ -1590,17 +1516,9 @@ export interface ContractActions {
 	/** Get a full transaction log entry. */
 	getFullTransactionLog(transactionLogId: number): Promise<FullTransactionLog | null>;
 	/** List full transaction logs for an account. */
-	listFullTransactionLogs(
-		accountId: number,
-		limit?: number | null,
-		offset?: number | null
-	): Promise<Array<FullTransactionLog>>;
+	listFullTransactionLogs(accountId: number, limit?: number | null, offset?: number | null): Promise<Array<FullTransactionLog>>;
 	/** List full transaction logs for several accounts. */
-	listAccountsFullTransactionLogs(
-		accounts: Array<number>,
-		limit?: number | null,
-		offset?: number | null
-	): Promise<Array<FullTransactionLog>>;
+	listAccountsFullTransactionLogs(accounts: Array<number>, limit?: number | null, offset?: number | null): Promise<Array<FullTransactionLog>>;
 	/** Count transaction log entries for accounts. */
 	countTransactionLogs(accounts: Array<number>): Promise<number>;
 	/** Get an API log entry. */
@@ -1614,20 +1532,11 @@ export interface ContractActions {
 	/** List API logs matching a filter. */
 	listApiLogs(filter: ApiLogFilter): Promise<Array<ApiLog>>;
 	/** Count API logs matching filters. */
-	countApiLogs(
-		projectId?: number | null,
-		method?: string | null,
-		path?: string | null,
-		statusCode?: number | null
-	): Promise<number>;
+	countApiLogs(projectId?: number | null, method?: string | null, path?: string | null, statusCode?: number | null): Promise<number>;
 	/** List API logs for a project. */
 	getProjectApiLogs(projectId: number, filter: ApiLogFilter): Promise<Array<ApiLog>>;
 	/** List API logs for a project filtered by HTTP method. */
-	getApiLogsByMethod(
-		projectId: number,
-		method: string,
-		limit?: number | null
-	): Promise<Array<ApiLog>>;
+	getApiLogsByMethod(projectId: number, method: string, limit?: number | null): Promise<Array<ApiLog>>;
 	/** Create a transaction cost rule. */
 	createTransactionCost(data: TransactionCostData): Promise<TransactionCost>;
 	/** List transaction cost rules. */
@@ -1779,12 +1688,7 @@ export function createContractActions(invoke: Invoke): ContractActions {
 			return invoke<User | null>('get_user_by_phone', { phone });
 		},
 		/** Update a user's name, PIN, or phone number. */
-		updateUser(
-			userId: number,
-			name?: string | null,
-			pin?: string | null,
-			phone?: string | null
-		): Promise<void> {
+		updateUser(userId: number, name?: string | null, pin?: string | null, phone?: string | null): Promise<void> {
 			return invoke<void>('update_user', { userId, name, pin, phone });
 		},
 		/** Create a paybill account. */
@@ -1801,9 +1705,7 @@ export function createContractActions(invoke: Invoke): ContractActions {
 		},
 		/** List paybill accounts for a business. */
 		getPaybillAccountsByBusinessId(businessId: number): Promise<Array<PaybillAccountDetails>> {
-			return invoke<Array<PaybillAccountDetails>>('get_paybill_accounts_by_business_id', {
-				businessId
-			});
+			return invoke<Array<PaybillAccountDetails>>('get_paybill_accounts_by_business_id', { businessId });
 		},
 		/** Update a paybill account. */
 		updatePaybillAccount(id: number, input: UpdatePaybillAccount): Promise<PaybillAccount | null> {
@@ -1846,10 +1748,7 @@ export function createContractActions(invoke: Invoke): ContractActions {
 			return invoke<Array<Transaction>>('list_transactions', { filter });
 		},
 		/** List system transactions. */
-		listSystemTransactions(
-			limit?: number | null,
-			offset?: number | null
-		): Promise<Array<Transaction>> {
+		listSystemTransactions(limit?: number | null, offset?: number | null): Promise<Array<Transaction>> {
 			return invoke<Array<Transaction>>('list_system_transactions', { limit, offset });
 		},
 		/** Count transactions matching a filter. */
@@ -1858,16 +1757,10 @@ export function createContractActions(invoke: Invoke): ContractActions {
 		},
 		/** Find a transaction by checkout request ID. */
 		getTransactionByCheckoutRequest(checkoutRequestId: string): Promise<Transaction | null> {
-			return invoke<Transaction | null>('get_transaction_by_checkout_request', {
-				checkoutRequestId
-			});
+			return invoke<Transaction | null>('get_transaction_by_checkout_request', { checkoutRequestId });
 		},
 		/** List transactions sent by a user. */
-		getUserTransactions(
-			userId: number,
-			limit?: number | null,
-			offset?: number | null
-		): Promise<Array<Transaction>> {
+		getUserTransactions(userId: number, limit?: number | null, offset?: number | null): Promise<Array<Transaction>> {
 			return invoke<Array<Transaction>>('get_user_transactions', { userId, limit, offset });
 		},
 		/** List the most recent transactions. */
@@ -1883,13 +1776,7 @@ export function createContractActions(invoke: Invoke): ContractActions {
 			return invoke<Array<TransactionHistoryEntry>>('get_transaction_history', { filter });
 		},
 		/** Transfer funds between ledger accounts. */
-		transfer(
-			source: number | null | undefined,
-			destination: number,
-			amount: number,
-			txnType: TransactionType,
-			notes?: TransactionNote | null
-		): Promise<Transaction> {
+		transfer(source: number | null | undefined, destination: number, amount: number, txnType: TransactionType, notes?: TransactionNote | null): Promise<Transaction> {
 			return invoke<Transaction>('transfer', { source, destination, amount, txnType, notes });
 		},
 		/** Reverse a completed transaction. */
@@ -1909,28 +1796,12 @@ export function createContractActions(invoke: Invoke): ContractActions {
 			return invoke<FullTransactionLog | null>('get_full_transaction_log', { transactionLogId });
 		},
 		/** List full transaction logs for an account. */
-		listFullTransactionLogs(
-			accountId: number,
-			limit?: number | null,
-			offset?: number | null
-		): Promise<Array<FullTransactionLog>> {
-			return invoke<Array<FullTransactionLog>>('list_full_transaction_logs', {
-				accountId,
-				limit,
-				offset
-			});
+		listFullTransactionLogs(accountId: number, limit?: number | null, offset?: number | null): Promise<Array<FullTransactionLog>> {
+			return invoke<Array<FullTransactionLog>>('list_full_transaction_logs', { accountId, limit, offset });
 		},
 		/** List full transaction logs for several accounts. */
-		listAccountsFullTransactionLogs(
-			accounts: Array<number>,
-			limit?: number | null,
-			offset?: number | null
-		): Promise<Array<FullTransactionLog>> {
-			return invoke<Array<FullTransactionLog>>('list_accounts_full_transaction_logs', {
-				accounts,
-				limit,
-				offset
-			});
+		listAccountsFullTransactionLogs(accounts: Array<number>, limit?: number | null, offset?: number | null): Promise<Array<FullTransactionLog>> {
+			return invoke<Array<FullTransactionLog>>('list_accounts_full_transaction_logs', { accounts, limit, offset });
 		},
 		/** Count transaction log entries for accounts. */
 		countTransactionLogs(accounts: Array<number>): Promise<number> {
@@ -1957,12 +1828,7 @@ export function createContractActions(invoke: Invoke): ContractActions {
 			return invoke<Array<ApiLog>>('list_api_logs', { filter });
 		},
 		/** Count API logs matching filters. */
-		countApiLogs(
-			projectId?: number | null,
-			method?: string | null,
-			path?: string | null,
-			statusCode?: number | null
-		): Promise<number> {
+		countApiLogs(projectId?: number | null, method?: string | null, path?: string | null, statusCode?: number | null): Promise<number> {
 			return invoke<number>('count_api_logs', { projectId, method, path, statusCode });
 		},
 		/** List API logs for a project. */
@@ -1970,11 +1836,7 @@ export function createContractActions(invoke: Invoke): ContractActions {
 			return invoke<Array<ApiLog>>('get_project_api_logs', { projectId, filter });
 		},
 		/** List API logs for a project filtered by HTTP method. */
-		getApiLogsByMethod(
-			projectId: number,
-			method: string,
-			limit?: number | null
-		): Promise<Array<ApiLog>> {
+		getApiLogsByMethod(projectId: number, method: string, limit?: number | null): Promise<Array<ApiLog>> {
 			return invoke<Array<ApiLog>>('get_api_logs_by_method', { projectId, method, limit });
 		},
 		/** Create a transaction cost rule. */
@@ -2006,10 +1868,7 @@ export function createContractActions(invoke: Invoke): ContractActions {
 			return invoke<Array<PendingStkPrompt>>('list_pending_stk_prompts');
 		},
 		/** Resolve a pending B2B Express Checkout prompt. */
-		resolveB2bExpressPrompt(
-			requestRefId: string,
-			result: B2bExpressPromptResponse
-		): Promise<boolean> {
+		resolveB2bExpressPrompt(requestRefId: string, result: B2bExpressPromptResponse): Promise<boolean> {
 			return invoke<boolean>('resolve_b2b_express_prompt', { requestRefId, result });
 		},
 		/** List B2B Express Checkout prompts that are still waiting for a response. */
@@ -2071,18 +1930,14 @@ export function createContractActions(invoke: Invoke): ContractActions {
 		/** Run the built-in self-test suite in the background. */
 		runSelfTests(mode: TestMode): Promise<void> {
 			return invoke<void>('run_self_tests', { mode });
-		}
+		},
 	};
 }
 
 const defaultActions = createContractActions((cmd, args) => invoke(cmd, args));
 
 /** Start a sandbox HTTP server for a project and return its base URL. */
-export async function startSandbox(
-	projectId: number,
-	host?: string | null,
-	port?: number | null
-): Promise<string> {
+export async function startSandbox(projectId: number, host?: string | null, port?: number | null): Promise<string> {
 	return defaultActions.startSandbox(projectId, host, port);
 }
 
@@ -2177,12 +2032,7 @@ export async function getUsers(): Promise<Array<User>> {
 }
 
 /** Create a sandbox user. */
-export async function createUser(
-	name: string,
-	phone: string,
-	balance: number,
-	pin: string
-): Promise<User> {
+export async function createUser(name: string, phone: string, balance: number, pin: string): Promise<User> {
 	return defaultActions.createUser(name, phone, balance, pin);
 }
 
@@ -2212,12 +2062,7 @@ export async function getUserByPhone(phone: string): Promise<User | null> {
 }
 
 /** Update a user's name, PIN, or phone number. */
-export async function updateUser(
-	userId: number,
-	name?: string | null,
-	pin?: string | null,
-	phone?: string | null
-): Promise<void> {
+export async function updateUser(userId: number, name?: string | null, pin?: string | null, phone?: string | null): Promise<void> {
 	return defaultActions.updateUser(userId, name, pin, phone);
 }
 
@@ -2237,17 +2082,12 @@ export async function getPaybillAccounts(): Promise<Array<PaybillAccountDetails>
 }
 
 /** List paybill accounts for a business. */
-export async function getPaybillAccountsByBusinessId(
-	businessId: number
-): Promise<Array<PaybillAccountDetails>> {
+export async function getPaybillAccountsByBusinessId(businessId: number): Promise<Array<PaybillAccountDetails>> {
 	return defaultActions.getPaybillAccountsByBusinessId(businessId);
 }
 
 /** Update a paybill account. */
-export async function updatePaybillAccount(
-	id: number,
-	input: UpdatePaybillAccount
-): Promise<PaybillAccount | null> {
+export async function updatePaybillAccount(id: number, input: UpdatePaybillAccount): Promise<PaybillAccount | null> {
 	return defaultActions.updatePaybillAccount(id, input);
 }
 
@@ -2277,10 +2117,7 @@ export async function getTillAccountsByBusinessId(businessId: number): Promise<A
 }
 
 /** Update a till account. */
-export async function updateTillAccount(
-	id: number,
-	input: UpdateTillAccount
-): Promise<TillAccount | null> {
+export async function updateTillAccount(id: number, input: UpdateTillAccount): Promise<TillAccount | null> {
 	return defaultActions.updateTillAccount(id, input);
 }
 
@@ -2300,10 +2137,7 @@ export async function listTransactions(filter: TransactionFilter): Promise<Array
 }
 
 /** List system transactions. */
-export async function listSystemTransactions(
-	limit?: number | null,
-	offset?: number | null
-): Promise<Array<Transaction>> {
+export async function listSystemTransactions(limit?: number | null, offset?: number | null): Promise<Array<Transaction>> {
 	return defaultActions.listSystemTransactions(limit, offset);
 }
 
@@ -2313,18 +2147,12 @@ export async function countTransactions(filter: TransactionFilter): Promise<numb
 }
 
 /** Find a transaction by checkout request ID. */
-export async function getTransactionByCheckoutRequest(
-	checkoutRequestId: string
-): Promise<Transaction | null> {
+export async function getTransactionByCheckoutRequest(checkoutRequestId: string): Promise<Transaction | null> {
 	return defaultActions.getTransactionByCheckoutRequest(checkoutRequestId);
 }
 
 /** List transactions sent by a user. */
-export async function getUserTransactions(
-	userId: number,
-	limit?: number | null,
-	offset?: number | null
-): Promise<Array<Transaction>> {
+export async function getUserTransactions(userId: number, limit?: number | null, offset?: number | null): Promise<Array<Transaction>> {
 	return defaultActions.getUserTransactions(userId, limit, offset);
 }
 
@@ -2339,20 +2167,12 @@ export async function getTransactionStats(): Promise<TransactionStats> {
 }
 
 /** Query transaction history with scopes, filters, and sorting. */
-export async function getTransactionHistory(
-	filter: HistoryFilter
-): Promise<Array<TransactionHistoryEntry>> {
+export async function getTransactionHistory(filter: HistoryFilter): Promise<Array<TransactionHistoryEntry>> {
 	return defaultActions.getTransactionHistory(filter);
 }
 
 /** Transfer funds between ledger accounts. */
-export async function transfer(
-	source: number | null | undefined,
-	destination: number,
-	amount: number,
-	txnType: TransactionType,
-	notes?: TransactionNote | null
-): Promise<Transaction> {
+export async function transfer(source: number | null | undefined, destination: number, amount: number, txnType: TransactionType, notes?: TransactionNote | null): Promise<Transaction> {
 	return defaultActions.transfer(source, destination, amount, txnType, notes);
 }
 
@@ -2372,27 +2192,17 @@ export async function getTransactionLog(transactionId: number): Promise<Transact
 }
 
 /** Get a full transaction log entry. */
-export async function getFullTransactionLog(
-	transactionLogId: number
-): Promise<FullTransactionLog | null> {
+export async function getFullTransactionLog(transactionLogId: number): Promise<FullTransactionLog | null> {
 	return defaultActions.getFullTransactionLog(transactionLogId);
 }
 
 /** List full transaction logs for an account. */
-export async function listFullTransactionLogs(
-	accountId: number,
-	limit?: number | null,
-	offset?: number | null
-): Promise<Array<FullTransactionLog>> {
+export async function listFullTransactionLogs(accountId: number, limit?: number | null, offset?: number | null): Promise<Array<FullTransactionLog>> {
 	return defaultActions.listFullTransactionLogs(accountId, limit, offset);
 }
 
 /** List full transaction logs for several accounts. */
-export async function listAccountsFullTransactionLogs(
-	accounts: Array<number>,
-	limit?: number | null,
-	offset?: number | null
-): Promise<Array<FullTransactionLog>> {
+export async function listAccountsFullTransactionLogs(accounts: Array<number>, limit?: number | null, offset?: number | null): Promise<Array<FullTransactionLog>> {
 	return defaultActions.listAccountsFullTransactionLogs(accounts, limit, offset);
 }
 
@@ -2412,10 +2222,7 @@ export async function getApiLogDetails(logId: string): Promise<ApiLogDetail | nu
 }
 
 /** Update mutable fields of an API log entry. */
-export async function updateApiLog(
-	logId: string,
-	request: UpdateApiLogRequest
-): Promise<ApiLog | null> {
+export async function updateApiLog(logId: string, request: UpdateApiLogRequest): Promise<ApiLog | null> {
 	return defaultActions.updateApiLog(logId, request);
 }
 
@@ -2430,29 +2237,17 @@ export async function listApiLogs(filter: ApiLogFilter): Promise<Array<ApiLog>> 
 }
 
 /** Count API logs matching filters. */
-export async function countApiLogs(
-	projectId?: number | null,
-	method?: string | null,
-	path?: string | null,
-	statusCode?: number | null
-): Promise<number> {
+export async function countApiLogs(projectId?: number | null, method?: string | null, path?: string | null, statusCode?: number | null): Promise<number> {
 	return defaultActions.countApiLogs(projectId, method, path, statusCode);
 }
 
 /** List API logs for a project. */
-export async function getProjectApiLogs(
-	projectId: number,
-	filter: ApiLogFilter
-): Promise<Array<ApiLog>> {
+export async function getProjectApiLogs(projectId: number, filter: ApiLogFilter): Promise<Array<ApiLog>> {
 	return defaultActions.getProjectApiLogs(projectId, filter);
 }
 
 /** List API logs for a project filtered by HTTP method. */
-export async function getApiLogsByMethod(
-	projectId: number,
-	method: string,
-	limit?: number | null
-): Promise<Array<ApiLog>> {
+export async function getApiLogsByMethod(projectId: number, method: string, limit?: number | null): Promise<Array<ApiLog>> {
 	return defaultActions.getApiLogsByMethod(projectId, method, limit);
 }
 
@@ -2467,10 +2262,7 @@ export async function listTransactionCosts(): Promise<Array<TransactionCost>> {
 }
 
 /** Update a transaction cost rule. */
-export async function updateTransactionCost(
-	id: number,
-	data: TransactionCostData
-): Promise<TransactionCost> {
+export async function updateTransactionCost(id: number, data: TransactionCostData): Promise<TransactionCost> {
 	return defaultActions.updateTransactionCost(id, data);
 }
 
@@ -2480,10 +2272,7 @@ export async function deleteTransactionCost(id: number): Promise<void> {
 }
 
 /** Calculate the fee for a transaction type and amount. */
-export async function calculateTransactionFee(
-	txnType: TransactionType,
-	amount: number
-): Promise<number> {
+export async function calculateTransactionFee(txnType: TransactionType, amount: number): Promise<number> {
 	return defaultActions.calculateTransactionFee(txnType, amount);
 }
 
@@ -2498,10 +2287,7 @@ export async function listPendingStkPrompts(): Promise<Array<PendingStkPrompt>> 
 }
 
 /** Resolve a pending B2B Express Checkout prompt. */
-export async function resolveB2bExpressPrompt(
-	requestRefId: string,
-	result: B2bExpressPromptResponse
-): Promise<boolean> {
+export async function resolveB2bExpressPrompt(requestRefId: string, result: B2bExpressPromptResponse): Promise<boolean> {
 	return defaultActions.resolveB2bExpressPrompt(requestRefId, result);
 }
 
@@ -2536,10 +2322,7 @@ export async function getAccount(id: number): Promise<Account> {
 }
 
 /** Create a ledger account. */
-export async function createAccount(
-	accountType: AccountType,
-	initialBalance: number
-): Promise<number> {
+export async function createAccount(accountType: AccountType, initialBalance: number): Promise<number> {
 	return defaultActions.createAccount(accountType, initialBalance);
 }
 
@@ -2554,9 +2337,7 @@ export async function getUtilityAccount(id: number): Promise<UtilityAccount | nu
 }
 
 /** Get a business's utility account. */
-export async function getUtilityAccountByBusinessId(
-	businessId: number
-): Promise<UtilityAccount | null> {
+export async function getUtilityAccountByBusinessId(businessId: number): Promise<UtilityAccount | null> {
 	return defaultActions.getUtilityAccountByBusinessId(businessId);
 }
 

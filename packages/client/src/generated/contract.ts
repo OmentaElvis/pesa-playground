@@ -2365,4 +2365,3 @@ export async function getTransactionManagerStats(): Promise<TransactionManagerSt
 export async function runSelfTests(mode: TestMode): Promise<void> {
 	return defaultActions.runSelfTests(mode);
 }
-
