@@ -258,7 +258,7 @@
 	class={className}
 	xmlns="http://www.w3.org/2000/svg"
 >
-	<title>Pesa playground</title>
+	<title>Pesa Playground</title>
 	<g transform="translate(-17.582051,-17.379943)">
 		<g transform="translate(426.56216,-192.32715)">
 			<path

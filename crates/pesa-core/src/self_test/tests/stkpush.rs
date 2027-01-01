@@ -1,7 +1,6 @@
 use std::time::Duration;
 
 use anyhow::{Context, anyhow};
-use axum::http::{HeaderMap, HeaderValue};
 use base64::{Engine, engine::general_purpose};
 use chrono::Utc;
 use serde_json::Value;
@@ -11,14 +10,16 @@ use crate::{
     business::BusinessSummary,
     projects::ProjectDetails,
     self_test::{
-        callback::CallbackManager, context::TestContext, runner::TestStep, tests::get_access_token,
+        callback::CallbackManager,
+        context::TestContext,
+        runner::TestStep,
+        tests::{bearer_headers, get_access_token, new_transaction_watcher},
     },
     server::api::stkpush::{
         StkCallback, StkCallbackBodyWrapper, StkPushRequest, StkPushResponse, StkPushResultCode,
         task::StkpushEvent,
         ui::{UserResponse, resolve_stk_prompt},
     },
-    transactions_log::FullTransactionLog,
 };
 
 pub struct StkpushTest;
@@ -50,11 +51,11 @@ impl TestStep for StkpushTest {
         callback_manager: &mut CallbackManager,
     ) -> anyhow::Result<()> {
         context.log("== Running STK Push Suite ==").await;
-        let project: ProjectDetails = context.get("project")?.unwrap();
-        let business: BusinessSummary = context.get("business")?.unwrap();
-        let broke_user: User = context.get("broke_user")?.unwrap();
-        let rich_user: User = context.get("rich_user")?.unwrap();
-        let base_url: String = context.get("base_url")?.unwrap();
+        let project: ProjectDetails = context.require("project")?;
+        let business: BusinessSummary = context.require("business")?;
+        let broke_user: User = context.require("broke_user")?;
+        let rich_user: User = context.require("rich_user")?;
+        let base_url: String = context.require("base_url")?;
 
         let token = get_access_token(context, &base_url, &project)
             .await
@@ -149,9 +150,7 @@ async fn execute_stk_test_case(
     let stk_push_event = context
         .event_manager
         .listen_for::<StkpushEvent>("stk_push", Duration::from_secs(5));
-    let new_transaction_event = context
-        .event_manager
-        .listen_for::<FullTransactionLog>("new_transaction", Duration::from_secs(5));
+    let new_transaction_event = new_transaction_watcher(context, Duration::from_secs(5));
 
     // Send the STK Push API request
     context
@@ -165,11 +164,7 @@ async fn execute_stk_test_case(
     let mut modified_request = case.request.clone(); // Clone to modify
     modified_request.call_back_u_r_l = callback.url().to_string();
 
-    let mut headers = HeaderMap::new();
-    headers.insert(
-        "Authorization",
-        HeaderValue::from_str(&format!("Bearer {}", token))?,
-    );
+    let headers = bearer_headers(token)?;
     let url = format!("{}/mpesa/stkpush/v1/processrequest", base_url);
 
     // Execute the request and handle expected API-level errors
@@ -311,7 +306,7 @@ async fn happy_path_customer_paybill(
             name: "Happy Path (Correct PIN)",
             request: create_stk_request(
                 business.short_code.clone(),
-                &context.get::<ProjectDetails>("project")?.unwrap().passkey,
+                &context.require::<ProjectDetails>("project")?.passkey,
                 user.phone.clone(),
                 user.phone.clone(),
                 "10",
@@ -343,7 +338,7 @@ async fn insufficient_funds_test(
             name: "Insufficient Funds",
             request: create_stk_request(
                 business.short_code.clone(),
-                &context.get::<ProjectDetails>("project")?.unwrap().passkey,
+                &context.require::<ProjectDetails>("project")?.passkey,
                 user.phone.clone(),
                 user.phone.clone(),
                 "1000000",
@@ -375,7 +370,7 @@ async fn user_cancelled_test(
             name: "User Cancelled",
             request: create_stk_request(
                 business.short_code.clone(),
-                &context.get::<ProjectDetails>("project")?.unwrap().passkey,
+                &context.require::<ProjectDetails>("project")?.passkey,
                 user.phone.clone(),
                 user.phone.clone(),
                 "1",
@@ -405,7 +400,7 @@ async fn wrong_pin_test(
             name: "Wrong PIN",
             request: create_stk_request(
                 business.short_code.clone(),
-                &context.get::<ProjectDetails>("project")?.unwrap().passkey,
+                &context.require::<ProjectDetails>("project")?.passkey,
                 user.phone.clone(),
                 user.phone.clone(),
                 "1",
@@ -439,7 +434,7 @@ async fn prompt_timeout_test(
             name: "Prompt Timeout",
             request: create_stk_request(
                 business.short_code.clone(),
-                &context.get::<ProjectDetails>("project")?.unwrap().passkey,
+                &context.require::<ProjectDetails>("project")?.passkey,
                 user.phone.clone(),
                 user.phone.clone(),
                 "1",
@@ -468,7 +463,7 @@ async fn invalid_shortcode_test(
             name: "Invalid Shortcode",
             request: create_stk_request(
                 "999999".to_string(),
-                &context.get::<ProjectDetails>("project")?.unwrap().passkey,
+                &context.require::<ProjectDetails>("project")?.passkey,
                 user.phone.clone(),
                 user.phone.clone(),
                 "1",
@@ -497,7 +492,7 @@ async fn invalid_phone_number_test(
             name: "Invalid Phone Number",
             request: create_stk_request(
                 business.short_code.clone(),
-                &context.get::<ProjectDetails>("project")?.unwrap().passkey,
+                &context.require::<ProjectDetails>("project")?.passkey,
                 "254700000000".to_string(),
                 "254700000000".to_string(),
                 "1",

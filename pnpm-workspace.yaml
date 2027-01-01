@@ -1,5 +1,9 @@
 packages:
+  - packages/client
   - web
+
+allowBuilds:
+  esbuild: true
 
 onlyBuiltDependencies:
   - esbuild

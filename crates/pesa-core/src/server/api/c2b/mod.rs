@@ -1,10 +1,12 @@
+use schemars::JsonSchema;
 use strum::{Display, EnumString};
 
 use serde::{Deserialize, Serialize};
 
 pub mod register;
+pub mod simulate;
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Display, EnumString)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Display, EnumString, JsonSchema)]
 #[serde(rename_all = "PascalCase")]
 #[strum(serialize_all = "PascalCase")]
 pub enum ResponseType {

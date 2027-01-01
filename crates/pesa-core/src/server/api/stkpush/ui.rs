@@ -1,15 +1,12 @@
-use dashmap::DashMap;
-use once_cell::sync::Lazy;
+use chrono::{DateTime, Utc};
 use rand::seq::SliceRandom;
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use tokio::sync::oneshot;
 
-use crate::AppContext;
+use crate::{AppContext, settings::models::StkPromptSettings};
 
-pub static STK_RESPONSE_REGISTRY: Lazy<DashMap<String, oneshot::Sender<UserResponse>>> =
-    Lazy::new(DashMap::new);
-
-#[derive(Deserialize, Serialize, Debug)]
+#[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum UserResponse {
     Accepted { pin: String },
@@ -17,6 +14,38 @@ pub enum UserResponse {
     Offline,
     Timeout,
     Failed(String),
+}
+
+#[derive(Deserialize, Serialize, Debug, Clone, JsonSchema)]
+pub struct PendingStkPrompt {
+    pub checkout_id: String,
+    pub project_id: u32,
+    pub user_phone: String,
+    pub business_name: String,
+    pub amount: f64,
+    pub requested_at: DateTime<Utc>,
+}
+
+#[derive(Deserialize, Serialize, Debug, Clone, JsonSchema)]
+pub struct StkPromptResolvedPayload {
+    pub checkout_id: String,
+    pub result: UserResponse,
+    pub resolved_at: DateTime<Utc>,
+}
+
+pub trait StkPromptBroker: Send + Sync {
+    /// Register a pending prompt and get a receiver that resolves once with the first response.
+    fn try_register(
+        &self,
+        prompt: PendingStkPrompt,
+        settings: StkPromptSettings,
+    ) -> anyhow::Result<oneshot::Receiver<UserResponse>>;
+    /// Resolve a pending prompt. Returns true when this call won the first-resolution race.
+    fn resolve(&self, checkout_id: &str, result: UserResponse) -> anyhow::Result<bool>;
+    /// Remove a pending prompt without resolving it.
+    fn remove(&self, checkout_id: &str);
+    /// List prompts that are currently waiting for a response.
+    fn list_pending(&self) -> Vec<PendingStkPrompt>;
 }
 
 #[derive(Debug, Clone)]
@@ -118,12 +147,13 @@ impl StkCodes {
 }
 
 pub async fn resolve_stk_prompt(
-    _: &AppContext,
+    ctx: &AppContext,
     checkout_id: String,
     result: UserResponse,
-) -> anyhow::Result<()> {
-    if let Some((_, sender)) = STK_RESPONSE_REGISTRY.remove(&checkout_id) {
-        let _ = sender.send(result);
-    }
-    Ok(())
+) -> anyhow::Result<bool> {
+    ctx.stk_prompts.resolve(&checkout_id, result)
+}
+
+pub async fn list_pending_stk_prompts(ctx: &AppContext) -> anyhow::Result<Vec<PendingStkPrompt>> {
+    Ok(ctx.stk_prompts.list_pending())
 }

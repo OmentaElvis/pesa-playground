@@ -13,7 +13,7 @@ The B2C API allows an organization to make payments from its M-Pesa shortcode to
 To initiate a B2C payment, you need to make a `POST` request to the following endpoint. This requires a valid access token obtained via the [Daraja Auth API](/info/daraja-auth).
 
 ```http
-POST /mpesa/b2c/v1/paymentrequest
+POST /mpesa/b2c/v3/paymentrequest
 ```
 
 ### Request Body

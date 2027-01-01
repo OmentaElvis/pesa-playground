@@ -1,9 +1,10 @@
 use anyhow::Result;
+use schemars::JsonSchema;
 
 use crate::{AppContext, business_operators::BusinessOperator};
 
 // Input payload for creating an operator
-#[derive(Debug, serde::Deserialize)]
+#[derive(Debug, serde::Deserialize, JsonSchema)]
 pub struct CreateOperatorPayload {
     pub username: String,
     pub password: String,

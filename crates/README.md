@@ -8,11 +8,17 @@ The backend is designed with a clean separation of concerns, decoupling the core
 
 -   **`pesa-core`**: This is the heart of the application. It is a backend-agnostic library containing all the business logic, database interactions (using `sea-orm`), data structures, and service definitions. It is shared between the other backend crates.
 
--   **`pesa-axum`**: An adapter crate that exposes the functionality of `pesa-core` as a JSON-RPC web API using the [Axum](https://github.com/tokio-rs/axum) framework. This allows the frontend to interact with the backend when running in a standard web browser (e.g., in a Docker container).
+-   **`pesa-actions`**: The single action/event contract crate. It defines every control action and event once, exports JSON schemas and the generated TypeScript contract, and generates adapter dispatch.
 
--   **`pesa-tauri`**: Another adapter crate that bridges `pesa-core` with the [Tauri](https://tauri.app/) desktop framework. It exposes the core logic as Tauri commands that the Svelte frontend can invoke when running as a native desktop application.
+-   **`pesa-runtime`**: Owns runtime lifecycle and state: persistent file or ephemeral in-memory storage, the runtime event bus with cursor replay and waits, the per-instance STK Push and B2B Express Checkout prompt brokers, the data-directory runtime descriptor used by clients for discovery and attachment, the shared control HTTP/event/discovery client, and the shared startup bootstrap configuration used by CLI, Docker, desktop-adjacent servers, and the Node test runtime.
 
--   **`pesa-macros`**: A utility crate that defines procedural macros. These macros are the key to minimizing boilerplate code in the adapter crates (`pesa-axum` and `pesa-tauri`), providing a declarative way to map core logic to the web or desktop layers.
+-   **`pesa-axum`**: Exposes the runtime over a loopback control server (`/health`, `/rpc`, `/events`, `/events/wait`, `/ws`) and optionally serves the built static web UI. It also owns the MCP implementation (`pesa_axum::mcp`): registry-derived tools, resources, prompts, stdio and Streamable HTTP transports, and the optional `/mcp` endpoint.
+
+-   **`pesa-cli`**: The `pesa` command-line client for running and controlling Pesa Playground, including `pesa serve`, `pesa mcp` stdio, direct action commands, prompt resolution, settings, and scripted workflows. It can run its own runtime, auto-attach to a discovered active runtime (including the desktop app), or attach explicitly. See [`pesa-cli/README.md`](pesa-cli/README.md) for usage, MCP, and discovery commands.
+
+-   **`pesa-tauri`**: The desktop client for Pesa Playground. It embeds a persistent runtime, hosts a loopback control server and discovery descriptor so other clients such as `pesa` can attach to the same runtime, exposes actions over Tauri IPC to the Svelte frontend, and provides the Settings controls for MCP, prompt behavior, and transaction engine delay.
+
+-   **`pesa-macros`**: A utility crate that defines procedural macros used by `pesa-actions` and the adapters for declarative action declarations, dispatch generation, and schema export.
 
 ## The Core (`pesa-core`)
 
@@ -33,28 +39,29 @@ pub async fn some_operation(
 
 Some functions may not require the `AppContext` and will omit it.
 
-## Adapters & Code Generation (`pesa-macros`)
+## Action and Event Contract (`pesa-actions`)
 
-The `pesa-axum` and `pesa-tauri` crates are intentionally lightweight. Their primary job is to translate incoming requests (HTTP or Tauri IPC) into calls to `pesa-core` functions and format the responses.
+All control-plane actions and events are declared once in `pesa-actions`. The crate generates the shared dispatcher used by HTTP RPC and Tauri IPC, JSON schemas, and generated TypeScript clients for the web app and the Node test library.
 
-This is achieved with minimal code thanks to the `pesa-macros` crate. This crate provides macros like `generate_axum_rpc_handler` and `generate_tauri_wrappers` that automatically generate the necessary wrapper and boilerplate code.
+Action declarations include argument and result types, implementation path, and metadata such as exposure, MCP ordering, read-only, and destructive markers. Events declare canonical names, payload schemas, and versions.
 
-The developer simply provides a declarative mapping:
+After changing actions or events, regenerate all checked-in artifacts:
 
-```rust
-// Example from `pesa-axum/src/main.rs`
-generate_axum_rpc_handler! {
-    // The name of the public-facing RPC method.
-    //       |
-    //       |        The arguments it accepts.
-    //       |                |
-    //       v                v
-    create_project(input: CreateProject) => pesa_core::projects::ui::create_project,
-    get_users() => pesa_core::accounts::user_profiles::ui::get_users,
-    //   ^
-    //   |
-    //   The actual function in `pesa-core` that implements the logic.
-}
+```bash
+cargo run -q -p pesa-actions --bin export_contract
 ```
 
-This approach makes it trivial to expose new functionality. Once a function is written in `pesa-core`, adding a single line to the macro invocation in `pesa-axum` and/or `pesa-tauri` is all that's needed to make it accessible to the frontend.
+The exporter updates:
+
+- `schema/actions.json`
+- `schema/events.json`
+- `web/src/lib/generated/contract.ts`
+- `packages/client/src/generated/contract.ts`
+
+Do not edit generated files by hand. `cargo test -p pesa-actions --test contract` verifies that checked-in artifacts are current and that action/event metadata is complete.
+
+See [`TESTING.md`](../TESTING.md) for the full API development checklist and contract workflow.
+
+## Adapters
+
+`pesa-axum` and `pesa-tauri` are intentionally lightweight. They call the shared `pesa_actions::dispatch` function instead of maintaining separate action mappings. Public sandbox API routes live in `pesa-core::server::api`, while control-plane actions are exposed through the generated contract.

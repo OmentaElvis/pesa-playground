@@ -1,12 +1,17 @@
 import { writable, type Writable } from 'svelte/store';
-import { type AppSettings, LogLevel, Theme, getSettings, setSettings, listen } from '$lib/api';
+import { type AppSettings, LogLevel, Theme, setSettings, listen } from '$lib/api';
+import { defaultB2bExpressPromptSettings, defaultStkPromptSettings } from '$lib/prompts';
 import { toast } from 'svelte-sonner';
 
 // Default settings
 export const defaultAppSettings: AppSettings = {
-	theme: Theme.Dark,
+	theme: Theme.System,
 	server_log_level: LogLevel.Info,
-	custom_keymaps: null
+	custom_keymaps: null,
+	mcp_enabled: false,
+	stk_prompt: defaultStkPromptSettings(),
+	b2b_express_prompt: defaultB2bExpressPromptSettings(),
+	txn_delay: 0
 };
 
 type SettingsStore = Writable<AppSettings> & {
@@ -21,16 +26,8 @@ function createSettingsStore(): SettingsStore {
 	return {
 		subscribe,
 		update,
-		// Initialize the store by fetching from backend
+		// Attach to runtime updates after the initial snapshot has hydrated the store.
 		init: async () => {
-			try {
-				const initialSettings = await getSettings();
-				set(initialSettings);
-			} catch (error) {
-				console.error('Failed to load initial settings:', error);
-			}
-
-			// Listen for settings updates from the backend
 			await listen<AppSettings>('settings_updated', ({ payload }) => {
 				set(payload);
 			});

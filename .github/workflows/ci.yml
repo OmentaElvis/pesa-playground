@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - master
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Workspace checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+          run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install Tauri Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
+
+      - name: Install Node dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
+
+      - name: Check Rust workspace
+        run: cargo check --workspace --locked
+
+      - name: Test action/event contract
+        run: cargo test --locked -p pesa-actions --test contract
+
+      - name: Test runtime crate
+        run: cargo test --locked -p pesa-runtime
+
+      - name: Test core crate
+        run: cargo test --locked -p pesa-core
+
+      - name: Test axum control server
+        run: cargo test --locked -p pesa-axum --lib
+
+      - name: Test CLI integration
+        run: cargo test --locked -p pesa-cli --test cli
+
+      - name: Test MCP integration
+        run: cargo test --locked -p pesa-cli --test mcp -- --test-threads=1
+
+      - name: Build dedicated test runtime
+        run: cargo build --locked -p pesa-cli --no-default-features --features test-runtime --bin pesa-test-runtime
+
+      - name: Check web application
+        run: pnpm --dir web check
+
+      - name: Typecheck test client
+        run: pnpm --dir packages/client typecheck
+
+      - name: Test test client
+        env:
+          PESA_BIN: ${{ github.workspace }}/target/debug/pesa-test-runtime
+        run: pnpm --dir packages/client test

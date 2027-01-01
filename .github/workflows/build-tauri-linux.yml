@@ -9,7 +9,7 @@ on:
 
 jobs:
   build-tauri:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     permissions:
       contents: write
     steps:
@@ -18,27 +18,71 @@ jobs:
         with:
           ref: ${{ inputs.tag_name }}
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+          run_install: false
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '24'
-
-      - name: Install pnpm
-        run: npm install -g pnpm
-
-      - name: Install frontend dependencies
-        run: pnpm install
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
       - name: Install Tauri prerequisites (Linux)
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils librsvg2-dev
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
 
       - name: Build Tauri application
         run: pnpm tauri build --bundles 'deb' 'appimage' 'rpm'
+
+      - name: Fix AppImage .DirIcon and repack
+        env:
+          RELEASE_TAG: ${{ inputs.tag_name }}
+        run: |
+          set -euo pipefail
+          appdir="$PWD/target/release/bundle/appimage/pesa-playground.AppDir"
+          icon="$appdir/pesa-playground.png"
+          plugin="$HOME/.cache/tauri/linuxdeploy-plugin-appimage.AppImage"
+
+          if [ ! -d "$appdir" ] || [ ! -f "$icon" ]; then
+            echo "::error::Expected AppDir or icon not found under $appdir"
+            exit 1
+          fi
+          if [ ! -x "$plugin" ]; then
+            echo "::error::Tauri AppImage plugin not found at $plugin"
+            exit 1
+          fi
+
+          appimage="$(find target/release/bundle/appimage -maxdepth 1 -name '*.AppImage' -print -quit)"
+          if [ -z "$appimage" ]; then
+            echo "::error::Expected AppImage was not produced"
+            exit 1
+          fi
+          appimage="$(realpath -m "$appimage")"
+          output_dir="$(dirname "$appimage")"
+          output_name="$(basename "$appimage")"
+          version="${RELEASE_TAG#v}"
+
+          rm -f "$appdir/.DirIcon"
+          ln -s pesa-playground.png "$appdir/.DirIcon"
+          test -e "$appdir/.DirIcon"
+
+          rm -f "$appimage"
+          ARCH=x86_64 VERSION="$version" OUTPUT="$output_dir/$output_name" \
+            "$plugin" --appimage-extract-and-run --appdir="$appdir"
 
       - name: Upload release artifacts
         env:

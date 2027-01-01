@@ -1,3 +1,4 @@
+use schemars::JsonSchema;
 use std::time::Duration;
 
 use anyhow::Context;
@@ -5,13 +6,12 @@ use base64::{Engine, engine::general_purpose};
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use tokio::sync::oneshot;
 
 use crate::accounts::{
     paybill_accounts::PaybillAccount, till_accounts::TillAccount, user_profiles::User,
     utility_accounts::UtilityAccount,
 };
-use crate::server::api::stkpush::ui::{STK_RESPONSE_REGISTRY, UserResponse};
+use crate::server::api::stkpush::ui::{PendingStkPrompt, UserResponse};
 use crate::server::{
     ApiError, ApiState, MpesaError,
     api::{
@@ -20,16 +20,19 @@ use crate::server::{
             CallbackItem, StkCallback, StkCallbackBody, StkCallbackBodyWrapper, StkPushRequest,
             StkPushResponse, StkPushResultCode, TransactionType as StkTransactionType,
             generate_checkout_request_id, generate_merchant_request_id,
+            storage::{CreateStkPushRequest, StkPushRequestRecord},
         },
     },
     async_handler::{IntoCallbackPayload, PpgAsyncRequest},
 };
+use crate::transaction_jobs::task::TransferConfig;
+use crate::utils::identifiers::Identifiers;
 use crate::{
     api_keys::ApiKey,
     business::Business,
     events::DomainEventDispatcher,
     projects::Project,
-    transactions::{Ledger, TransactionEngineError, TransactionNote, TransactionType},
+    transactions::{TransactionEngineError, TransactionNote, TransactionType},
 };
 
 pub struct Stkpush {
@@ -43,9 +46,10 @@ pub struct Stkpush {
     pub merchant_id: String,
     pub checkout_id: String,
     pub transaction_type: TransactionType,
+    pub identifiers: Identifiers,
 }
 
-#[derive(Deserialize, Serialize, Debug)]
+#[derive(Deserialize, Serialize, Debug, Clone, JsonSchema)]
 pub struct StkpushEvent {
     pub checkout_id: String,
     pub project: Project,
@@ -83,10 +87,18 @@ impl PpgAsyncRequest for Stkpush {
         "stkpush"
     }
 
+    fn request_type() -> crate::request_lifecycle::RequestType {
+        crate::request_lifecycle::RequestType::StkPush
+    }
+
+    fn callback_type() -> crate::callbacks::CallbackType {
+        crate::callbacks::CallbackType::StkPush
+    }
+
     async fn init(
         state: &ApiState,
         req: Self::RequestData,
-        _conversation_id: &str,
+        ids: &Identifiers,
         api_key: ApiKey,
     ) -> Result<(Self::SyncResponseData, Self), ApiError> {
         let passkey = api_key.passkey;
@@ -236,6 +248,41 @@ impl PpgAsyncRequest for Stkpush {
         let merchant_id = generate_merchant_request_id();
         let checkout_id = generate_checkout_request_id();
 
+        StkPushRequestRecord::create(
+            &state.context.db,
+            CreateStkPushRequest {
+                checkout_request_id: &checkout_id,
+                merchant_request_id: &merchant_id,
+                business_id: business.id,
+                project_id: state.project_id,
+                user_id: user.account_id,
+                amount,
+            },
+        )
+        .await
+        .map_err(|error| {
+            ApiError::new(
+                MpesaError::InternalError,
+                format!("Failed to store STK push request: {}", error),
+            )
+        })?;
+
+        if ids.is_tracked {
+            let manager = &state.context.request_lifecycle_manager;
+            if let Err(error) = manager
+                .add_external_id(&ids.request_id, "checkout_request_id", &checkout_id)
+                .await
+            {
+                tracing::error!("Failed to store STK checkout request id: {}", error);
+            }
+            if let Err(error) = manager
+                .add_external_id(&ids.request_id, "merchant_request_id", &merchant_id)
+                .await
+            {
+                tracing::error!("Failed to store STK merchant request id: {}", error);
+            }
+        }
+
         Ok((
             StkPushResponse {
                 merchant_request_id: merchant_id.clone(),
@@ -256,6 +303,7 @@ impl PpgAsyncRequest for Stkpush {
                 merchant_id,
                 checkout_id,
                 project,
+                identifiers: ids.clone(),
                 transaction_type: match req.transaction_type {
                     StkTransactionType::CustomerPayBillOnline => TransactionType::Paybill,
                     StkTransactionType::CustomerBuyGoodsOnline => TransactionType::BuyGoods,
@@ -269,35 +317,59 @@ impl PpgAsyncRequest for Stkpush {
         let user = &self.user;
         let project = &self.project;
 
-        let mut receipt = Ledger::generate_receipt();
-
         match project.simulation_mode {
             crate::projects::SimulationMode::AlwaysSuccess => {
-                return Ok(self.create_body(StkPushResultCode::Success, Some(receipt)));
+                return self
+                    .complete(
+                        state,
+                        StkPushResultCode::Success,
+                        Some(self.identifiers.transaction_id.clone()),
+                    )
+                    .await;
             }
             crate::projects::SimulationMode::AlwaysFail => {
                 let status = StkPushResultCode::random_failure();
-                return Ok(self.create_body(status, None));
+                return self.complete(state, status, None).await;
             }
             crate::projects::SimulationMode::Random => {
                 let status = StkPushResultCode::random();
-                return Ok(self.create_body(status, Some(receipt)));
+                let receipt = (status.code() == 0).then(|| self.identifiers.transaction_id.clone());
+                return self.complete(state, status, receipt).await;
             }
             // next section is realistic
             crate::projects::SimulationMode::Realistic => {}
         }
 
         if user.disabled {
-            return Ok(self.create_body(StkPushResultCode::DSTimeout, None));
+            return self
+                .complete(state, StkPushResultCode::DSTimeout, None)
+                .await;
         }
 
-        if STK_RESPONSE_REGISTRY.contains_key(&self.checkout_id) {
-            // another task is handling the user, stop moving too fast
-            return Ok(self.create_body(StkPushResultCode::UnableToObtainSubscriberLock, None));
-        }
+        let prompt = PendingStkPrompt {
+            checkout_id: self.checkout_id.clone(),
+            project_id: project.id,
+            user_phone: user.phone.clone(),
+            business_name: self.business.name.clone(),
+            amount: self.amount as f64 / 100.0,
+            requested_at: Utc::now(),
+        };
 
-        let (tx, rx) = oneshot::channel();
-        STK_RESPONSE_REGISTRY.insert(checkout_id.clone(), tx);
+        let global_settings = state.context.settings.get().await;
+        let prompt_settings = self.project.effective_stk_prompt(&global_settings);
+        let rx = match state
+            .context
+            .stk_prompts
+            .try_register(prompt, prompt_settings.clone())
+        {
+            Ok(rx) => rx,
+            Err(_) => {
+                // another task is handling the user, stop moving too fast
+                return self
+                    .complete(state, StkPushResultCode::UnableToObtainSubscriberLock, None)
+                    .await;
+            }
+        };
 
         let event = StkpushEvent {
             checkout_id: checkout_id.to_string(),
@@ -309,37 +381,48 @@ impl PpgAsyncRequest for Stkpush {
 
         if state
             .context
-            .event_manager
-            .emit_all(
-                "stk_push",
-                serde_json::to_value(event).context("Failed to serialize stkpush event")?,
-            )
+            .events
+            .emit(&crate::events::AppEvent::StkPushRequested(event))
             .is_err()
         {
-            return Ok(self.create_body(StkPushResultCode::ErrorSendingPushRequest, None));
+            state.context.stk_prompts.remove(checkout_id);
+            return self
+                .complete(state, StkPushResultCode::ErrorSendingPushRequest, None)
+                .await;
         }
 
-        let status = match tokio::time::timeout(Duration::from_secs(30), rx).await {
+        let broker_timeout = Duration::from_secs(prompt_settings.timeout_secs as u64);
+        let status = match tokio::time::timeout(broker_timeout, rx).await {
             Ok(Ok(value)) => match value {
                 UserResponse::Accepted { pin } => {
                     if pin.eq(&user.pin) {
-                        match Ledger::transfer(
-                            &state.context.db,
-                            Some(user.account_id),
-                            self.utility_account.account_id,
-                            self.amount,
-                            &self.transaction_type,
-                            Some(&self.notes),
-                        )
-                        .await
+                        match state
+                            .context
+                            .transfer(TransferConfig {
+                                identifiers: self.identifiers.clone(),
+                                delay: Duration::ZERO,
+                                source: Some(user.account_id),
+                                destination: self.utility_account.account_id,
+                                amount: self.amount,
+                                txn_type: self.transaction_type.clone(),
+                                notes: Some(self.notes.clone()),
+                            })
+                            .await
+                            .context("Failed to schedule transaction")?
                         {
                             Ok((transaction, events)) => {
                                 DomainEventDispatcher::dispatch_events(&state.context, events)?;
-                                receipt = transaction.id;
 
-                                return Ok(
-                                    self.create_body(StkPushResultCode::Success, Some(receipt))
-                                );
+                                // should be the same id
+                                assert_eq!(transaction.id, self.identifiers.transaction_id);
+
+                                return self
+                                    .complete(
+                                        state,
+                                        StkPushResultCode::Success,
+                                        Some(self.identifiers.transaction_id.clone()),
+                                    )
+                                    .await;
                             }
                             Err(err) => match err {
                                 TransactionEngineError::InsufficientFunds => {
@@ -365,11 +448,18 @@ impl PpgAsyncRequest for Stkpush {
                 UserResponse::Failed(_) => StkPushResultCode::ErrorSendingPushRequest1037,
             },
             Ok(Err(_)) => StkPushResultCode::SystemError,
-            Err(_) => StkPushResultCode::NoResponseFromUser,
+            Err(_) => {
+                let _ = state
+                    .context
+                    .stk_prompts
+                    .resolve(checkout_id, UserResponse::Timeout);
+                StkPushResultCode::NoResponseFromUser
+            }
         };
-        STK_RESPONSE_REGISTRY.remove(checkout_id.as_str());
+        state.context.stk_prompts.remove(checkout_id);
 
-        Ok(self.create_body(status, None))
+        let receipt = (status.code() == 0).then(|| self.identifiers.transaction_id.clone());
+        self.complete(state, status, receipt).await
     }
 
     fn get_originator_id(&self) -> &str {
@@ -381,10 +471,35 @@ impl PpgAsyncRequest for Stkpush {
 }
 
 impl Stkpush {
+    async fn complete(
+        &self,
+        state: &ApiState,
+        result_code: StkPushResultCode,
+        receipt: Option<String>,
+    ) -> Result<StkCallbackBodyWrapper, StkPushResultCode> {
+        if let Err(error) = StkPushRequestRecord::update_result(
+            &state.context.db,
+            &self.checkout_id,
+            result_code.code(),
+            &result_code.to_string(),
+            receipt.as_deref(),
+        )
+        .await
+        {
+            tracing::error!(
+                "Failed to update STK push query state for {}: {}",
+                self.checkout_id,
+                error
+            );
+        }
+
+        Ok(self.create_body(result_code, receipt.as_deref()))
+    }
+
     pub fn create_body(
         &self,
         result_code: StkPushResultCode,
-        receipt: Option<String>,
+        receipt: Option<&str>,
     ) -> StkCallbackBodyWrapper {
         let metadata = receipt.map(|receipt| super::CallbackMetadata {
             item: vec![

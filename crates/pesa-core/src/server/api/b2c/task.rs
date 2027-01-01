@@ -1,13 +1,11 @@
+use std::time::Duration;
+
 use anyhow::Context;
-use base64::{Engine, engine::general_purpose};
 use chrono::Local;
-use rsa::{Pkcs1v15Encrypt, RsaPrivateKey, pkcs8::DecodePrivateKey};
-use sea_orm::TransactionTrait;
 
 use crate::{
     accounts::{mmf_accounts::MmfAccount, user_profiles::User, utility_accounts::UtilityAccount},
     business::Business,
-    business_operators::BusinessOperator,
     events::DomainEventDispatcher,
     projects::Project,
     server::{
@@ -18,15 +16,17 @@ use crate::{
                 B2CCallbackResponse, B2CRequest, B2CRequestResponse, B2CResultCodes,
                 CallbackResult, CommandID, KeyValueEntry, ReferenceData, ResultParameters,
             },
+            initiator,
         },
         async_handler::PpgAsyncRequest,
     },
-    transactions::{Ledger, TransactionNote, TransactionType},
+    transaction_jobs::task::TransferConfig,
+    transactions::{TransactionNote, TransactionType},
+    utils::identifiers::Identifiers,
 };
 
 pub struct B2C {
-    pub conversation_id: String,
-    pub originator_conversation_id: String,
+    pub ids: Identifiers,
     pub result_url: String,
     pub business: Business,
     pub utility_account: UtilityAccount,
@@ -47,10 +47,18 @@ impl PpgAsyncRequest for B2C {
         "b2c"
     }
 
+    fn request_type() -> crate::request_lifecycle::RequestType {
+        crate::request_lifecycle::RequestType::B2cPayment
+    }
+
+    fn callback_type() -> crate::callbacks::CallbackType {
+        crate::callbacks::CallbackType::B2cResult
+    }
+
     async fn init(
         state: &crate::server::ApiState,
         req: Self::RequestData,
-        conversation_id: &str,
+        ids: &Identifiers,
         _api_key: crate::api_keys::ApiKey,
     ) -> Result<(Self::SyncResponseData, Self), crate::server::ApiError>
     where
@@ -66,18 +74,9 @@ impl PpgAsyncRequest for B2C {
                 ),
             )
         })?;
-        let business = Business::get_by_short_code(&state.context.db, &req.party_a)
-            .await
-            .map_err(|error| {
-                ApiError::new(
-                    crate::server::MpesaError::InternalError,
-                    format!("An internal error occured: {}", error),
-                )
-            })?
-            .ok_or(ApiError::new(
-                crate::server::MpesaError::InvalidShortcode,
-                "Shortcode not found",
-            ))?;
+        let business =
+            initiator::find_business_by_short_code(state, &req.party_a, "Shortcode not found")
+                .await?;
 
         let utility_account = UtilityAccount::find_by_business_id(&state.context.db, business.id)
             .await
@@ -105,65 +104,13 @@ impl PpgAsyncRequest for B2C {
                 "Failed to load mmf account",
             ))?;
 
-        // get the operator by username.
-        let operator = BusinessOperator::find_by_business(
-            &state.context.db,
-            req.initiator_name.clone(),
+        initiator::validate_initiator(
+            state,
             business.id,
+            &req.initiator_name,
+            &req.security_credential,
         )
-        .await
-        .map_err(|error| {
-            ApiError::new(
-                MpesaError::InvalidCredentials,
-                format!("An internal error occured: {}", error),
-            )
-        })?
-        .ok_or(ApiError::new(
-            crate::server::MpesaError::InvalidCredentials,
-            "Initiator username not found",
-        ))?;
-
-        let settings: crate::settings::models::AppSettings = state.context.settings.get().await;
-        let private_key = settings
-            .encryption_keys
-            .ok_or(ApiError::new(
-                MpesaError::InternalError,
-                "Settings app public and private keys have not be initialized".to_string(),
-            ))?
-            .private_key;
-
-        // validate the password
-        let private_key = RsaPrivateKey::from_pkcs8_pem(&private_key).map_err(|err| {
-            ApiError::new(
-                MpesaError::InternalError,
-                format!("Failed to load private key {}", err),
-            )
-        })?;
-
-        let credential_decode = general_purpose::STANDARD
-            .decode(req.security_credential)
-            .map_err(|err| {
-                ApiError::new(
-                    MpesaError::InternalError,
-                    format!("Failed to decode security credential base64: {}", err),
-                )
-            })?;
-
-        let decrypted = private_key
-            .decrypt(Pkcs1v15Encrypt, &credential_decode)
-            .map_err(|err| {
-                ApiError::new(
-                    MpesaError::InvalidCredentials,
-                    format!("Failed to decrypt SecurityCredential: {}", err),
-                )
-            })?;
-
-        if !decrypted.eq(operator.password.as_bytes()) {
-            return Err(ApiError::new(
-                MpesaError::InvalidCredentials,
-                "Invalid SecurityCredential",
-            ));
-        }
+        .await?;
 
         let user = match User::get_user_by_phone(&state.context.db, &req.party_b)
             .await
@@ -198,16 +145,33 @@ impl PpgAsyncRequest for B2C {
             }
         };
 
+        if ids.is_tracked {
+            if let Err(error) = state
+                .context
+                .request_lifecycle_manager
+                .add_external_id(
+                    &ids.request_id,
+                    "originator_conversation_id",
+                    &req.originator_conversation_id,
+                )
+                .await
+            {
+                tracing::error!("Failed to store B2C originator conversation id: {}", error);
+            }
+        }
+
         Ok((
             B2CRequestResponse {
-                conversation_id: conversation_id.to_string(),
+                conversation_id: ids.conversation_id.to_string(),
                 originator_conversation_id: req.originator_conversation_id.clone(),
                 response_code: B2CResultCodes::Success.code().to_string(),
                 response_description: B2CResultCodes::Success.to_string(),
             },
             Self {
-                conversation_id: conversation_id.to_string(),
-                originator_conversation_id: req.originator_conversation_id,
+                ids: Identifiers {
+                    originator_conversation_id: req.originator_conversation_id.to_string(),
+                    ..ids.clone()
+                },
                 result_url: req.result_url,
                 amount: (amount * 100.0) as i64,
                 business,
@@ -224,41 +188,43 @@ impl PpgAsyncRequest for B2C {
         &mut self,
         state: &crate::server::ApiState,
     ) -> Result<Self::CallbackPayload, Self::Error> {
-        let mut receipt = Ledger::generate_receipt();
-        let txn = state
-            .context
-            .db
-            .begin()
-            .await
-            .context("Failed to start transaction")?;
+        let db = &state.context.db;
 
         // check if we have enough funds
         if (self.utility_account.balance - self.amount) < 0 {
-            return Ok(self.create_response(B2CResultCodes::InsufficientBalance, &receipt));
+            return Ok(self.create_response(
+                B2CResultCodes::InsufficientBalance,
+                &self.ids.transaction_id,
+            ));
         }
 
-        let (transaction, events) = Ledger::transfer(
-            &txn,
-            Some(self.utility_account.account_id),
-            self.user.account_id,
-            self.amount,
-            &TransactionType::Disbursment,
-            Some(&TransactionNote::Disbursment {
-                kind: self.command_id.clone(),
-            }),
-        )
-        .await
-        .context("Failed to transfer funds")?;
+        let global_settings = state.context.settings.get().await;
+        let txn_delay = self.project.effective_txn_delay(&global_settings);
+        let (transaction, events) = state
+            .context
+            .transfer(TransferConfig {
+                identifiers: self.ids.clone(),
+                delay: Duration::from_secs(txn_delay as u64),
+                source: Some(self.utility_account.account_id),
+                destination: self.user.account_id,
+                amount: self.amount,
+                txn_type: TransactionType::Disbursment,
+                notes: Some(TransactionNote::Disbursment {
+                    kind: self.command_id.clone(),
+                }),
+            })
+            .await
+            .context("Failed to initiate transaction")?
+            .context("Failed to transfer funds")?;
 
-        receipt = transaction.id;
+        assert_eq!(transaction.id, self.ids.transaction_id);
 
-        self.business =
-            Business::increment_charges_amount(&txn, self.business.id, -transaction.fee)
-                .await
-                .context("Failed to increment business charges")?;
+        self.business = Business::increment_charges_amount(db, self.business.id, -transaction.fee)
+            .await
+            .context("Failed to increment business charges")?;
 
         if let Some(utility_account) =
-            UtilityAccount::find_by_id(&txn, self.utility_account.account_id)
+            UtilityAccount::find_by_id(db, self.utility_account.account_id)
                 .await
                 .context("Failed to fetch business utility account")?
         {
@@ -268,11 +234,7 @@ impl PpgAsyncRequest for B2C {
         DomainEventDispatcher::dispatch_events(&state.context, events)
             .context("Failed to emit events ")?;
 
-        txn.commit()
-            .await
-            .context("Failed to commit transaction.")?;
-
-        Ok(self.create_response(B2CResultCodes::Success, &receipt))
+        Ok(self.create_response(B2CResultCodes::Success, &self.ids.transaction_id))
     }
 
     fn get_callback_url(&self) -> Option<&str> {
@@ -280,7 +242,7 @@ impl PpgAsyncRequest for B2C {
     }
 
     fn get_originator_id(&self) -> &str {
-        &self.originator_conversation_id
+        &self.ids.originator_conversation_id
     }
 }
 
@@ -335,8 +297,8 @@ impl B2C {
                 result_type: 0,
                 result_code: code.code().to_string(),
                 result_desc: code.to_string(),
-                originator_conversation_id: self.originator_conversation_id.to_string(),
-                conversation_id: self.conversation_id.to_string(),
+                originator_conversation_id: self.ids.originator_conversation_id.to_string(),
+                conversation_id: self.ids.conversation_id.to_string(),
                 transaction_id: transaction_id.to_string(),
                 result_parameters: params,
                 reference_data: ReferenceData {

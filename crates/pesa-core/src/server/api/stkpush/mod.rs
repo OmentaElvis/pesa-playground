@@ -2,6 +2,8 @@ use chrono::Utc;
 use rand::{Rng, distributions::Alphanumeric, seq::SliceRandom};
 use serde::{Deserialize, Serialize};
 
+pub mod query;
+pub mod storage;
 pub mod task;
 pub mod ui;
 

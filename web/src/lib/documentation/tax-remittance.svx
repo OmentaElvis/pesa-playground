@@ -1,0 +1,175 @@
+---
+title: 'Tax Remittance'
+order: 4
+summary: 'Learn how to remit tax from a business shortcode to KRA with the Tax Remittance API.'
+---
+
+# Tax Remittance
+
+Tax Remittance moves funds from a business shortcode to the Kenya Revenue Authority (KRA) paybill. Pesa Playground automatically creates the KRA business with shortcode `572572`, so the receiving account is always available in the sandbox.
+
+## Request
+
+Make a `POST` request to the following endpoint with a valid access token from the [Daraja Auth API](/info/daraja-auth) and a [SecurityCredential](/info/security-credential) for an operator of the paying business.
+
+```http
+POST /mpesa/b2b/v1/remittax
+```
+
+### Request Body
+
+```json
+{
+  "Initiator": "test_operator",
+  "SecurityCredential": "...",
+  "CommandID": "PayTaxToKRA",
+  "SenderIdentifierType": "4",
+  "RecieverIdentifierType": "4",
+  "Amount": "125.00",
+  "PartyA": "600000",
+  "PartyB": "572572",
+  "AccountReference": "PRN1234XN",
+  "Remarks": "Monthly tax remittance",
+  "QueueTimeOutURL": "https://mydomain.com/tax/timeout",
+  "ResultURL": "https://mydomain.com/tax/result"
+}
+```
+
+- `Initiator`: Username of the paying business operator.
+- `SecurityCredential`: Base64 encoded and encrypted operator password.
+- `CommandID`: Must be `PayTaxToKRA`.
+- `SenderIdentifierType`: The documented value is `"4"` for an organization shortcode.
+- `RecieverIdentifierType`: Use the documented wire spelling `RecieverIdentifierType` with value `"4"`.
+- `Amount`: Amount to remit as a string. Must be greater than zero.
+- `PartyA`: Paying business shortcode.
+- `PartyB`: Must be `572572`, the KRA shortcode.
+- `AccountReference`: KRA payment registration number (PRN).
+- `Remarks`: Additional information about the payment.
+- `QueueTimeOutURL`: URL that receives timeout notifications.
+- `ResultURL`: URL that receives the asynchronous result callback.
+
+The request model does not include `Requester` or `Occassion`.
+
+## Initial Response
+
+A valid request is accepted for asynchronous processing.
+
+```json
+{
+  "OriginatorConversationID": "5118-111210482-1",
+  "ConversationID": "AG_20230420_2010759fd5662ef6d054",
+  "ResponseCode": "0",
+  "ResponseDescription": "Accept the service request successfully."
+}
+```
+
+## Callback Response
+
+The final outcome is posted to `ResultURL` using the same B2B payment result structure.
+
+### Successful Callback Example
+
+```json
+{
+  "Result": {
+    "ResultType": 0,
+    "ResultCode": "0",
+    "ResultDesc": "The service request is processed successfully.",
+    "OriginatorConversationID": "5118-111210482-1",
+    "ConversationID": "AG_20230420_2010759fd5662ef6d054",
+    "TransactionID": "QKA81LK5CY",
+    "ResultParameters": {
+      "ResultParameter": [
+        {
+          "Key": "DebitAccountBalance",
+          "Value": "{Amount={CurrencyCode=KES, MinimumAmount=900000, BasicAmount=9000.00}}"
+        },
+        {
+          "Key": "Amount",
+          "Value": "125.00"
+        },
+        {
+          "Key": "DebitPartyAffectedAccountBalance",
+          "Value": "Working Account|KES|9000.00|9000.00|0.00|0.00"
+        },
+        {
+          "Key": "TransCompletedTime",
+          "Value": "20261227120000"
+        },
+        {
+          "Key": "DebitPartyCharges",
+          "Value": "7.00"
+        },
+        {
+          "Key": "ReceiverPartyPublicName",
+          "Value": "572572 - Kenya Revenue Authority"
+        },
+        {
+          "Key": "Currency",
+          "Value": "KES"
+        },
+        {
+          "Key": "InitiatorAccountCurrentBalance",
+          "Value": "{Amount={CurrencyCode=KES, MinimumAmount=900000, BasicAmount=9000.00}}"
+        }
+      ]
+    },
+    "ReferenceData": {
+      "ReferenceItem": [
+        {
+          "Key": "BillReferenceNumber",
+          "Value": "PRN1234XN"
+        },
+        {
+          "Key": "QueueTimeoutURL",
+          "Value": "https://mydomain.com/tax/timeout"
+        }
+      ]
+    }
+  }
+}
+```
+
+### Failed Callback Example
+
+```json
+{
+  "Result": {
+    "ResultType": 0,
+    "ResultCode": "1",
+    "ResultDesc": "The balance is insufficient for the transaction.",
+    "OriginatorConversationID": "5118-111210482-1",
+    "ConversationID": "AG_20230420_2010759fd5662ef6d054",
+    "TransactionID": "QKA81LK5CY",
+    "ResultParameters": null,
+    "ReferenceData": {
+      "ReferenceItem": [
+        {
+          "Key": "BillReferenceNumber",
+          "Value": "PRN1234XN"
+        },
+        {
+          "Key": "QueueTimeoutURL",
+          "Value": "https://mydomain.com/tax/timeout"
+        }
+      ]
+    }
+  }
+}
+```
+
+## Result Codes
+
+Tax Remittance uses the same result codes as the B2B payment request:
+
+| Code | Description |
+| --- | --- |
+| `0` | Request processed successfully |
+| `1` | Insufficient balance |
+| `11` | Debit party is in an invalid state |
+| `21` | Initiator is not allowed to initiate the request |
+| `2001` | Initiator information is invalid |
+| `2006` | Declined due to account rule |
+| `2028` | Request not permitted according to product assignment |
+| `8006` | Security credential is locked |
+| `500` | Internal error |

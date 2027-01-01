@@ -12,4 +12,9 @@ tmp="$(mktemp)"
 jq ".version = \"${NEW_VERSION}\"" crates/pesa-tauri/tauri.conf.json > "$tmp" \
   && mv "$tmp" crates/pesa-tauri/tauri.conf.json
 
+echo "Update test client package version to ${NEW_VERSION}"
+tmp="$(mktemp)"
+jq --arg version "${NEW_VERSION}" '.version = $version' packages/client/package.json > "$tmp" \
+  && mv "$tmp" packages/client/package.json
+
 echo "Prepare step for semantic-release completed."

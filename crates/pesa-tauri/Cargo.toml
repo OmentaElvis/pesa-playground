@@ -2,7 +2,7 @@
 name = "pesa-tauri"
 version.workspace = true
 edition.workspace = true
-description = "Pesa playground Tauri app."
+description = "Pesa Playground Tauri app."
 authors = ["omenta"]
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
@@ -42,8 +42,9 @@ strum = { version = "0.27.2", features = ["derive"] }
 thiserror = "2.0.12"
 tower = "0.5.2"
 pesa-core = { path = "../pesa-core" }
-pesa-macros = { path = "../pesa-macros" }
-pesa-lua = { path = "../pesa-lua" }
+pesa-actions = { path = "../pesa-actions" }
+pesa-runtime = { path = "../pesa-runtime" }
+pesa-axum = { path = "../pesa-axum" }
 
 [dev-dependencies]
 mockito = "1.4.0"

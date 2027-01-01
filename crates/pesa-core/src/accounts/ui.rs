@@ -1,23 +1,24 @@
 use crate::AppContext;
 use crate::accounts::{Account, AccountType};
+use anyhow::{Context, anyhow};
 
 pub async fn create_account(
     ctx: &AppContext,
     account_type: AccountType,
     initial_balance: i64,
-) -> Result<u32, String> {
+) -> anyhow::Result<u32> {
     let db = &ctx.db;
     let acc = Account::create_account(db, account_type, initial_balance)
         .await
-        .map_err(|err| format!("Failed to create account: {}", err))?;
+        .with_context(|| "Failed to create account")?;
 
     Ok(acc.id)
 }
 
-pub async fn get_account(ctx: &AppContext, id: u32) -> Result<Account, String> {
+pub async fn get_account(ctx: &AppContext, id: u32) -> anyhow::Result<Account> {
     let db = &ctx.db;
     Account::get_account(db, id)
         .await
-        .map_err(|err| format!("Failed to get account: {}", err))?
-        .ok_or_else(|| format!("Account with ID {} not found", id))
+        .with_context(|| "Failed to get account")?
+        .ok_or_else(|| anyhow!("Account with ID {} not found", id))
 }

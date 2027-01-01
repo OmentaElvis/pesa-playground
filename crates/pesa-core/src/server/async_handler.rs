@@ -1,7 +1,7 @@
 //! A generic, type-safe framework for handling asynchronous M-Pesa API requests.
 use std::fmt::Debug;
 
-use axum::{Json, extract::State, http::HeaderMap};
+use axum::{Extension, Json, extract::State, http::HeaderMap};
 use serde::{Serialize, de::DeserializeOwned};
 use tokio::task;
 use tracing;
@@ -9,8 +9,10 @@ use tracing;
 use super::{ApiError, ApiState};
 use crate::{
     api_keys::ApiKey,
-    callbacks::{CreateCallbackParams, orchestrator::CallbackOrchestrator},
-    server::{api::auth, log::generate_conversation_id},
+    callbacks::{CallbackType, CreateCallbackParams, orchestrator::CallbackOrchestrator},
+    request_lifecycle::RequestType,
+    server::api::auth,
+    utils::identifiers::Identifiers,
 };
 
 pub trait IntoCallbackPayload<C, T> {
@@ -32,7 +34,7 @@ pub trait PpgAsyncRequest: Sized + Send + 'static {
     fn init(
         state: &ApiState,
         req: Self::RequestData,
-        conversation_id: &str,
+        identifiers: &Identifiers,
         api_key: ApiKey,
     ) -> impl std::future::Future<Output = Result<(Self::SyncResponseData, Self), ApiError>> + Send
     where
@@ -60,31 +62,42 @@ pub trait PpgAsyncRequest: Sized + Send + 'static {
 
     /// Gets the static name of the API for logging purposes.
     fn api_name() -> &'static str;
+
+    /// Gets the request lifecycle type for this API.
+    fn request_type() -> RequestType;
+
+    /// Gets the callback log type for this API.
+    fn callback_type() -> CallbackType;
 }
 
 /// A generic Axum handler that processes any request implementing the `MpesaRequest` trait.
-pub async fn handle_async_request<T: PpgAsyncRequest>(
+pub async fn handle_async_request<T>(
     State(state): State<ApiState>,
     headers: HeaderMap,
+    Extension(ids): Extension<Identifiers>,
     Json(req_data): Json<T::RequestData>,
-) -> Result<Json<T::SyncResponseData>, ApiError> {
+) -> Result<Json<T::SyncResponseData>, ApiError>
+where
+    T: PpgAsyncRequest + Send + Sync + 'static,
+{
     let api_key = auth::validate_bearer_token(&headers, &state).await?;
-    let conversation_id = generate_conversation_id();
 
-    let (sync_response, job) = T::init(&state, req_data, conversation_id.as_str(), api_key).await?;
-    spawn_async_job::<T>(state, conversation_id, job);
+    let (sync_response, job) = T::init(&state, req_data, &ids, api_key).await?;
+    spawn_async_job::<T>(state, ids, job);
 
     Ok(Json(sync_response))
 }
 
 /// Spawns a background Tokio task to run the `execute` step on the job object.
-fn spawn_async_job<T: PpgAsyncRequest>(state: ApiState, conversation_id: String, mut job: T) {
+fn spawn_async_job<T: PpgAsyncRequest>(state: ApiState, identifiers: Identifiers, mut job: T) {
+    let activity = state.context.activity.begin();
     task::spawn(async move {
+        let _activity = activity;
         tracing::trace!(
             "Starting async job for {} on project {}. Conversation Id: {}",
             T::api_name(),
             state.project_id,
-            conversation_id
+            identifiers.conversation_id
         );
 
         // Execute the core business logic using the state held by the job object.
@@ -94,10 +107,12 @@ fn spawn_async_job<T: PpgAsyncRequest>(state: ApiState, conversation_id: String,
         let final_payload = match result {
             Ok(success_payload) => success_payload,
             Err(e) => {
-                tracing::error!(
+                // API-level failures are translated into callback payloads and
+                // are a normal domain outcome rather than an internal error.
+                tracing::debug!(
                     "Asynchronous execution failed for {} ({}): {:?}",
                     T::api_name(),
-                    conversation_id,
+                    identifiers.conversation_id,
                     e,
                 );
                 e.get_payload(&job)
@@ -107,16 +122,19 @@ fn spawn_async_job<T: PpgAsyncRequest>(state: ApiState, conversation_id: String,
         if let Some(url) = job.get_callback_url() {
             let params = CreateCallbackParams {
                 project_id: state.project_id,
-                callback_type: T::api_name().parse().unwrap_or_default(),
+                callback_type: T::callback_type(),
                 url: url.to_string(),
-                conversation_id,
+                conversation_id: identifiers.conversation_id,
                 originator_id: job.get_originator_id().to_string(),
                 payload: serde_json::to_value(&final_payload).unwrap_or_default(),
                 transaction_id: T::get_transaction_id(&final_payload),
+                request_id: identifiers
+                    .is_tracked
+                    .then(|| identifiers.request_id.clone()),
             };
 
             // Delegate the entire callback lifecycle to the orchestrator.
-            CallbackOrchestrator::handle_callback(&state.context, params, final_payload).await;
+            CallbackOrchestrator::handle_callback(&state.context.db, params, final_payload).await;
         }
 
         tracing::trace!(
@@ -125,4 +143,51 @@ fn spawn_async_job<T: PpgAsyncRequest>(state: ApiState, conversation_id: String,
             state.project_id
         );
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        request_lifecycle::paths,
+        server::api::{
+            b2b::task::B2B, b2b_express_checkout::task::B2bExpressCheckout, b2c::task::B2C,
+            balance_query::task::BalanceQuery, reversal::task::Reversal, stkpush::task::Stkpush,
+            tax_remittance::task::TaxRemittance, transaction_status::task::TransactionStatusQuery,
+        },
+    };
+
+    fn assert_async_api_metadata<T: PpgAsyncRequest>(
+        path: &str,
+        expected_callback_type: CallbackType,
+    ) {
+        assert_eq!(T::request_type(), RequestType::from_path(path));
+        assert_ne!(T::request_type(), RequestType::Other);
+        assert_eq!(T::callback_type(), expected_callback_type);
+        assert_eq!(
+            T::callback_type().to_string().parse::<CallbackType>(),
+            Ok(expected_callback_type)
+        );
+    }
+
+    #[test]
+    fn async_api_metadata_matches_routes_and_callback_types() {
+        assert_async_api_metadata::<Stkpush>(paths::STK_PUSH, CallbackType::StkPush);
+        assert_async_api_metadata::<B2B>(paths::B2B_PAYMENT, CallbackType::B2bResult);
+        assert_async_api_metadata::<B2bExpressCheckout>(
+            paths::B2B_EXPRESS_CHECKOUT,
+            CallbackType::B2bExpressCheckout,
+        );
+        assert_async_api_metadata::<TaxRemittance>(
+            paths::B2B_TAX_REMITTANCE,
+            CallbackType::TaxRemittance,
+        );
+        assert_async_api_metadata::<B2C>(paths::B2C_PAYMENT, CallbackType::B2cResult);
+        assert_async_api_metadata::<BalanceQuery>(paths::BALANCE_QUERY, CallbackType::BalanceQuery);
+        assert_async_api_metadata::<TransactionStatusQuery>(
+            paths::TRANSACTION_STATUS,
+            CallbackType::TransactionStatus,
+        );
+        assert_async_api_metadata::<Reversal>(paths::REVERSAL, CallbackType::Reversal);
+    }
 }

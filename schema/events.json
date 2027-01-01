@@ -1,0 +1,1490 @@
+{
+  "events": [
+    {
+      "description": "A ledger transaction was created.",
+      "name": "new_transaction",
+      "payload_schema": {
+        "$defs": {
+          "AccountTypeForFunding": {
+            "enum": [
+              "Utility",
+              "Mmf",
+              "User"
+            ],
+            "type": "string"
+          },
+          "CommandID": {
+            "enum": [
+              "SalaryPayment",
+              "BusinessPayment",
+              "PromotionPayment"
+            ],
+            "type": "string"
+          },
+          "CommandID2": {
+            "enum": [
+              "BusinessPayBill",
+              "BusinessBuyGoods",
+              "BusinessPayToBulk"
+            ],
+            "type": "string"
+          },
+          "Direction": {
+            "enum": [
+              "Outflow",
+              "Inflow"
+            ],
+            "type": "string"
+          },
+          "TransactionNote": {
+            "oneOf": [
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "bill_ref_number": {
+                        "type": "string"
+                      },
+                      "paybill_number": {
+                        "format": "uint32",
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "paybill_number",
+                      "bill_ref_number"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "PaybillPayment",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "till_number": {
+                        "format": "uint32",
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "till_number"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "TillPayment",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "account_type": {
+                        "$ref": "#/$defs/AccountTypeForFunding"
+                      }
+                    },
+                    "required": [
+                      "account_type"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "AccountSetupFunding",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "kind": {
+                        "$ref": "#/$defs/CommandID"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "Disbursment",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "original_transaction_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "original_transaction_id"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "Reversal",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "account_reference": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "command_id": {
+                        "$ref": "#/$defs/CommandID2"
+                      },
+                      "occassion": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "receiver_short_code": {
+                        "type": "string"
+                      },
+                      "requester": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "sender_short_code": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "command_id",
+                      "sender_short_code",
+                      "receiver_short_code"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "B2bPayment",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "account_reference": {
+                        "type": "string"
+                      },
+                      "receiver_short_code": {
+                        "type": "string"
+                      },
+                      "sender_short_code": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "sender_short_code",
+                      "receiver_short_code",
+                      "account_reference"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "TaxRemittance",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "partner_name": {
+                        "type": "string"
+                      },
+                      "payment_reference": {
+                        "type": "string"
+                      },
+                      "receiver_short_code": {
+                        "type": "string"
+                      },
+                      "request_ref_id": {
+                        "type": "string"
+                      },
+                      "sender_short_code": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "partner_name",
+                      "payment_reference",
+                      "sender_short_code",
+                      "receiver_short_code",
+                      "request_ref_id"
+                    ],
+                    "type": "object"
+                  },
+                  "type": {
+                    "const": "B2bExpressCheckout",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "TransactionStatus": {
+            "enum": [
+              "pending",
+              "failed",
+              "completed",
+              "reversed"
+            ],
+            "type": "string"
+          },
+          "TransactionType": {
+            "enum": [
+              "paybill",
+              "buy_goods",
+              "send_money",
+              "airtime",
+              "reversal",
+              "withdraw",
+              "deposit",
+              "charge_settlement",
+              "revenue_sweep",
+              "topup_utility",
+              "disbursment",
+              "b2b_payment",
+              "b2b_express_checkout",
+              "tax_remittance"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "direction": {
+            "$ref": "#/$defs/Direction"
+          },
+          "fee": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "from_id": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "from_name": {
+            "type": "string"
+          },
+          "new_balance": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TransactionNote"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/$defs/TransactionStatus"
+          },
+          "to_id": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "to_name": {
+            "type": "string"
+          },
+          "transaction_amount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "transaction_date": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "transaction_id": {
+            "type": "string"
+          },
+          "transaction_type": {
+            "$ref": "#/$defs/TransactionType"
+          }
+        },
+        "required": [
+          "transaction_id",
+          "transaction_date",
+          "transaction_amount",
+          "transaction_type",
+          "from_name",
+          "to_name",
+          "to_id",
+          "new_balance",
+          "status",
+          "fee",
+          "direction"
+        ],
+        "title": "FullTransactionLog",
+        "type": "object"
+      }
+    },
+    {
+      "description": "A sandbox user was created.",
+      "name": "user_created",
+      "payload_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "account_id": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "balance": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "imsi": {
+            "type": "string"
+          },
+          "last_swap_date": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "pin": {
+            "type": "string"
+          },
+          "registered_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "phone",
+          "name",
+          "pin",
+          "balance",
+          "disabled",
+          "created_at",
+          "registered_at",
+          "imsi"
+        ],
+        "title": "User",
+        "type": "object"
+      }
+    },
+    {
+      "description": "Application settings were updated.",
+      "name": "settings_updated",
+      "payload_schema": {
+        "$defs": {
+          "AutoB2bExpressResponse": {
+            "oneOf": [
+              {
+                "enum": [
+                  "cancelled",
+                  "timeout",
+                  "missing_nominated_number",
+                  "merchant_kyc_fail",
+                  "network_error",
+                  "ussd_exception"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accepted": {
+                    "properties": {
+                      "operator_id": {
+                        "type": "string"
+                      },
+                      "pin": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "operator_id",
+                      "pin"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accepted"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "AutoStkResponse": {
+            "oneOf": [
+              {
+                "enum": [
+                  "cancelled",
+                  "offline",
+                  "timeout"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accepted": {
+                    "properties": {
+                      "pin": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "pin"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accepted"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "failed": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "failed"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "B2bExpressPromptSettings": {
+            "properties": {
+              "auto_response": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AutoB2bExpressResponse"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "auto_response_delay_secs": {
+                "default": 0,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "timeout_secs": {
+                "default": 30,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "EncryptionKeys": {
+            "properties": {
+              "private_key": {
+                "type": "string"
+              },
+              "public_key": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "public_key",
+              "private_key"
+            ],
+            "type": "object"
+          },
+          "LogLevel": {
+            "enum": [
+              "Trace",
+              "Debug",
+              "Info",
+              "Warn",
+              "Error"
+            ],
+            "type": "string"
+          },
+          "StkPromptSettings": {
+            "properties": {
+              "auto_response": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AutoStkResponse"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "auto_response_delay_secs": {
+                "default": 0,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "timeout_secs": {
+                "default": 30,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "Theme": {
+            "enum": [
+              "dark",
+              "light",
+              "system"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "b2b_express_prompt": {
+            "$ref": "#/$defs/B2bExpressPromptSettings",
+            "default": {
+              "auto_response": null,
+              "auto_response_delay_secs": 0,
+              "timeout_secs": 30
+            }
+          },
+          "custom_keymaps": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "encryption_keys": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/EncryptionKeys"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mcp_enabled": {
+            "default": false,
+            "type": "boolean"
+          },
+          "server_log_level": {
+            "$ref": "#/$defs/LogLevel",
+            "default": "Info"
+          },
+          "stk_prompt": {
+            "$ref": "#/$defs/StkPromptSettings",
+            "default": {
+              "auto_response": null,
+              "auto_response_delay_secs": 0,
+              "timeout_secs": 30
+            }
+          },
+          "theme": {
+            "$ref": "#/$defs/Theme",
+            "default": "system"
+          },
+          "txn_delay": {
+            "default": 0,
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "title": "AppSettings",
+        "type": "object"
+      }
+    },
+    {
+      "description": "A sandbox API request log entry was recorded.",
+      "name": "new_api_log",
+      "payload_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "duration": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "error_desc": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "request_body": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "request_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "response_body": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status_code": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "method",
+          "path",
+          "status_code",
+          "created_at",
+          "duration"
+        ],
+        "title": "ApiLog",
+        "type": "object"
+      }
+    },
+    {
+      "description": "An STK push prompt is waiting for a user response.",
+      "name": "stk_push",
+      "payload_schema": {
+        "$defs": {
+          "AutoB2bExpressResponse": {
+            "oneOf": [
+              {
+                "enum": [
+                  "cancelled",
+                  "timeout",
+                  "missing_nominated_number",
+                  "merchant_kyc_fail",
+                  "network_error",
+                  "ussd_exception"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accepted": {
+                    "properties": {
+                      "operator_id": {
+                        "type": "string"
+                      },
+                      "pin": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "operator_id",
+                      "pin"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accepted"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "AutoStkResponse": {
+            "oneOf": [
+              {
+                "enum": [
+                  "cancelled",
+                  "offline",
+                  "timeout"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accepted": {
+                    "properties": {
+                      "pin": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "pin"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accepted"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "failed": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "failed"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "B2bExpressPromptSettings": {
+            "properties": {
+              "auto_response": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AutoB2bExpressResponse"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "auto_response_delay_secs": {
+                "default": 0,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "timeout_secs": {
+                "default": 30,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "Project": {
+            "properties": {
+              "b2b_express_prompt": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/B2bExpressPromptSettings"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "created_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "id": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              },
+              "prefix": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "simulation_mode": {
+                "$ref": "#/$defs/SimulationMode"
+              },
+              "stk_prompt": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/StkPromptSettings"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "txn_delay": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "simulation_mode",
+              "created_at"
+            ],
+            "type": "object"
+          },
+          "SimulationMode": {
+            "enum": [
+              "AlwaysSuccess",
+              "AlwaysFail",
+              "Random",
+              "Realistic"
+            ],
+            "type": "string"
+          },
+          "StkPromptSettings": {
+            "properties": {
+              "auto_response": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/AutoStkResponse"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "auto_response_delay_secs": {
+                "default": 0,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "timeout_secs": {
+                "default": 30,
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "User": {
+            "properties": {
+              "account_id": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "balance": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "created_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "disabled": {
+                "type": "boolean"
+              },
+              "imsi": {
+                "type": "string"
+              },
+              "last_swap_date": {
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              },
+              "pin": {
+                "type": "string"
+              },
+              "registered_at": {
+                "format": "date-time",
+                "type": "string"
+              }
+            },
+            "required": [
+              "account_id",
+              "phone",
+              "name",
+              "pin",
+              "balance",
+              "disabled",
+              "created_at",
+              "registered_at",
+              "imsi"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "amount": {
+            "format": "double",
+            "type": "number"
+          },
+          "business_name": {
+            "type": "string"
+          },
+          "checkout_id": {
+            "type": "string"
+          },
+          "project": {
+            "$ref": "#/$defs/Project"
+          },
+          "user": {
+            "$ref": "#/$defs/User"
+          }
+        },
+        "required": [
+          "checkout_id",
+          "project",
+          "user",
+          "business_name",
+          "amount"
+        ],
+        "title": "StkpushEvent",
+        "type": "object"
+      }
+    },
+    {
+      "description": "A pending STK push prompt was resolved.",
+      "name": "stk_push_resolved",
+      "payload_schema": {
+        "$defs": {
+          "UserResponse": {
+            "oneOf": [
+              {
+                "enum": [
+                  "cancelled",
+                  "offline",
+                  "timeout"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accepted": {
+                    "properties": {
+                      "pin": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "pin"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accepted"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "failed": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "failed"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "checkout_id": {
+            "type": "string"
+          },
+          "resolved_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/$defs/UserResponse"
+          }
+        },
+        "required": [
+          "checkout_id",
+          "result",
+          "resolved_at"
+        ],
+        "title": "StkPromptResolvedPayload",
+        "type": "object"
+      }
+    },
+    {
+      "description": "A B2B Express Checkout prompt is waiting for a merchant response.",
+      "name": "b2b_express_prompt",
+      "payload_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "amount": {
+            "format": "double",
+            "type": "number"
+          },
+          "merchant_business_id": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "merchant_business_name": {
+            "type": "string"
+          },
+          "merchant_till_number": {
+            "type": "string"
+          },
+          "payment_reference": {
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "request_ref_id": {
+            "type": "string"
+          },
+          "requested_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "vendor_name": {
+            "type": "string"
+          },
+          "vendor_paybill_number": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_ref_id",
+          "project_id",
+          "merchant_business_id",
+          "merchant_business_name",
+          "merchant_till_number",
+          "vendor_name",
+          "vendor_paybill_number",
+          "amount",
+          "payment_reference",
+          "requested_at"
+        ],
+        "title": "PendingB2bExpressPrompt",
+        "type": "object"
+      }
+    },
+    {
+      "description": "A pending B2B Express Checkout prompt was resolved.",
+      "name": "b2b_express_prompt_resolved",
+      "payload_schema": {
+        "$defs": {
+          "B2bExpressPromptResponse": {
+            "oneOf": [
+              {
+                "enum": [
+                  "cancelled",
+                  "timeout",
+                  "missing_nominated_number",
+                  "merchant_kyc_fail",
+                  "network_error",
+                  "ussd_exception"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "accepted": {
+                    "properties": {
+                      "operator_id": {
+                        "type": "string"
+                      },
+                      "pin": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "operator_id",
+                      "pin"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "accepted"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "request_ref_id": {
+            "type": "string"
+          },
+          "resolved_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/$defs/B2bExpressPromptResponse"
+          }
+        },
+        "required": [
+          "request_ref_id",
+          "result",
+          "resolved_at"
+        ],
+        "title": "B2bExpressPromptResolvedPayload",
+        "type": "object"
+      }
+    },
+    {
+      "description": "A project sandbox changed lifecycle state.",
+      "name": "sandbox_status",
+      "payload_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "host": {
+            "type": "string"
+          },
+          "port": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "project_id": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "port",
+          "host",
+          "status"
+        ],
+        "title": "SandboxStatusPayload",
+        "type": "object"
+      }
+    },
+    {
+      "description": "The self-test suite started.",
+      "name": "self_test_start",
+      "payload_schema": {
+        "$defs": {
+          "TestMode": {
+            "description": "Specifies how the test database should be initialized.",
+            "oneOf": [
+              {
+                "const": "Clone",
+                "description": "Clones the main application database for testing.",
+                "type": "string"
+              },
+              {
+                "const": "Fresh",
+                "description": "Creates a fresh, empty database and applies all migrations.",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "mode": {
+            "$ref": "#/$defs/TestMode"
+          },
+          "working_dir": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "working_dir"
+        ],
+        "title": "TestStartPayload",
+        "type": "object"
+      }
+    },
+    {
+      "description": "The self-test suite announced its steps.",
+      "name": "self_test_plan",
+      "payload_schema": {
+        "$defs": {
+          "TestStepInfo": {
+            "properties": {
+              "description": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "description"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "steps": {
+            "items": {
+              "$ref": "#/$defs/TestStepInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "steps"
+        ],
+        "title": "TestPlanPayload",
+        "type": "object"
+      }
+    },
+    {
+      "description": "A self-test step changed status.",
+      "name": "self_test_step_update",
+      "payload_schema": {
+        "$defs": {
+          "TestStatus": {
+            "enum": [
+              "pending",
+              "running",
+              "passed",
+              "failed",
+              "panicked",
+              "timed_out"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "index": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/$defs/TestStatus"
+          }
+        },
+        "required": [
+          "index",
+          "name",
+          "status",
+          "message"
+        ],
+        "title": "TestStepUpdatePayload",
+        "type": "object"
+      }
+    },
+    {
+      "description": "The self-test suite finished.",
+      "name": "self_test_finish",
+      "payload_schema": {
+        "$defs": {
+          "TestStatus": {
+            "enum": [
+              "pending",
+              "running",
+              "passed",
+              "failed",
+              "panicked",
+              "timed_out"
+            ],
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "status": {
+            "$ref": "#/$defs/TestStatus"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "TestFinishPayload",
+        "type": "object"
+      }
+    },
+    {
+      "description": "A self-test progress log message was emitted.",
+      "name": "self_test_progress_log",
+      "payload_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "index": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "runner": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "index",
+          "message",
+          "runner"
+        ],
+        "title": "TestProgressLogPayload",
+        "type": "object"
+      }
+    }
+  ],
+  "version": 1
+}

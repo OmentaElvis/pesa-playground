@@ -7,9 +7,10 @@ pub struct Model {
     pub id: u32,
     pub name: String,
     pub business_id: u32,
-    pub callback_url: Option<String>,
     pub simulation_mode: String,
-    pub stk_delay: u32,
+    pub txn_delay: Option<u32>,
+    pub stk_prompt: Option<String>,
+    pub b2b_express_prompt: Option<String>,
     pub prefix: Option<String>,
     pub created_at: DateTimeUtc,
 }

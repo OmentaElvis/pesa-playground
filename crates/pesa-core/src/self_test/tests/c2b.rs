@@ -1,7 +1,6 @@
 use std::time::Duration;
 
 use anyhow::{Context, anyhow};
-use axum::http::{HeaderMap, HeaderValue};
 use serde_json::json;
 
 use crate::transaction_costs::get_fee;
@@ -19,7 +18,7 @@ use crate::{
         callback::{CallbackCall, CallbackManager},
         context::TestContext,
         runner::TestStep,
-        tests::get_access_token,
+        tests::{bearer_headers, get_access_token, new_transaction_watcher},
     },
     server::api::c2b::register::{RegisterUrlRequest, RegisterUrlResponse},
     server::api::c2b::{ResponseType, ValidationRequest, ValidationResponse},
@@ -69,22 +68,18 @@ impl TestStep for C2BTest {
     ) -> anyhow::Result<()> {
         context.log("== Running C2B Suite ==").await;
 
-        let project: ProjectDetails = context.get("project")?.unwrap();
-        let business: BusinessSummary = context.get("business")?.unwrap();
-        let broke_user: User = context.get("broke_user")?.unwrap();
-        let rich_user: User = context.get("rich_user")?.unwrap();
-        let base_url: String = context.get("base_url")?.unwrap();
+        let project: ProjectDetails = context.require("project")?;
+        let business: BusinessSummary = context.require("business")?;
+        let broke_user: User = context.require("broke_user")?;
+        let rich_user: User = context.require("rich_user")?;
+        let base_url: String = context.require("base_url")?;
 
         let token = get_access_token(context, &base_url, &project)
             .await
             .context("Failed to obtain access token.")?;
 
         let register_url_endpoint = format!("{}/mpesa/c2b/v2/registerurl", base_url);
-        let mut auth_headers = HeaderMap::new();
-        auth_headers.insert(
-            "Authorization",
-            HeaderValue::from_str(&format!("Bearer {}", token.access_token))?,
-        );
+        let auth_headers = bearer_headers(&token.access_token)?;
 
         // --- Create base Paybill and Till accounts for the business ---
         // These will be updated by the registerurl API calls
@@ -317,9 +312,7 @@ async fn execute_c2b_test_case(
     };
 
     // Listen for transaction events
-    let new_transaction_event = context
-        .event_manager
-        .listen_for::<FullTransactionLog>("new_transaction", Duration::from_secs(5));
+    let new_transaction_event = new_transaction_watcher(context, Duration::from_secs(5));
 
     // Directly call transactions::ui::lipa
     context
@@ -609,13 +602,13 @@ async fn happy_path_paybill_payment(
                 transaction_id: "".to_string(),        // Placeholder
                 transaction_date: Utc::now().to_utc(), // Placeholder
                 transaction_amount: request_amount,
-                transaction_type: crate::transactions::TransactionType::Paybill.to_string(),
+                transaction_type: crate::transactions::TransactionType::Paybill,
                 from_name: user.name.clone(),
                 to_name: business.name.clone(),
                 from_id: Some(user.account_id),
                 to_id: business.utility_account.account_id,
                 new_balance: expected_user_balance_after,
-                status: TransactionStatus::Completed.to_string(),
+                status: TransactionStatus::Completed,
                 fee,
                 direction: crate::transactions_log::db::Direction::Outflow,
                 notes: Some(crate::transactions::TransactionNote::PaybillPayment {
@@ -732,13 +725,13 @@ async fn happy_path_till_payment(
                 transaction_id: "".to_string(),        // Placeholder
                 transaction_date: Utc::now().to_utc(), // Placeholder
                 transaction_amount: request_amount,
-                transaction_type: crate::transactions::TransactionType::BuyGoods.to_string(),
+                transaction_type: crate::transactions::TransactionType::BuyGoods,
                 from_name: user.name.clone(),
                 to_name: business.name.clone(),
                 from_id: Some(user.account_id),
                 to_id: business.utility_account.account_id,
                 new_balance: expected_user_balance_after,
-                status: TransactionStatus::Completed.to_string(),
+                status: TransactionStatus::Completed,
                 fee,
                 direction: crate::transactions_log::db::Direction::Outflow,
                 notes: Some(crate::transactions::TransactionNote::TillPayment {
@@ -1041,13 +1034,13 @@ async fn validation_url_reject_test(
                 transaction_id: "".to_string(),        // Placeholder
                 transaction_date: Utc::now().to_utc(), // Placeholder
                 transaction_amount: request_amount,
-                transaction_type: crate::transactions::TransactionType::Paybill.to_string(),
+                transaction_type: crate::transactions::TransactionType::Paybill,
                 from_name: user.name.clone(),
                 to_name: business.name.clone(),
                 from_id: Some(user.account_id),
                 to_id: business.utility_account.account_id,
                 new_balance: expected_user_balance_after, // Balance should be unchanged
-                status: TransactionStatus::Failed.to_string(),
+                status: TransactionStatus::Failed,
                 fee,
                 direction: crate::transactions_log::db::Direction::Outflow,
                 notes: Some(crate::transactions::TransactionNote::PaybillPayment {

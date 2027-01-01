@@ -1,0 +1,110 @@
+name: Build macOS Artifacts
+
+on:
+  workflow_call:
+    inputs:
+      tag_name:
+        required: true
+        type: string
+      version:
+        required: true
+        type: string
+
+jobs:
+  build-macos:
+    name: Build macOS desktop and npm runtime
+    runs-on: macos-14
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag_name }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+          run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build unsigned universal Tauri application
+        env:
+          APPLE_SIGNING_IDENTITY: '-'
+        run: pnpm tauri build --target universal-apple-darwin --bundles dmg
+
+      - name: Find generated DMG
+        id: find_dmg
+        run: |
+          DMG="$(find target -type f -path '*/bundle/dmg/*.dmg' -print -quit)"
+          if [ -z "$DMG" ]; then
+            echo "::error::Expected universal DMG was not produced"
+            exit 1
+          fi
+          echo "dmg_path=$DMG" >> "$GITHUB_OUTPUT"
+
+      - name: Upload desktop release artifact
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload ${{ inputs.tag_name }} "${{ steps.find_dmg.outputs.dmg_path }}" --clobber
+
+      - name: Build macOS test runtimes
+        run: |
+          set -euo pipefail
+          cargo build --locked --profile runtime-release -p pesa-cli --no-default-features --features test-runtime --bin pesa-test-runtime --target aarch64-apple-darwin
+          cargo build --locked --profile runtime-release -p pesa-cli --no-default-features --features test-runtime --bin pesa-test-runtime --target x86_64-apple-darwin
+
+      - name: Pack macOS npm runtime packages
+        run: |
+          set -euo pipefail
+          node scripts/prepare-npm-packages.mjs platform \
+            --version "${{ inputs.version }}" \
+            --platform darwin-arm64 \
+            --binary target/aarch64-apple-darwin/runtime-release/pesa-test-runtime \
+            --output dist-npm/darwin-arm64
+          node scripts/prepare-npm-packages.mjs platform \
+            --version "${{ inputs.version }}" \
+            --platform darwin-x64 \
+            --binary target/x86_64-apple-darwin/runtime-release/pesa-test-runtime \
+            --output dist-npm/darwin-x64
+
+      - name: Build test client wrapper for smoke test
+        run: |
+          set -euo pipefail
+          pnpm --dir packages/client build
+          node scripts/prepare-npm-packages.mjs wrapper --version "${{ inputs.version }}" --output wrapper-dist
+
+      - name: Smoke test packed darwin-arm64 runtime
+        run: node scripts/smoke-test-packed-packages.mjs wrapper-dist dist-npm/darwin-arm64
+
+      - name: Upload darwin-arm64 runtime tarball
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-platform-darwin-arm64
+          path: dist-npm/darwin-arm64/*.tgz
+          if-no-files-found: error
+
+      - name: Upload darwin-x64 runtime tarball
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-platform-darwin-x64
+          path: dist-npm/darwin-x64/*.tgz
+          if-no-files-found: error

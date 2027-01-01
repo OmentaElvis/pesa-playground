@@ -11,8 +11,7 @@ export const newProjectSchema = z
 		newBusinessShortCode: z.string().optional(),
 		initialWorkingBalance: z.number().min(1).optional(),
 		initialUtilityBalance: z.number().min(0).optional(),
-		simulationMode: z.enum(SimulationMode),
-		stkDelay: z.number().min(0)
+		simulationMode: z.enum(SimulationMode)
 	})
 	.superRefine((data, ctx) => {
 		if (data.businessChoice == 'new') {

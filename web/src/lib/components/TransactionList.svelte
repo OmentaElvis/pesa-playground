@@ -35,6 +35,7 @@
 	} from 'lucide-svelte';
 	import { Input } from '$lib/components/ui/input';
 	import { Button } from '$lib/components/ui/button';
+	import CopyableValue from '$lib/components/CopyableValue.svelte';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import * as Pagination from '$lib/components/ui/pagination/index.js';
 	import { onMount } from 'svelte';
@@ -45,12 +46,14 @@
 		scope,
 		transactions = $bindable<TransactionHistoryEntry[]>([]),
 		isLoading = $bindable<boolean>(false),
-		showIcons: showIcon = true
+		showIcons: showIcon = true,
+		fillHeight = false
 	}: {
 		scope: HistoryScope;
 		transactions?: TransactionHistoryEntry[];
 		isLoading?: boolean;
 		showIcons?: boolean;
+		fillHeight?: boolean;
 	} = $props();
 
 	const displayTransactions: TransactionHistoryEntry[] = $derived(transactions);
@@ -169,8 +172,8 @@
 	});
 </script>
 
-<div class="space-y-4">
-	<div class="flex items-center justify-between gap-2">
+<div class={fillHeight ? 'flex h-full min-h-0 min-w-0 flex-col gap-4' : 'min-w-0 space-y-4'}>
+	<div class="flex shrink-0 items-center justify-between gap-2">
 		<Input placeholder="Search transactions..." bind:value={searchQuery} class="max-w-sm" />
 		<div class="flex items-center gap-2">
 			<DropdownMenu.Root>
@@ -210,9 +213,15 @@
 		</div>
 	</div>
 
-	<div class="overflow-x-auto rounded-md border">
-		<Table>
-			<TableHeader>
+	<div
+		class={fillHeight
+			? 'min-h-0 flex-1 overflow-auto rounded-md border'
+			: 'overflow-x-auto rounded-md border'}
+	>
+		<Table containerClass={fillHeight ? 'overflow-visible' : undefined}>
+			<TableHeader
+				class={fillHeight ? 'sticky top-0 z-10 bg-background [&_th]:bg-background' : undefined}
+			>
 				<TableRow>
 					<TableHead class="w-[40px]"></TableHead>
 					<TableHead>
@@ -269,7 +278,9 @@
 							{/if}
 						</TableCell>
 						<TableCell>{new Date(log.date).toLocaleString()}</TableCell>
-						<TableCell class="font-mono text-xs font-bold">{log.transaction_id}</TableCell>
+						<TableCell class="font-mono text-xs font-bold">
+							<CopyableValue value={log.transaction_id} label="Transaction code" />
+						</TableCell>
 						<TableCell>
 							{#if log.notes}
 								<div class="flex flex-col text-xs">
@@ -306,7 +317,7 @@
 						<TableCell>
 							<Badge variant="outline">
 								{#if log.status == TransactionStatus.Completed}
-									<CheckCircle class="text-green-500" />
+									<CheckCircle class="fill-green-500 text-green-900" />
 								{:else if log.status == TransactionStatus.Failed}
 									<CircleX class="text-red-500" />
 								{:else if log.status == TransactionStatus.Pending}
@@ -322,7 +333,11 @@
 			</TableBody>
 		</Table>
 	</div>
-	<Pagination.Root count={pagination.pageSize} bind:page={pagination.pageIndex}>
+	<Pagination.Root
+		count={pagination.pageSize}
+		bind:page={pagination.pageIndex}
+		class={fillHeight ? 'shrink-0' : undefined}
+	>
 		{#snippet children({ pages, currentPage })}
 			<Pagination.Content>
 				<Pagination.Item>

@@ -1,7 +1,18 @@
-use crate::{AppContext, db::Database};
+use crate::{
+    AppContext,
+    app::PesaApp,
+    db::Database,
+    server::api::{
+        b2b_express_checkout::ui::{
+            B2bExpressPromptBroker, B2bExpressPromptResponse, PendingB2bExpressPrompt,
+        },
+        stkpush::ui::{PendingStkPrompt, StkPromptBroker, UserResponse},
+    },
+    settings::models::{B2bExpressPromptSettings, StkPromptSettings},
+};
 use anyhow::{Context, anyhow};
 use dashmap::DashMap;
-use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use std::{
     collections::HashMap,
@@ -10,6 +21,7 @@ use std::{
     time::Duration,
 };
 use tempfile::{TempDir, tempdir};
+use tokio::sync::oneshot;
 
 use super::{
     api_client::TestApiClient,
@@ -17,15 +29,106 @@ use super::{
     events::{EventWatcher, TestEventManager},
 };
 
-pub const SELF_TEST_PROGRESS_LOG: &str = "self_test_progress_log";
+pub use super::{SELF_TEST_PROGRESS_LOG, TestMode};
 
-/// Specifies how the test database should be initialized.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
-pub enum TestMode {
-    /// Clones the main application database for testing.
-    Clone,
-    /// Creates a fresh, empty database and applies all migrations.
-    Fresh,
+#[derive(Default)]
+struct TestStkPromptBroker {
+    pending: DashMap<String, (PendingStkPrompt, oneshot::Sender<UserResponse>)>,
+}
+
+impl StkPromptBroker for TestStkPromptBroker {
+    fn try_register(
+        &self,
+        prompt: PendingStkPrompt,
+        _settings: StkPromptSettings,
+    ) -> anyhow::Result<oneshot::Receiver<UserResponse>> {
+        let checkout_id = prompt.checkout_id.clone();
+        if self.pending.contains_key(&checkout_id) {
+            return Err(anyhow!("STK prompt already pending: {checkout_id}"));
+        }
+        let (tx, rx) = oneshot::channel();
+        if self.pending.insert(checkout_id, (prompt, tx)).is_some() {
+            return Err(anyhow!("STK prompt already pending"));
+        }
+        Ok(rx)
+    }
+
+    fn resolve(&self, checkout_id: &str, result: UserResponse) -> anyhow::Result<bool> {
+        if let Some((_, (_, sender))) = self.pending.remove(checkout_id) {
+            let _ = sender.send(result);
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
+    fn remove(&self, checkout_id: &str) {
+        self.pending.remove(checkout_id);
+    }
+
+    fn list_pending(&self) -> Vec<PendingStkPrompt> {
+        self.pending
+            .iter()
+            .map(|entry| entry.value().0.clone())
+            .collect()
+    }
+}
+
+#[derive(Default)]
+struct TestB2bExpressPromptBroker {
+    pending: DashMap<
+        String,
+        (
+            PendingB2bExpressPrompt,
+            oneshot::Sender<B2bExpressPromptResponse>,
+        ),
+    >,
+}
+
+impl B2bExpressPromptBroker for TestB2bExpressPromptBroker {
+    fn try_register(
+        &self,
+        prompt: PendingB2bExpressPrompt,
+        _settings: B2bExpressPromptSettings,
+    ) -> anyhow::Result<oneshot::Receiver<B2bExpressPromptResponse>> {
+        let request_ref_id = prompt.request_ref_id.clone();
+        if self.pending.contains_key(&request_ref_id) {
+            return Err(anyhow!(
+                "B2B Express prompt already pending: {request_ref_id}"
+            ));
+        }
+        let (tx, rx) = oneshot::channel();
+        if self
+            .pending
+            .insert(request_ref_id.clone(), (prompt, tx))
+            .is_some()
+        {
+            return Err(anyhow!("B2B Express prompt already pending"));
+        }
+        Ok(rx)
+    }
+
+    fn resolve(
+        &self,
+        request_ref_id: &str,
+        result: B2bExpressPromptResponse,
+    ) -> anyhow::Result<bool> {
+        if let Some((_, (_, sender))) = self.pending.remove(request_ref_id) {
+            let _ = sender.send(result);
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
+    fn remove(&self, request_ref_id: &str) {
+        self.pending.remove(request_ref_id);
+    }
+
+    fn list_pending(&self) -> Vec<PendingB2bExpressPrompt> {
+        self.pending
+            .iter()
+            .map(|entry| entry.value().0.clone())
+            .collect()
+    }
 }
 
 /// The main context object for a self-test run.
@@ -34,10 +137,9 @@ pub enum TestMode {
 /// - A temporary, isolated `AppContext` for interacting with the application's core logic.
 /// - A mechanism for logging progress back to the UI.
 /// - A shared key-value store (`state`) for passing data between sequential tests.
-#[derive(Clone)]
 pub struct TestContext {
     /// A temporary application context for this test run.
-    pub app_context: AppContext,
+    pub app_context: Arc<AppContext>,
     /// A key-value store for sharing serializable data between test steps.
     pub state: HashMap<String, Value>,
     /// The name of the test currently being executed.
@@ -46,10 +148,12 @@ pub struct TestContext {
     pub event_manager: Arc<TestEventManager>,
     main_ui_emitter: MainUiEmitter,
     callback_timeout: Duration,
-    /// Link lifetime to TestContext
-    _tmp_dir: Arc<TempDir>,
+    /// Link lifetime to TestContext when clone mode uses temporary files.
+    _tmp_dir: Option<Arc<TempDir>>,
     /// API client for making HTTP requests during tests.
     pub api_client: TestApiClient,
+    // The PesaApp instance, which manages background tasks
+    app: Option<PesaApp>,
 }
 
 impl TestContext {
@@ -59,49 +163,80 @@ impl TestContext {
         callback_timeout: Duration,
         app_root: PathBuf,
     ) -> anyhow::Result<Self> {
-        let temp_dir = tempdir().context("Failed to create temporary directory")?;
+        let (app_db, settings_manager, tmp_dir, runtime_root) = match mode {
+            TestMode::Fresh => {
+                let mut app_db = Database::in_memory()
+                    .await
+                    .context("Failed to initialize in-memory test database")?;
+                main_ui_emitter.log_runner(
+                    "Initializing test context: Installing database, migrations and default value",
+                );
+                app_db.init().await?;
+                let settings_manager = crate::settings::SettingsManager::in_memory()
+                    .await
+                    .context("Failed to initialize in-memory settings manager")?;
+                (app_db, settings_manager, None, app_root.clone())
+            }
+            TestMode::Clone => {
+                if app_root.as_os_str().is_empty() {
+                    anyhow::bail!("Clone self-test mode requires a file-backed runtime");
+                }
+                let temp_dir = tempdir().context("Failed to create temporary directory")?;
+                let temp_path = temp_dir.path().to_path_buf();
 
-        let temp_path = temp_dir.path().to_path_buf();
+                main_ui_emitter.log_runner(&format!(
+                    "Initializing test context: tempdir {}",
+                    temp_path.display()
+                ));
+                let db_path = Self::setup_test_db_path(&mode, &app_root, &temp_path)
+                    .await
+                    .context(format!("Failed to setup db path for mode: {:#?}", mode))?;
 
-        main_ui_emitter.log_runner(&format!(
-            "Initializing test context: tempdir {}",
-            temp_path.display()
-        ));
-        let db_path = Self::setup_test_db_path(&mode, &app_root, &temp_path)
-            .await
-            .context(format!("Failed to setup db path for mode: {:#?}", mode))?;
+                main_ui_emitter.log_runner(&format!(
+                    "Initializing test context: Temp db setup complete {}",
+                    db_path.display()
+                ));
+                let settings_path = Self::setup_test_settings_path(&mode, &app_root, &temp_path)
+                    .await
+                    .context(format!(
+                        "Failed to setup test settings path for mode: {:#?}",
+                        mode
+                    ))?;
 
-        main_ui_emitter.log_runner(&format!(
-            "Initializing test context: Temp db setup complete {}",
-            db_path.display()
-        ));
-        let settings_path = Self::setup_test_settings_path(&mode, &app_root, &temp_path)
-            .await
-            .context(format!(
-                "Failed to setup test settings path for mode: {:#?}",
-                mode
-            ))?;
+                let mut app_db = Database::new(&db_path).await?;
+                main_ui_emitter.log_runner(
+                    "Initializing test context: Installing database, migrations and default value",
+                );
+                app_db.init().await?;
 
-        let app_db = Database::new(&db_path).await?;
-
-        main_ui_emitter.log_runner(
-            "Initializing test context: Installing database, migrations and default value",
-        );
-        app_db.init().await?;
-
-        let settings_manager = crate::settings::SettingsManager::new(settings_path)
-            .await
-            .context("Failed to initialize settings manager")?;
+                let settings_manager = crate::settings::SettingsManager::new(settings_path)
+                    .await
+                    .context("Failed to initialize settings manager")?;
+                (
+                    app_db,
+                    settings_manager,
+                    Some(Arc::new(temp_dir)),
+                    temp_path,
+                )
+            }
+        };
 
         let test_event_manager = Arc::new(TestEventManager::default());
+        let test_stk_prompts = Arc::new(TestStkPromptBroker::default());
+        let test_b2b_express_prompts = Arc::new(TestB2bExpressPromptBroker::default());
 
-        let app_context = AppContext {
-            db: app_db.conn,
-            settings: settings_manager,
-            event_manager: test_event_manager.clone(), // Use the test manager for the app
-            running: Arc::new(DashMap::new()),
-            app_root: temp_path,
-        };
+        let pesa_app = PesaApp::new(
+            app_db.conn,
+            settings_manager,
+            test_event_manager.clone(),
+            test_stk_prompts,
+            test_b2b_express_prompts,
+            &runtime_root,
+        )
+        .await
+        .context("Failed to create PesaApp for test context")?;
+
+        let app_context = pesa_app.context.clone();
 
         Ok(Self {
             app_context,
@@ -110,8 +245,9 @@ impl TestContext {
             main_ui_emitter,
             callback_timeout,
             current_test: None,
-            _tmp_dir: Arc::new(temp_dir),
+            _tmp_dir: tmp_dir,
             api_client: TestApiClient::new(),
+            app: Some(pesa_app),
         })
     }
 
@@ -182,6 +318,11 @@ impl TestContext {
             Ok(None)
         }
     }
+
+    pub fn require<T: DeserializeOwned>(&self, key: &str) -> anyhow::Result<T> {
+        self.get(key)?
+            .ok_or_else(|| anyhow::anyhow!("Missing required value '{key}' in shared test state"))
+    }
     async fn setup_test_settings_path(
         mode: &TestMode,
         app_root: &Path,
@@ -190,6 +331,9 @@ impl TestContext {
         let dest = temp_dir.join("settings.json");
         match mode {
             TestMode::Clone => {
+                if app_root.as_os_str().is_empty() {
+                    anyhow::bail!("Clone self-test mode requires a file-backed runtime");
+                }
                 let settings = app_root.join("settings.json");
                 if settings.exists() {
                     tokio::fs::copy(settings, &dest).await?;
@@ -211,6 +355,9 @@ impl TestContext {
                 Ok(db_path)
             }
             TestMode::Clone => {
+                if app_root.as_os_str().is_empty() {
+                    anyhow::bail!("Clone self-test mode requires a file-backed runtime");
+                }
                 let main_db_path = app_root.join("database.sqlite");
                 if !main_db_path.exists() {
                     return Err(anyhow!(
@@ -246,10 +393,19 @@ impl TestContext {
             }
         }
     }
+    pub async fn shutdown(&mut self) -> anyhow::Result<()> {
+        if let Some(mut app) = self.app.take() {
+            app.shutdown()
+                .await
+                .context("Failed to shut down PesaApp in test context")?;
+        }
+        Ok(())
+    }
 }
 
 impl Drop for TestContext {
     fn drop(&mut self) {
+        // Shut down sandboxes
         let keys: Vec<u32> = self
             .app_context
             .running
@@ -268,3 +424,22 @@ impl Drop for TestContext {
 
 // Re-expose TestContext
 pub use TestContext as TestFrameworkContext;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn clone_mode_rejects_memory_runtime_root() {
+        let temp = tempdir().unwrap();
+        let err = TestContext::setup_test_db_path(&TestMode::Clone, Path::new(""), temp.path())
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("file-backed runtime"));
+        let err =
+            TestContext::setup_test_settings_path(&TestMode::Clone, Path::new(""), temp.path())
+                .await
+                .unwrap_err();
+        assert!(err.to_string().contains("file-backed runtime"));
+    }
+}

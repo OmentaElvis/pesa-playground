@@ -1,0 +1,116 @@
+---
+title: 'B2B Express Checkout'
+order: 4
+summary: 'Learn how to prompt a paying merchant to authorize a till-to-paybill payment with B2B Express Checkout.'
+---
+
+# B2B Express Checkout
+
+B2B Express Checkout lets a vendor prompt a paying merchant to send funds from the merchant's till to the vendor's paybill. M-Pesa sends a USSD prompt to the merchant operator, and the operator authorizes the payment with their operator ID and PIN.
+
+## Request
+
+Make a `POST` request to the following endpoint with a valid access token from the [Daraja Auth API](/info/daraja-auth).
+
+```http
+POST /v1/ussdpush/get-msisdn
+```
+
+The B2B Express Checkout path does not use the `/mpesa` prefix.
+
+### Request Body
+
+```json
+{
+  "primaryShortCode": "7777803",
+  "receiverShortCode": "7777802",
+  "amount": "125.00",
+  "paymentRef": "INV-EXPRESS-001",
+  "callbackUrl": "https://mydomain.com/b2b-express/result",
+  "partnerName": "Vendor Supplies",
+  "RequestRefID": "550e8400-e29b-41d4-a716-446655440000"
+}
+```
+
+- `primaryShortCode`: The paying merchant's till shortcode. The till must be registered in the sandbox.
+- `receiverShortCode`: The vendor's paybill shortcode. The paybill must be registered in the sandbox.
+- `amount`: Payment amount as a decimal string. Must be greater than zero.
+- `paymentRef`: Payment reference shown to the paying merchant.
+- `callbackUrl`: URL that receives the final result callback.
+- `partnerName`: Vendor friendly name shown to the paying merchant.
+- `RequestRefID`: Unique request reference used to correlate the callback. Use the documented request casing `RequestRefID`.
+
+## Initial Response
+
+A valid request is accepted for asynchronous processing.
+
+```json
+{
+  "code": "0",
+  "status": "USSD Initiated Successfully"
+}
+```
+
+## Interactive Prompt
+
+In Pesa Playground, the request creates a pending B2B Express Checkout prompt for the paying merchant. Open the prompt in the UI or resolve it from the CLI, MCP, or test client.
+
+The prompt displays the paying merchant, till number, vendor, paybill number, amount, payment reference, and request reference. The operator can:
+
+- authorize the payment with a valid operator ID and PIN for the paying business
+- cancel the payment
+- simulate a timeout
+- simulate the documented failure outcomes
+
+### Automatic Prompt Responses
+
+Prompt behavior can be configured globally in Settings under Prompts, or overridden for a project in Project Settings. The timeout controls how long a prompt waits for a response, and the auto-response delay controls how long to wait before applying an automatic response. Manual mode keeps prompts interactive.
+
+## Callback Response
+
+The final outcome is posted to `callbackUrl`.
+
+### Successful Callback Example
+
+```json
+{
+  "resultCode": "0",
+  "resultDesc": "The service request is processed successfully.",
+  "amount": "125.00",
+  "requestId": "550e8400-e29b-41d4-a716-446655440000",
+  "resultType": "0",
+  "conversationID": "AG_20261228_2010434680d9f5a73766",
+  "transactionId": "RDQ01NFT1Q",
+  "status": "SUCCESS"
+}
+```
+
+### Cancelled Callback Example
+
+```json
+{
+  "resultCode": "4001",
+  "resultDesc": "User cancelled transaction",
+  "amount": "125.00",
+  "requestId": "550e8400-e29b-41d4-a716-446655440000",
+  "paymentReference": "INV-EXPRESS-001"
+}
+```
+
+## Ledger Behavior
+
+On a successful checkout, Pesa Playground debits the paying business working account resolved from the merchant till and credits the vendor business utility account resolved from the paybill. The transaction is recorded with the `b2b_express_checkout` transaction type and a matching transaction note.
+
+## Result Codes
+
+| Code | Description |
+| --- | --- |
+| `0` | Request processed successfully |
+| `4001` | User cancelled transaction |
+| `4104` | Missing Nominated Number |
+| `4102` | Merchant KYC Fail |
+| `4201` | USSD Network Error |
+| `4203` | USSD Exception Error |
+| `1` | Insufficient balance |
+| `2001` | Invalid operator credentials |
+| `500` | Internal error |

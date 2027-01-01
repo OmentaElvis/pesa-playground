@@ -1,4 +1,4 @@
-name: Build Tauri Windows MSI (Linux Runner)
+name: Build Tauri Windows Artifacts (Linux Runner)
 
 on:
   workflow_call:
@@ -18,53 +18,46 @@ jobs:
         with:
           ref: ${{ inputs.tag_name }}
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+          run_install: false
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '24'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
 
-      - name: Install pnpm
-        run: npm install -g pnpm
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
 
-      - name: Cache pnpm dependencies
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Cache cargo-xwin
         uses: actions/cache@v4
         with:
-          path: ~/.pnpm-store
-          key: ${{ runner.os }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-
+          path: ~/.cargo/bin/cargo-xwin
+          key: ${{ runner.os }}-cargo-xwin-v1
 
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: stable
-          target: x86_64-pc-windows-msvc # Cross-compile target
-
-      - name: Cache Cargo registry and target
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-
-
-      - name: Install Windows build dependencies (lld, llvm, clang)
+      - name: Install Windows build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y lld llvm clang
+          sudo apt-get install -y lld llvm clang nsis
 
-      - name: Install NSIS
+      - name: Install cargo-xwin
         run: |
-          sudo apt-get install -y nsis
-
-      - name: Install cargo xwin
-        run: cargo install cargo-xwin
+          if ! command -v cargo-xwin >/dev/null 2>&1; then
+            cargo install --locked cargo-xwin
+          fi
 
       - name: Build Tauri application for Windows
         env:

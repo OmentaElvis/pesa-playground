@@ -13,8 +13,8 @@
 		<Pane defaultSize={userListPercent}>
 			<UserList />
 		</Pane>
-		<Pane>
-			<div class="h-full flex-1 overflow-y-auto">
+		<Pane class="min-w-0">
+			<div class="h-full min-w-0 flex-1 overflow-y-auto">
 				{@render children()}
 			</div>
 		</Pane>

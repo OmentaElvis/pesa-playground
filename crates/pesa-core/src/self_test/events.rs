@@ -12,9 +12,9 @@ use std::{
 };
 use tokio::{sync::oneshot, time::Sleep};
 
-use crate::AppEventManager;
+use crate::{EventEmitter, events::AppEvent};
 
-/// An `AppEventManager` implementation designed for testing.
+/// An `EventEmitter` implementation designed for testing.
 ///
 /// It captures events emitted by the application core and funnels them to
 /// `EventWatcher` futures within a test step, instead of sending them to the UI.
@@ -31,10 +31,12 @@ impl Default for TestEventManager {
     }
 }
 
-impl AppEventManager for TestEventManager {
-    fn emit_all(&self, event: &str, payload: Value) -> anyhow::Result<()> {
+impl EventEmitter for TestEventManager {
+    fn emit(&self, event: &AppEvent) -> anyhow::Result<()> {
+        let event_name = event.name();
         // If listeners are registered for this event, send the payload to them.
-        if let Some((_, senders)) = self.listeners.remove(event) {
+        if let Some((_, senders)) = self.listeners.remove(event_name) {
+            let payload = event.payload()?;
             for sender in senders {
                 // The receiver might have been dropped if the test timed out,
                 // so we ignore the result of send.

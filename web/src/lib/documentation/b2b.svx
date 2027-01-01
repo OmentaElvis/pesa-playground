@@ -1,0 +1,224 @@
+---
+title: 'B2B Payment Request'
+order: 4
+summary: 'Learn how to move funds between business shortcodes with the B2B payment request endpoints.'
+---
+
+# B2B (Business-to-Business) Payment Request
+
+The B2B Payment Request API moves funds between business shortcodes. Pesa Playground supports the `POST /mpesa/b2b/v1/paymentrequest` endpoint with three commands:
+
+- `BusinessPayBill`: pay a paybill number or paybill store
+- `BusinessBuyGoods`: pay a till number or merchant
+- `BusinessPayToBulk`: move funds to a B2C shortcode for disbursement
+
+The sending business is debited from its working account and the receiving business is credited in its utility account.
+
+## Request
+
+Make a `POST` request to the following endpoint with a valid access token from the [Daraja Auth API](/info/daraja-auth) and a [SecurityCredential](/info/security-credential) for an operator of the sending business.
+
+```http
+POST /mpesa/b2b/v1/paymentrequest
+```
+
+### Request Body
+
+```json
+{
+  "Initiator": "test_operator",
+  "SecurityCredential": "...",
+  "CommandID": "BusinessPayBill",
+  "SenderIdentifierType": "4",
+  "RecieverIdentifierType": "4",
+  "Amount": "250.00",
+  "PartyA": "600000",
+  "PartyB": "7777701",
+  "AccountReference": "INV-001",
+  "Requester": "254700000000",
+  "Remarks": "Supplier invoice payment",
+  "QueueTimeOutURL": "https://mydomain.com/b2b/timeout",
+  "ResultURL": "https://mydomain.com/b2b/result",
+  "Occassion": "Invoice payment"
+}
+```
+
+- `Initiator`: Username of the sending business operator.
+- `SecurityCredential`: Base64 encoded and encrypted operator password.
+- `CommandID`: `BusinessPayBill`, `BusinessBuyGoods`, or `BusinessPayToBulk`.
+- `SenderIdentifierType`: Sender identifier type. The documented value is `"4"` for an organization shortcode.
+- `RecieverIdentifierType`: Receiver identifier type. Use the documented wire spelling `RecieverIdentifierType` with value `"4"` for an organization shortcode.
+- `Amount`: Amount to transfer as a string. Must be greater than zero.
+- `PartyA`: Sending business shortcode.
+- `PartyB`: Receiving identifier:
+  - `BusinessPayBill`: paybill number
+  - `BusinessBuyGoods`: till number
+  - `BusinessPayToBulk`: business shortcode
+- `AccountReference`: Payment reference associated with the transaction. It is returned as `BillReferenceNumber` in the callback reference data.
+- `Requester`: Optional consumer mobile number on whose behalf the business is paying.
+- `Remarks`: Additional information about the request.
+- `QueueTimeOutURL`: URL that receives timeout notifications.
+- `ResultURL`: URL that receives the asynchronous result callback.
+- `Occassion`: Optional additional transaction information. Use the exact field spelling `Occassion`.
+
+## Initial Response
+
+A valid request is accepted for asynchronous processing.
+
+```json
+{
+  "OriginatorConversationID": "5118-111210482-1",
+  "ConversationID": "AG_20230420_2010759fd5662ef6d054",
+  "ResponseCode": "0",
+  "ResponseDescription": "Accept the service request successfully."
+}
+```
+
+Use `OriginatorConversationID` or the callback `TransactionID` when querying the transaction with the Transaction Status API.
+
+## Callback Response
+
+The final outcome is posted to `ResultURL`.
+
+### Successful Callback Example
+
+```json
+{
+  "Result": {
+    "ResultType": 0,
+    "ResultCode": "0",
+    "ResultDesc": "The service request is processed successfully.",
+    "OriginatorConversationID": "5118-111210482-1",
+    "ConversationID": "AG_20230420_2010759fd5662ef6d054",
+    "TransactionID": "QKA81LK5CY",
+    "ResultParameters": {
+      "ResultParameter": [
+        {
+          "Key": "DebitAccountBalance",
+          "Value": "{Amount={CurrencyCode=KES, MinimumAmount=900000, BasicAmount=9000.00}}"
+        },
+        {
+          "Key": "Amount",
+          "Value": "250.00"
+        },
+        {
+          "Key": "DebitPartyAffectedAccountBalance",
+          "Value": "Working Account|KES|9000.00|9000.00|0.00|0.00"
+        },
+        {
+          "Key": "TransCompletedTime",
+          "Value": "20261226120000"
+        },
+        {
+          "Key": "DebitPartyCharges",
+          "Value": "7.00"
+        },
+        {
+          "Key": "ReceiverPartyPublicName",
+          "Value": "7777701 - Supplier Business"
+        },
+        {
+          "Key": "Currency",
+          "Value": "KES"
+        },
+        {
+          "Key": "InitiatorAccountCurrentBalance",
+          "Value": "{Amount={CurrencyCode=KES, MinimumAmount=900000, BasicAmount=9000.00}}"
+        }
+      ]
+    },
+    "ReferenceData": {
+      "ReferenceItem": [
+        {
+          "Key": "BillReferenceNumber",
+          "Value": "INV-001"
+        },
+        {
+          "Key": "QueueTimeoutURL",
+          "Value": "https://mydomain.com/b2b/timeout"
+        }
+      ]
+    }
+  }
+}
+```
+
+### Failed Callback Example
+
+```json
+{
+  "Result": {
+    "ResultType": 0,
+    "ResultCode": "1",
+    "ResultDesc": "The balance is insufficient for the transaction.",
+    "OriginatorConversationID": "5118-111210482-1",
+    "ConversationID": "AG_20230420_2010759fd5662ef6d054",
+    "TransactionID": "QKA81LK5CY",
+    "ResultParameters": null,
+    "ReferenceData": {
+      "ReferenceItem": [
+        {
+          "Key": "BillReferenceNumber",
+          "Value": "INV-001"
+        },
+        {
+          "Key": "QueueTimeoutURL",
+          "Value": "https://mydomain.com/b2b/timeout"
+        }
+      ]
+    }
+  }
+}
+```
+
+## Result Codes
+
+| Code | Description |
+| --- | --- |
+| `0` | Request processed successfully |
+| `1` | Insufficient balance |
+| `11` | Debit party is in an invalid state |
+| `21` | Initiator is not allowed to initiate the request |
+| `2001` | Initiator information is invalid |
+| `2006` | Declined due to account rule |
+| `2028` | Request not permitted according to product assignment |
+| `8006` | Security credential is locked |
+| `500` | Internal error |
+
+## Transaction Status and Balance Query
+
+B2B payments use the general Transaction Status and Balance Query APIs rather than separate B2B endpoints.
+
+### Transaction Status
+
+Query a B2B payment with `POST /mpesa/transactionstatus/v1/query`. Use either:
+
+- `TransactionID`: the callback `TransactionID` receipt number
+- `OriginalConversationID`: the `OriginatorConversationID` returned in the B2B initial response
+
+```json
+{
+  "Initiator": "test_operator",
+  "SecurityCredential": "...",
+  "CommandID": "TransactionStatusQuery",
+  "TransactionID": "QKA81LK5CY",
+  "OriginalConversationID": "5118-111210482-1",
+  "PartyA": "600000",
+  "IdentifierType": "4",
+  "ResultURL": "https://mydomain.com/transactionstatus/result",
+  "QueueTimeOutURL": "https://mydomain.com/transactionstatus/timeout",
+  "Remarks": "B2B payment reconciliation",
+  "Occassion": "Invoice payment"
+}
+```
+
+The status callback reports `TransactionStatus` as `Completed`, `Pending`, `Failed`, or `Reversed`, and returns the payment receipt in `ReceiptNo`. An unknown B2B transaction returns result code `404.004.01`.
+
+### Balance Query
+
+Query balances with `POST /mpesa/accountbalance/v1/query` using the shortcode and operator of the business being queried:
+
+- Sender business: the `Working Account` reflects the B2B debit and the `Charges Paid Account` reflects the B2B fee.
+- Recipient business: the `Utility Account` reflects the B2B credit.
+
+The `AccountBalance` result parameter uses the same pipe-delimited account entries returned for other balance queries.

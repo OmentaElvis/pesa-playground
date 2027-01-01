@@ -1,5 +1,12 @@
 pub mod auth;
+pub mod b2b;
+pub mod b2b_express_checkout;
 pub mod b2c;
 pub mod balance_query;
 pub mod c2b;
+pub mod dynamic_qr;
+pub mod initiator;
+pub mod reversal;
 pub mod stkpush;
+pub mod tax_remittance;
+pub mod transaction_status;

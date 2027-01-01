@@ -1,10 +1,10 @@
 use crate::{
     AppContext,
-    sandboxes::{RunningSandbox, Status},
+    events::AppEvent,
+    sandboxes::{RunningSandbox, SandboxStatusPayload, SandboxStatusResult, Status},
     server::start_project_server,
 };
 use anyhow::{Context, Result, anyhow};
-use serde_json::{Value, json};
 use tokio::{net::TcpListener, sync::oneshot};
 
 async fn try_bind_preferred(host: &str, port: u16) -> Option<TcpListener> {
@@ -18,7 +18,21 @@ async fn bind_fallback(host: &str) -> anyhow::Result<TcpListener> {
 async fn bind_sandbox_port(
     project_id: u32,
     host: &str,
+    requested_port: Option<u16>,
 ) -> anyhow::Result<(TcpListener, u16, bool)> {
+    if let Some(port) = requested_port.filter(|port| *port != 0) {
+        let listener = TcpListener::bind((host, port))
+            .await
+            .with_context(|| format!("Failed to bind sandbox on {host}:{port}"))?;
+        return Ok((listener, port, true));
+    }
+
+    if requested_port == Some(0) {
+        let listener = bind_fallback(host).await?;
+        let port = listener.local_addr()?.port();
+        return Ok((listener, port, false));
+    }
+
     let preferred = 8000 + (project_id % 1000) as u16;
 
     if let Some(listener) = try_bind_preferred(host, preferred).await {
@@ -35,7 +49,16 @@ pub async fn start_sandbox(
     ctx: &AppContext,
     project_id: u32,
     host: Option<String>,
+    port: Option<u16>,
 ) -> Result<String> {
+    if crate::projects::Project::get_by_id(&ctx.db, project_id)
+        .await
+        .context("Failed to check project")?
+        .is_none()
+    {
+        anyhow::bail!("Project {project_id} not found");
+    }
+
     if let Some(s) = ctx.running.get(&project_id)
         && !s.handle.is_finished()
     {
@@ -44,7 +67,7 @@ pub async fn start_sandbox(
     }
 
     let host = host.unwrap_or("127.0.0.1".to_string());
-    let (listener, port, derived) = bind_sandbox_port(project_id, &host)
+    let (listener, port, derived) = bind_sandbox_port(project_id, &host, port)
         .await
         .context("Failed to bind to port")?;
 
@@ -58,15 +81,14 @@ pub async fn start_sandbox(
 
     let addr = format!("{}:{}", host, port);
 
-    ctx.event_manager.emit_all(
-        "sandbox_status",
-        json!({
-            "project_id": project_id,
-            "port": port,
-            "host": host,
-            "status": "starting",
-        }),
-    )?;
+    ctx.events
+        .emit(&AppEvent::SandboxStatusChanged(SandboxStatusPayload {
+            project_id,
+            port,
+            host: host.clone(),
+            status: "starting".to_string(),
+            error: None,
+        }))?;
 
     let (shutdown_tx, shutdown_rx) = oneshot::channel();
     let ctx_clone = ctx.clone();
@@ -83,16 +105,15 @@ pub async fn start_sandbox(
         .await;
 
         if let Err(e) = &server_result {
-            let _ = ctx_clone.event_manager.emit_all(
-                "sandbox_status",
-                json!({
-                    "project_id": project_id,
-                    "port": port,
-                    "host": host_clone,
-                    "status": "error",
-                    "error": e.to_string(),
-                }),
-            );
+            let _ = ctx_clone
+                .events
+                .emit(&AppEvent::SandboxStatusChanged(SandboxStatusPayload {
+                    project_id,
+                    port,
+                    host: host_clone,
+                    status: "error".to_string(),
+                    error: Some(e.to_string()),
+                }));
         }
         server_result
     });
@@ -123,52 +144,54 @@ pub async fn stop_sandbox(ctx: &AppContext, project_id: u32) -> Result<()> {
             .map_err(|_| anyhow!("Failed to send shutdown signal"))?;
     }
 
-    ctx.event_manager.emit_all(
-        "sandbox_status",
-        json!({
-            "project_id": project_id,
-            "port": rs.port,
-            "host": rs.host,
-            "status": "off",
-        }),
-    )?;
+    ctx.events
+        .emit(&AppEvent::SandboxStatusChanged(SandboxStatusPayload {
+            project_id,
+            port: rs.port,
+            host: rs.host,
+            status: "off".to_string(),
+            error: None,
+        }))?;
 
     Ok(())
 }
 
-pub async fn sandbox_status(ctx: &AppContext, project_id: u32) -> Result<Value> {
+pub async fn sandbox_status(ctx: &AppContext, project_id: u32) -> Result<SandboxStatusResult> {
     if let Some(rs) = ctx.running.get(&project_id) {
         if !rs.handle.is_finished() {
-            return Ok(json! ({
-                "status": "on",
-                "port": rs.port
-            }));
+            return Ok(SandboxStatusResult {
+                status: "on".to_string(),
+                port: rs.port,
+                error: None,
+            });
         }
     } else {
-        return Ok(json!({
-            "status": "off",
-            "port": 0
-        }));
+        return Ok(SandboxStatusResult {
+            status: "off".to_string(),
+            port: 0,
+            error: None,
+        });
     }
 
     let (_, rs) = ctx.running.remove(&project_id).unwrap();
 
     match rs.handle.await {
-        Err(err) => Ok(json! ({
-            "status": "error",
-            "port": rs.port,
-            "error": err.to_string()
-        })),
+        Err(err) => Ok(SandboxStatusResult {
+            status: "error".to_string(),
+            port: rs.port,
+            error: Some(err.to_string()),
+        }),
         Ok(res) => match res {
-            Ok(()) => Ok(json!({
-                "status": "off",
-                "port": 0
-            })),
-            Err(err) => Ok(json! ({
-                "status": "error",
-                "port": rs.port,
-                "error": err.to_string()
-            })),
+            Ok(()) => Ok(SandboxStatusResult {
+                status: "off".to_string(),
+                port: 0,
+                error: None,
+            }),
+            Err(err) => Ok(SandboxStatusResult {
+                status: "error".to_string(),
+                port: rs.port,
+                error: Some(err.to_string()),
+            }),
         },
     }
 }

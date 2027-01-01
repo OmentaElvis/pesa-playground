@@ -43,6 +43,7 @@
 		isActive = false,
 		tooltipContent,
 		tooltipContentProps,
+		showTooltipWhenExpanded = false,
 		...restProps
 	}: WithElementRef<HTMLAttributes<HTMLButtonElement>, HTMLButtonElement> & {
 		isActive?: boolean;
@@ -50,6 +51,7 @@
 		size?: SidebarMenuButtonSize;
 		tooltipContent?: Snippet | string;
 		tooltipContentProps?: WithoutChildrenOrChild<ComponentProps<typeof Tooltip.Content>>;
+		showTooltipWhenExpanded?: boolean;
 		child?: Snippet<[{ props: Record<string, unknown> }]>;
 	} = $props();
 
@@ -88,7 +90,7 @@
 		<Tooltip.Content
 			side="right"
 			align="center"
-			hidden={sidebar.state !== 'collapsed' || sidebar.isMobile}
+			hidden={(sidebar.state !== 'collapsed' && !showTooltipWhenExpanded) || sidebar.isMobile}
 			{...tooltipContentProps}
 		>
 			{#if typeof tooltipContent === 'string'}

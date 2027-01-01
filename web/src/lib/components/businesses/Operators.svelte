@@ -41,7 +41,7 @@
 	async function handleCreateOperator() {
 		try {
 			loading = true;
-			await createOperator(businessId, username, password);
+			await createOperator({ business_id: businessId, username, password });
 			toast.success('Operator created');
 			if (onrefresh) await onrefresh();
 			handleCancel();

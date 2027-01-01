@@ -11,7 +11,7 @@
 	import { Input } from '$lib/components/ui/input';
 	import { Label } from '$lib/components/ui/label';
 	import {
-		C2BResponseType,
+		ResponseType,
 		createTillAccount,
 		updateTillAccount,
 		type CreateTillAccountData,
@@ -31,6 +31,7 @@
 		create: () => void;
 		edit: (params: { id: number }) => void;
 		cancel: () => void;
+		readOnly?: boolean;
 	}
 
 	let {
@@ -41,7 +42,8 @@
 		refresh,
 		create,
 		edit,
-		cancel
+		cancel,
+		readOnly = false
 	}: TillAccountsProps = $props();
 
 	let saving = $state(false);
@@ -51,10 +53,9 @@
 		if (isCreating) {
 			formData = {
 				business_id: businessId,
-				store_number: 0,
 				till_number: 0,
 				location_description: '',
-				response_type: C2BResponseType.Completed,
+				response_type: ResponseType.Completed,
 				validation_url: '',
 				confirmation_url: ''
 			};
@@ -63,7 +64,14 @@
 				(acc: TillAccountDetails) => acc.id === parseInt(editingId!)
 			);
 			if (account) {
-				formData = { ...account };
+				formData = {
+					business_id: account.business_id,
+					till_number: account.till_number,
+					location_description: account.location_description ?? '',
+					response_type: account.response_type ?? undefined,
+					validation_url: account.validation_url ?? '',
+					confirmation_url: account.confirmation_url ?? ''
+				};
 			}
 		} else {
 			formData = null;
@@ -78,7 +86,6 @@
 			if (editingId) {
 				const data: UpdateTillAccountData = {
 					till_number: formData.till_number,
-					store_number: formData.store_number,
 					location_description: formData.location_description || undefined,
 					response_type: formData.response_type,
 					confirmation_url: formData.confirmation_url || undefined,
@@ -108,30 +115,45 @@
 			<CardTitle>Till Accounts</CardTitle>
 			<CardDescription>Till accounts associated with this business.</CardDescription>
 		</div>
-		<Button onclick={() => create()}><PlusCircle class="mr-2 h-4 w-4" /> Add</Button>
+		{#if !readOnly}
+			<Button onclick={() => create()}><PlusCircle class="mr-2 h-4 w-4" /> Add</Button>
+		{/if}
 	</CardHeader>
 	<CardContent>
 		{#if tillAccounts.filter((acc: TillAccountDetails) => acc.business_id === businessId).length > 0}
 			<div class="space-y-4">
 				{#each tillAccounts.filter((acc: TillAccountDetails) => acc.business_id === businessId) as account}
-					<div
-						onclick={() => edit({ id: account.id })}
-						class="w-full cursor-pointer rounded-md p-2 hover:bg-muted"
-						role="button"
-						tabindex="0"
-						onkeydown={(e) => e.key === 'Enter' && edit({ id: account.id })}
-					>
-						<div class="flex w-full items-center justify-between">
-							<div class="text-left">
-								<p class="text-sm font-medium">
-									{account.till_number}
-								</p>
-								<p class="text-xs text-muted-foreground">
-									Created: {new Date(account.created_at).toLocaleDateString()}
-								</p>
+					{#if readOnly}
+						<div class="w-full rounded-md p-2">
+							<div class="flex w-full items-center justify-between">
+								<div class="text-left">
+									<p class="text-sm font-medium">
+										{account.till_number}
+									</p>
+									<p class="text-xs text-muted-foreground">
+										Created: {new Date(account.created_at).toLocaleDateString()}
+									</p>
+								</div>
 							</div>
 						</div>
-					</div>
+					{:else}
+						<button
+							type="button"
+							onclick={() => edit({ id: account.id })}
+							class="w-full cursor-pointer rounded-md p-2 text-left hover:bg-muted"
+						>
+							<div class="flex w-full items-center justify-between">
+								<div class="text-left">
+									<p class="text-sm font-medium">
+										{account.till_number}
+									</p>
+									<p class="text-xs text-muted-foreground">
+										Created: {new Date(account.created_at).toLocaleDateString()}
+									</p>
+								</div>
+							</div>
+						</button>
+					{/if}
 				{/each}
 			</div>
 		{:else}
@@ -140,7 +162,7 @@
 	</CardContent>
 </Card>
 
-{#if formData}
+{#if formData && !readOnly}
 	<Dialog.Root open={isCreating || !!editingId} onOpenChange={(open) => !open && cancel()}>
 		<Dialog.Content>
 			<Dialog.Header>
@@ -154,15 +176,6 @@
 						type="number"
 						class="col-span-3"
 						bind:value={formData.till_number}
-					/>
-				</div>
-				<div class="grid grid-cols-4 items-center gap-4">
-					<Label for="storeNumber" class="text-right">Store Number</Label>
-					<Input
-						id="storeNumber"
-						type="number"
-						class="col-span-3"
-						bind:value={formData.store_number}
 					/>
 				</div>
 				<div class="grid grid-cols-4 items-center gap-4">

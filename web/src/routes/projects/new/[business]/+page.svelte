@@ -4,17 +4,14 @@
 	import { Label } from '$lib/components/ui/label';
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card';
 	import * as Select from '$lib/components/ui/select/index';
-	import { Slider } from '$lib/components/ui/slider';
-	import { Globe, Code, Timer, Tag, CheckCircle, LoaderCircle } from 'lucide-svelte';
+	import { Code, Tag, CheckCircle, LoaderCircle } from 'lucide-svelte';
 	import { goto } from '$app/navigation';
 	import { createProject, SimulationMode } from '$lib/api';
 	import { page } from '$app/state';
 	import { toast } from 'svelte-sonner';
 
 	let projectName = $state('');
-	let callbackUrl = $state('http://localhost:5001/callback');
 	let simulationMode: SimulationMode = $state(SimulationMode.Realistic);
-	let stkDelay = $state(3);
 	let customPrefix = $state('test_');
 	let creating = $state(false);
 	let businessId = $derived(page.params.business);
@@ -23,10 +20,8 @@
 		try {
 			creating = true;
 			let res = await createProject({
-				callback_url: callbackUrl,
 				name: projectName,
 				simulation_mode: simulationMode,
-				stk_delay: stkDelay,
 				prefix: customPrefix,
 				business_id: Number(businessId)
 			});
@@ -73,21 +68,6 @@
 					<p class="text-xs text-muted-foreground">A friendly name for your project</p>
 				</div>
 
-				<!-- Callback URL -->
-				<div class="space-y-2">
-					<Label for="callback-url" class="flex items-center gap-1 text-sm font-medium">
-						<Globe class="h-4 w-4" />
-						Callback URL
-					</Label>
-					<Input
-						id="callback-url"
-						bind:value={callbackUrl}
-						placeholder="http://localhost:5001/callback"
-						class="w-full"
-					/>
-					<p class="text-xs text-muted-foreground">Where we'll send payment notifications</p>
-				</div>
-
 				<!-- Simulation Mode -->
 				<div class="space-y-2">
 					<Label class="flex items-center gap-1 text-sm font-medium">
@@ -106,23 +86,6 @@
 						</Select.Content>
 					</Select.Root>
 					<p class="text-xs text-muted-foreground">How payment simulations should behave</p>
-				</div>
-
-				<!-- STK Delay -->
-				<div class="space-y-4">
-					<Label class="flex items-center gap-1 text-sm font-medium">
-						<Timer class="h-4 w-4" />
-						STK Push Delay
-					</Label>
-					<div class="px-2">
-						<Slider type="single" bind:value={stkDelay} max={30} min={1} step={1} class="w-full" />
-					</div>
-					<div class="flex justify-between text-xs text-muted-foreground">
-						<span>1s</span>
-						<span class="font-medium">{stkDelay}s delay</span>
-						<span>30s</span>
-					</div>
-					<p class="text-xs text-muted-foreground">Simulate real-world STK push response time</p>
 				</div>
 
 				<!-- Custom Prefix -->
