@@ -99,7 +99,7 @@ function prepareWrapper() {
   mkdirSync(stagingDir, { recursive: true });
   try {
     cpSync(sourceDist, join(stagingDir, "dist"), { recursive: true });
-    cpSync(join(root, "README.md"), join(stagingDir, "README.md"));
+    cpSync(join(root, "packages/client/README.md"), join(stagingDir, "README.md"));
     cpSync(join(root, "LICENSE"), join(stagingDir, "LICENSE"));
     writeFileSync(
       join(stagingDir, "package.json"),
