@@ -7,6 +7,10 @@ echo "Updating root Cargo.toml to version ${NEW_VERSION}..."
 sed -i "s/\(version = \"\)[0-9.]*\(\"\)/\1${NEW_VERSION}\2/" Cargo.toml
 echo "Root Cargo.toml updated."
 
+echo "Updating Cargo.lock workspace package versions..."
+cargo update --workspace --offline
+echo "Cargo.lock updated."
+
 echo "Update tauri config to version ${NEW_VERSION}"
 tmp="$(mktemp)"
 jq ".version = \"${NEW_VERSION}\"" crates/pesa-tauri/tauri.conf.json > "$tmp" \
