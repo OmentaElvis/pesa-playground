@@ -3,7 +3,13 @@ import type { KeymapAction } from '$lib/keymap';
 import { sandboxes } from '$lib/stores/sandboxStatus';
 import { get } from 'svelte/store';
 
-import { getBusinesses, getProjects, startSandbox, type ProjectSummary, stopSandbox } from '$lib/api';
+import {
+	getBusinesses,
+	getProjects,
+	startSandbox,
+	type ProjectSummary,
+	stopSandbox
+} from '$lib/api';
 import { toast } from 'svelte-sonner';
 
 export function back() {

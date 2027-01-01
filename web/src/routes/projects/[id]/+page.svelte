@@ -568,7 +568,7 @@
 				</Card>
 			</Tabs.Content>
 			<Tabs.Content value="settings" class="space-y-6">
-				<ProjectSettings bind:project={project} />
+				<ProjectSettings bind:project />
 			</Tabs.Content>
 		</Tabs.Root>
 	{/if}

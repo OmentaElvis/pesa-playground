@@ -36,7 +36,8 @@
 		(settings as B2bExpressPromptSettings | null) ?? defaultB2bExpressPromptSettings();
 	$: stkMode = getStkPromptMode(stkSettings);
 	$: b2bMode = getB2bExpressPromptMode(b2bSettings);
-	$: timeoutSecs = kind === 'stk' ? stkSettings.timeout_secs ?? 30 : b2bSettings.timeout_secs ?? 30;
+	$: timeoutSecs =
+		kind === 'stk' ? (stkSettings.timeout_secs ?? 30) : (b2bSettings.timeout_secs ?? 30);
 	$: delaySecs =
 		kind === 'stk'
 			? (stkSettings.auto_response_delay_secs ?? 0)
@@ -133,8 +134,7 @@
 			<Input
 				id="stk-prompt-pin"
 				value={getStkPromptPin(stkSettings)}
-				onchange={(event) =>
-					updateStk(setStkPromptPin(stkSettings, event.currentTarget.value))}
+				onchange={(event) => updateStk(setStkPromptPin(stkSettings, event.currentTarget.value))}
 			/>
 		</div>
 	{/if}

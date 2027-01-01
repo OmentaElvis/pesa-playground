@@ -68,8 +68,10 @@ mod migration_tests {
         Migrator::up(&txn, Some(4)).await?;
         txn.commit().await?;
 
-        db.execute_unprepared("ALTER TABLE projects ADD COLUMN stk_delay INTEGER NOT NULL DEFAULT 0")
-            .await?;
+        db.execute_unprepared(
+            "ALTER TABLE projects ADD COLUMN stk_delay INTEGER NOT NULL DEFAULT 0",
+        )
+        .await?;
         assert!(
             SchemaManager::new(&db)
                 .has_column("projects", "stk_delay")

@@ -14,7 +14,14 @@
 	import * as Select from '$lib/components/ui/select/index.js';
 	import * as Item from '$lib/components/ui/item/index.js';
 	import { settings } from '$lib/stores/settings';
-	import { ArrowRight, MoonIcon, ScrollText, SunIcon, TestTubeDiagonal, Timer } from 'lucide-svelte';
+	import {
+		ArrowRight,
+		MoonIcon,
+		ScrollText,
+		SunIcon,
+		TestTubeDiagonal,
+		Timer
+	} from 'lucide-svelte';
 
 	const keymapManager = getKeymapManager();
 	const allKeymapActions = getAllKeymapActionsStore();
@@ -164,8 +171,8 @@
 						<Item.Content>
 							<Item.Title>Transaction engine delay</Item.Title>
 							<Item.Description>
-								Default synthetic delay in seconds before transaction engine tasks execute.
-								Projects can override this value.
+								Default synthetic delay in seconds before transaction engine tasks execute. Projects
+								can override this value.
 							</Item.Description>
 						</Item.Content>
 						<Item.Actions>

@@ -78,12 +78,8 @@ impl PesaApp {
             ledger_lock: Arc::clone(&ledger_lock),
         });
 
-        let mut transaction_manager = TransactionManager::new(
-            db_conn,
-            transaction_rx,
-            Arc::clone(&stats),
-            ledger_lock,
-        );
+        let mut transaction_manager =
+            TransactionManager::new(db_conn, transaction_rx, Arc::clone(&stats), ledger_lock);
 
         let stats_clone = Arc::clone(&stats);
         let manager_handle = tokio::spawn(async move {

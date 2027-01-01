@@ -1,9 +1,6 @@
 import { writable, type Writable } from 'svelte/store';
 import { type AppSettings, LogLevel, Theme, setSettings, listen } from '$lib/api';
-import {
-	defaultB2bExpressPromptSettings,
-	defaultStkPromptSettings
-} from '$lib/prompts';
+import { defaultB2bExpressPromptSettings, defaultStkPromptSettings } from '$lib/prompts';
 import { toast } from 'svelte-sonner';
 
 // Default settings

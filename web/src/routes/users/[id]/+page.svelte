@@ -186,160 +186,160 @@
 		User not found
 	{:else}
 		<div class="shrink-0 border-b border-gray-200 p-4 dark:border-gray-800">
-				<div class="flex items-center justify-between">
-					<div class="flex flex-1 items-center gap-3">
-						<div class="h-12 w-12">
-							<DiceBearAvatar
-								seed={`${user.account_id}-${user.name}`}
-								fallback={getInitials(user.name)}
-							/>
-						</div>
-						<div>
-							<h1 class="text-xl font-semibold">{user.name}</h1>
-							<div class="flex items-center gap-4 text-sm">
-								<span class="flex items-center gap-1">
-									<Phone size={14} />
-									<CopyableValue
-										value={`+${user.phone}`}
-										label="Phone number"
-										showIcon
-										class="font-medium"
-									/>
-								</span>
-								<span class="flex items-center gap-1">
-									<Wallet size={14} />
-									Balance:
-									<b class="text-green-600 dark:text-green-500">
-										{formatAmount(user.balance / 100)}
-									</b>
-								</span>
-							</div>
+			<div class="flex items-center justify-between">
+				<div class="flex flex-1 items-center gap-3">
+					<div class="h-12 w-12">
+						<DiceBearAvatar
+							seed={`${user.account_id}-${user.name}`}
+							fallback={getInitials(user.name)}
+						/>
+					</div>
+					<div>
+						<h1 class="text-xl font-semibold">{user.name}</h1>
+						<div class="flex items-center gap-4 text-sm">
+							<span class="flex items-center gap-1">
+								<Phone size={14} />
+								<CopyableValue
+									value={`+${user.phone}`}
+									label="Phone number"
+									showIcon
+									class="font-medium"
+								/>
+							</span>
+							<span class="flex items-center gap-1">
+								<Wallet size={14} />
+								Balance:
+								<b class="text-green-600 dark:text-green-500">
+									{formatAmount(user.balance / 100)}
+								</b>
+							</span>
 						</div>
 					</div>
-					<ToggleGroup.Root size="sm" bind:value={$viewMode} type="single" class="mr-4">
-						<ToggleGroup.Item value="messages" aria-label="Toggle bold">
-							<MessageSquareMore class="size-4" />
-						</ToggleGroup.Item>
-						<ToggleGroup.Item value="table" aria-label="Toggle italic">
-							<SheetIcon class="size-4" />
-						</ToggleGroup.Item>
-					</ToggleGroup.Root>
-					<DropdownMenu.Root>
-						<DropdownMenu.Trigger>
-							<EllipsisVertical />
-						</DropdownMenu.Trigger>
-						<DropdownMenu.Content>
-							<DropdownMenu.Group>
-								<DropdownMenu.Label>{user.name}</DropdownMenu.Label>
-								<DropdownMenu.Separator />
-							</DropdownMenu.Group>
-							<DropdownMenu.Group>
-								<Dialog.Root bind:open={depositDialogOpen}>
-									<Dialog.Trigger>
-										<Button variant="ghost"><Banknote /> Deposit funds</Button>
-									</Dialog.Trigger>
-									<Dialog.Content>
-										<Dialog.Header>
-											<Dialog.Title>Add funds to {user.name}</Dialog.Title>
-											<Dialog.Description>
-												Current balance <span class="font-bold text-green-600">
-													{formatAmount(user.balance)}
-												</span>
-											</Dialog.Description>
-										</Dialog.Header>
-										<div class="mt-2 grid gap-2">
-											<Label for="shortCode">Amount</Label>
-											<Input
-												id="amount"
-												type="number"
-												min={1}
-												max={99999999}
-												bind:value={fundsToAdd}
-											/>
-										</div>
-										<div>
-											<Button
-												variant="outline"
-												onclick={() => (fundsToAdd = fundsToAdd + 1)}
-												class="mt-4"
-											>
-												+ 1
-											</Button>
-											<Button
-												variant="outline"
-												onclick={() => (fundsToAdd = fundsToAdd + 10)}
-												class="mt-4"
-											>
-												+ 10
-											</Button>
-											<Button
-												variant="outline"
-												onclick={() => (fundsToAdd = fundsToAdd + 50)}
-												class="mt-4"
-											>
-												+ 50
-											</Button>
-											<Button
-												variant="outline"
-												onclick={() => (fundsToAdd = fundsToAdd + 100)}
-												class="mt-4"
-											>
-												+ 100
-											</Button>
-											<Button
-												variant="outline"
-												onclick={() => (fundsToAdd = fundsToAdd + 250)}
-												class="mt-4"
-											>
-												+ 250
-											</Button>
-											<Button
-												variant="outline"
-												onclick={() => (fundsToAdd = fundsToAdd + 500)}
-												class="mt-4"
-											>
-												+ 500
-											</Button>
-											<Button
-												variant="outline"
-												onclick={() => (fundsToAdd = fundsToAdd + 1000)}
-												class="mt-4"
-											>
-												+ 1000
-											</Button>
-										</div>
-										<div>
-											<Button onclick={handleDepositFunds} disabled={addingDeposit} class="mt-4">
-												{#if addingDeposit}
-													<LoaderCircle class="animate-spin" />
-												{:else}
-													<Save />
-												{/if}
-												Deposit funds
-											</Button>
-										</div>
-									</Dialog.Content>
-								</Dialog.Root>
-							</DropdownMenu.Group>
-						</DropdownMenu.Content>
-					</DropdownMenu.Root>
 				</div>
+				<ToggleGroup.Root size="sm" bind:value={$viewMode} type="single" class="mr-4">
+					<ToggleGroup.Item value="messages" aria-label="Toggle bold">
+						<MessageSquareMore class="size-4" />
+					</ToggleGroup.Item>
+					<ToggleGroup.Item value="table" aria-label="Toggle italic">
+						<SheetIcon class="size-4" />
+					</ToggleGroup.Item>
+				</ToggleGroup.Root>
+				<DropdownMenu.Root>
+					<DropdownMenu.Trigger>
+						<EllipsisVertical />
+					</DropdownMenu.Trigger>
+					<DropdownMenu.Content>
+						<DropdownMenu.Group>
+							<DropdownMenu.Label>{user.name}</DropdownMenu.Label>
+							<DropdownMenu.Separator />
+						</DropdownMenu.Group>
+						<DropdownMenu.Group>
+							<Dialog.Root bind:open={depositDialogOpen}>
+								<Dialog.Trigger>
+									<Button variant="ghost"><Banknote /> Deposit funds</Button>
+								</Dialog.Trigger>
+								<Dialog.Content>
+									<Dialog.Header>
+										<Dialog.Title>Add funds to {user.name}</Dialog.Title>
+										<Dialog.Description>
+											Current balance <span class="font-bold text-green-600">
+												{formatAmount(user.balance)}
+											</span>
+										</Dialog.Description>
+									</Dialog.Header>
+									<div class="mt-2 grid gap-2">
+										<Label for="shortCode">Amount</Label>
+										<Input
+											id="amount"
+											type="number"
+											min={1}
+											max={99999999}
+											bind:value={fundsToAdd}
+										/>
+									</div>
+									<div>
+										<Button
+											variant="outline"
+											onclick={() => (fundsToAdd = fundsToAdd + 1)}
+											class="mt-4"
+										>
+											+ 1
+										</Button>
+										<Button
+											variant="outline"
+											onclick={() => (fundsToAdd = fundsToAdd + 10)}
+											class="mt-4"
+										>
+											+ 10
+										</Button>
+										<Button
+											variant="outline"
+											onclick={() => (fundsToAdd = fundsToAdd + 50)}
+											class="mt-4"
+										>
+											+ 50
+										</Button>
+										<Button
+											variant="outline"
+											onclick={() => (fundsToAdd = fundsToAdd + 100)}
+											class="mt-4"
+										>
+											+ 100
+										</Button>
+										<Button
+											variant="outline"
+											onclick={() => (fundsToAdd = fundsToAdd + 250)}
+											class="mt-4"
+										>
+											+ 250
+										</Button>
+										<Button
+											variant="outline"
+											onclick={() => (fundsToAdd = fundsToAdd + 500)}
+											class="mt-4"
+										>
+											+ 500
+										</Button>
+										<Button
+											variant="outline"
+											onclick={() => (fundsToAdd = fundsToAdd + 1000)}
+											class="mt-4"
+										>
+											+ 1000
+										</Button>
+									</div>
+									<div>
+										<Button onclick={handleDepositFunds} disabled={addingDeposit} class="mt-4">
+											{#if addingDeposit}
+												<LoaderCircle class="animate-spin" />
+											{:else}
+												<Save />
+											{/if}
+											Deposit funds
+										</Button>
+									</div>
+								</Dialog.Content>
+							</Dialog.Root>
+						</DropdownMenu.Group>
+					</DropdownMenu.Content>
+				</DropdownMenu.Root>
 			</div>
+		</div>
 
-			<!-- Transactions -->
-			{#if $viewMode == 'messages'}
-				<TransactionMessages {transactions} {user} />
-			{:else}
-				<div class="min-h-0 flex-1 p-4">
-					<TransactionList
-						scope={{
-							type: 'User',
-							id: user.account_id
-						}}
-						{transactions}
-						fillHeight
-					/>
-				</div>
-			{/if}
+		<!-- Transactions -->
+		{#if $viewMode == 'messages'}
+			<TransactionMessages {transactions} {user} />
+		{:else}
+			<div class="min-h-0 flex-1 p-4">
+				<TransactionList
+					scope={{
+						type: 'User',
+						id: user.account_id
+					}}
+					{transactions}
+					fillHeight
+				/>
+			</div>
+		{/if}
 	{/if}
 </div>

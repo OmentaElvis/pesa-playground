@@ -68,15 +68,12 @@
 			<Item.Content>
 				<Item.Title>MCP server</Item.Title>
 				<Item.Description>
-					Expose Pesa Playground to AI clients over a loopback Streamable HTTP endpoint. Disabled by default.
+					Expose Pesa Playground to AI clients over a loopback Streamable HTTP endpoint. Disabled by
+					default.
 				</Item.Description>
 			</Item.Content>
 			<Item.Actions>
-				<Switch
-					checked={$settings.mcp_enabled}
-					disabled={saving}
-					onCheckedChange={handleToggle}
-				/>
+				<Switch checked={$settings.mcp_enabled} disabled={saving} onCheckedChange={handleToggle} />
 			</Item.Actions>
 		</div>
 
@@ -86,7 +83,7 @@
 					<p class="font-medium">HTTP endpoint</p>
 					{#if status?.url}
 						<div class="flex flex-wrap items-center gap-2">
-							<code class="break-all rounded bg-muted px-2 py-1">{status.url}</code>
+							<code class="rounded bg-muted px-2 py-1 break-all">{status.url}</code>
 							<Button
 								variant="outline"
 								size="sm"
@@ -109,8 +106,7 @@
 					{/if}
 				</div>
 				<p class="text-muted-foreground">
-					The endpoint listens on 127.0.0.1 only and is reachable while the desktop app is
-					running.
+					The endpoint listens on 127.0.0.1 only and is reachable while the desktop app is running.
 				</p>
 			</div>
 		{/if}

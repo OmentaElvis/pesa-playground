@@ -107,7 +107,7 @@
 						<span class="text-md text-orange-500">{formatAmount(prompt?.amount ?? 0)}</span>
 					</div>
 					<div class="w-fit max-w-full rounded bg-muted px-2 py-1">
-						<code class="block break-all font-mono text-xs font-light">{prompt?.checkout_id}</code>
+						<code class="block font-mono text-xs font-light break-all">{prompt?.checkout_id}</code>
 					</div>
 				</div>
 			</DialogTitle>
@@ -127,9 +127,9 @@
 							<Label class="text-sm font-medium text-muted-foreground">Phone Number</Label>
 							<div class="flex items-center gap-2">
 								<Phone class="h-4 w-4 shrink-0 text-green-600" />
-								<span class="font-semibold break-all"
-									>{formatPhoneNumber(user?.phone ?? prompt?.user_phone ?? '')}</span
-								>
+								<span class="font-semibold break-all">
+									{formatPhoneNumber(user?.phone ?? prompt?.user_phone ?? '')}
+								</span>
 							</div>
 						</div>
 						<div class="min-w-0 space-y-2">
@@ -138,9 +138,12 @@
 						</div>
 						<div class="min-w-0 space-y-2">
 							<Label class="text-sm font-medium text-muted-foreground">Sending to</Label>
-							<Badge variant="default" class="h-auto max-w-full break-words whitespace-normal capitalize"
-								>{prompt?.business_name}</Badge
+							<Badge
+								variant="default"
+								class="h-auto max-w-full break-words whitespace-normal capitalize"
 							>
+								{prompt?.business_name}
+							</Badge>
 						</div>
 					</div>
 				</section>
@@ -166,7 +169,7 @@
 											class="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground"
 										/>
 										<div class="min-w-0 flex-1">
-											<div class="font-medium leading-tight">{option.label}</div>
+											<div class="leading-tight font-medium">{option.label}</div>
 											<div class="mt-1 text-sm leading-snug text-muted-foreground">
 												{option.description}
 											</div>

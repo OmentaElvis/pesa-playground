@@ -3,8 +3,7 @@ import type { PendingStkPrompt, StkpushEvent } from '$lib/api';
 
 function sortPrompts(prompts: PendingStkPrompt[]): PendingStkPrompt[] {
 	return [...prompts].sort(
-		(left, right) =>
-			new Date(left.requested_at).getTime() - new Date(right.requested_at).getTime()
+		(left, right) => new Date(left.requested_at).getTime() - new Date(right.requested_at).getTime()
 	);
 }
 

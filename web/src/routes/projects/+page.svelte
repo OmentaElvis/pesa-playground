@@ -79,9 +79,7 @@
 		const loadData = async () => {
 			try {
 				projects = (await getProjects()) as ProjectSummary[];
-				businesses = (await getBusinesses()).filter(
-					(business) => business.short_code !== '572572'
-				);
+				businesses = (await getBusinesses()).filter((business) => business.short_code !== '572572');
 			} finally {
 				loading = false;
 			}
@@ -277,7 +275,9 @@
 											<CardContent class="space-y-4">
 												<div class="flex items-center gap-2">
 													<Badge
-														class={getSimulationModeColor(project.simulation_mode as SimulationMode)}
+														class={getSimulationModeColor(
+															project.simulation_mode as SimulationMode
+														)}
 														variant="outline"
 													>
 														{project.simulation_mode.replace('-', ' ')}

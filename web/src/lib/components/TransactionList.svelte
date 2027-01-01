@@ -213,9 +213,15 @@
 		</div>
 	</div>
 
-	<div class={fillHeight ? 'min-h-0 flex-1 overflow-auto rounded-md border' : 'overflow-x-auto rounded-md border'}>
+	<div
+		class={fillHeight
+			? 'min-h-0 flex-1 overflow-auto rounded-md border'
+			: 'overflow-x-auto rounded-md border'}
+	>
 		<Table containerClass={fillHeight ? 'overflow-visible' : undefined}>
-			<TableHeader class={fillHeight ? 'sticky top-0 z-10 bg-background [&_th]:bg-background' : undefined}>
+			<TableHeader
+				class={fillHeight ? 'sticky top-0 z-10 bg-background [&_th]:bg-background' : undefined}
+			>
 				<TableRow>
 					<TableHead class="w-[40px]"></TableHead>
 					<TableHead>
@@ -311,7 +317,7 @@
 						<TableCell>
 							<Badge variant="outline">
 								{#if log.status == TransactionStatus.Completed}
-									<CheckCircle class="text-green-900 fill-green-500" />
+									<CheckCircle class="fill-green-500 text-green-900" />
 								{:else if log.status == TransactionStatus.Failed}
 									<CircleX class="text-red-500" />
 								{:else if log.status == TransactionStatus.Pending}

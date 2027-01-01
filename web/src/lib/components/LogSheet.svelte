@@ -465,7 +465,9 @@
 			{/if}
 
 			{#if detailError}
-				<div class="border-l-2 border-destructive bg-destructive/5 px-3 py-2 text-sm text-destructive">
+				<div
+					class="border-l-2 border-destructive bg-destructive/5 px-3 py-2 text-sm text-destructive"
+				>
 					Failed to load linked request details: {detailError}
 				</div>
 			{/if}
@@ -637,7 +639,7 @@
 										<div class="flex items-center gap-2">
 											{#if href}
 												<a
-													href={href}
+													{href}
 													class="truncate text-sm font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline"
 												>
 													{party.name}
@@ -747,7 +749,7 @@
 									showIcon
 									class="block text-left font-mono text-xs"
 								>
-									<code class="block break-all font-mono text-xs">{externalId.external_id}</code>
+									<code class="block font-mono text-xs break-all">{externalId.external_id}</code>
 								</CopyableValue>
 							</div>
 						{/each}
@@ -906,10 +908,7 @@
 										<span>
 											{#if transaction.from !== undefined && transaction.from !== null}
 												{#if fromParty && partyHref(fromParty)}
-													<a
-														href={partyHref(fromParty)}
-														class="hover:text-primary hover:underline"
-													>
+													<a href={partyHref(fromParty)} class="hover:text-primary hover:underline">
 														{fromParty.name}
 													</a>
 												{:else}
@@ -941,8 +940,9 @@
 									<details class="text-xs">
 										<summary class="cursor-pointer text-muted-foreground">Notes</summary>
 										<pre
-											class="mt-2 overflow-auto rounded-md bg-muted/50 p-2 font-mono whitespace-pre-wrap"
-										>{formatBody(transaction.notes)}</pre>
+											class="mt-2 overflow-auto rounded-md bg-muted/50 p-2 font-mono whitespace-pre-wrap">{formatBody(
+												transaction.notes
+											)}</pre>
 									</details>
 								{/if}
 							</div>
@@ -1037,8 +1037,9 @@
 								<details class="text-xs">
 									<summary class="cursor-pointer text-muted-foreground">Payload</summary>
 									<pre
-										class="mt-2 max-h-64 overflow-auto rounded-md bg-muted/50 p-2 font-mono whitespace-pre-wrap"
-									>{formatBody(callback.payload)}</pre>
+										class="mt-2 max-h-64 overflow-auto rounded-md bg-muted/50 p-2 font-mono whitespace-pre-wrap">{formatBody(
+											callback.payload
+										)}</pre>
 								</details>
 							</div>
 						{/each}
@@ -1062,7 +1063,9 @@
 						{#if parsedRequest?.headers && Object.keys(parsedRequest.headers).length > 0}
 							<div class="space-y-2">
 								<div class="flex items-center justify-between gap-2">
-									<div class="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
+									<div
+										class="text-[10px] font-medium tracking-wide text-muted-foreground uppercase"
+									>
 										Headers
 									</div>
 									<CopyableValue
@@ -1088,7 +1091,9 @@
 						{#if parsedRequest?.body}
 							<div class="space-y-2">
 								<div class="flex items-center justify-between gap-2">
-									<div class="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
+									<div
+										class="text-[10px] font-medium tracking-wide text-muted-foreground uppercase"
+									>
 										Body
 									</div>
 									<CopyableValue
@@ -1119,7 +1124,9 @@
 						{#if parsedResponse?.headers && Object.keys(parsedResponse.headers).length > 0}
 							<div class="space-y-2">
 								<div class="flex items-center justify-between gap-2">
-									<div class="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
+									<div
+										class="text-[10px] font-medium tracking-wide text-muted-foreground uppercase"
+									>
 										Headers
 									</div>
 									<CopyableValue
@@ -1145,7 +1152,9 @@
 						{#if parsedResponse?.body}
 							<div class="space-y-2">
 								<div class="flex items-center justify-between gap-2">
-									<div class="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
+									<div
+										class="text-[10px] font-medium tracking-wide text-muted-foreground uppercase"
+									>
 										Body
 									</div>
 									<CopyableValue

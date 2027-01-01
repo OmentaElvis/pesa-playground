@@ -3,8 +3,7 @@ import type { PendingB2bExpressPrompt } from '$lib/api';
 
 function sortPrompts(prompts: PendingB2bExpressPrompt[]): PendingB2bExpressPrompt[] {
 	return [...prompts].sort(
-		(left, right) =>
-			new Date(left.requested_at).getTime() - new Date(right.requested_at).getTime()
+		(left, right) => new Date(left.requested_at).getTime() - new Date(right.requested_at).getTime()
 	);
 }
 

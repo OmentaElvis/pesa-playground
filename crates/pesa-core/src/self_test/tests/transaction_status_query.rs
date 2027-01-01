@@ -75,7 +75,10 @@ impl TestStep for TransactionStatusQueryTest {
         let job = wait_for_transaction_job(context, &transaction_id, Duration::from_secs(5))
             .await
             .context("Failed to wait for completed transaction job")?;
-        assert_eq!(job.status, crate::transactions::TransactionStatus::Completed);
+        assert_eq!(
+            job.status,
+            crate::transactions::TransactionStatus::Completed
+        );
 
         happy_path_transaction_status_query(
             context,
@@ -307,8 +310,7 @@ async fn happy_path_transaction_status_query(
         .register_callback::<TxnStatusCallbackPayload>("/transaction_status_callback")
         .context("Failed to register Transaction Status callback")?;
 
-    let security_credential =
-        generate_security_credential(context, operator).await?;
+    let security_credential = generate_security_credential(context, operator).await?;
 
     let request = TxnStatusRequest {
         initiator: operator.username.clone(),
@@ -440,8 +442,7 @@ async fn transaction_not_found_test(
         .register_callback::<TxnStatusCallbackPayload>("/transaction_status_callback")
         .context("Failed to register Transaction Status callback")?;
 
-    let security_credential =
-        generate_security_credential(context, operator).await?;
+    let security_credential = generate_security_credential(context, operator).await?;
 
     let request = TxnStatusRequest {
         initiator: operator.username.clone(),

@@ -11,9 +11,7 @@ use crate::{
         callback::{CallbackEntry, CallbackManager},
         context::TestContext,
         runner::TestStep,
-        tests::{
-            bearer_headers, generate_security_credential, get_access_token,
-        },
+        tests::{bearer_headers, generate_security_credential, get_access_token},
     },
     server::api::reversal::{ReversalCallbackResponse, ReversalRequest, ReversalResponse},
     transaction_costs,

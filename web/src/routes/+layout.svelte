@@ -45,7 +45,10 @@
 	import { initSandboxStatus } from '$lib/stores/sandboxStatus';
 	import { waitForRuntimeReady } from '$lib/runtime/sync';
 	import { activePendingStkPrompt, pendingStkPrompts } from '$lib/stores/pendingStkPrompts';
-	import { activePendingB2bExpressPrompt, pendingB2bExpressPrompts } from '$lib/stores/pendingB2bExpressPrompts';
+	import {
+		activePendingB2bExpressPrompt,
+		pendingB2bExpressPrompts
+	} from '$lib/stores/pendingB2bExpressPrompts';
 	import { get } from 'svelte/store';
 
 	const keymapManager: KeymapManager = createKeymapManager();
@@ -264,9 +267,7 @@
 
 	async function stkPushAction(e: CustomEvent) {
 		let detail: { action: string; checkout_id: string } = e.detail;
-		const prompt = get(pendingStkPrompts).find(
-			(entry) => entry.checkout_id === detail.checkout_id
-		);
+		const prompt = get(pendingStkPrompts).find((entry) => entry.checkout_id === detail.checkout_id);
 		if (!prompt) {
 			return;
 		}

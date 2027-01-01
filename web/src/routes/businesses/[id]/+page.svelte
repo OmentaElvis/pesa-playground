@@ -247,7 +247,9 @@
 			</div>
 		</div>
 		{#if isKra}
-			<Alert class="border-amber-500/60 bg-amber-50 text-amber-950 dark:border-amber-400/50 dark:bg-amber-950/40 dark:text-amber-100 [&>svg]:text-amber-600 dark:[&>svg]:text-amber-400">
+			<Alert
+				class="border-amber-500/60 bg-amber-50 text-amber-950 dark:border-amber-400/50 dark:bg-amber-950/40 dark:text-amber-100 [&>svg]:text-amber-600 dark:[&>svg]:text-amber-400"
+			>
 				<Info class="size-4" />
 				<AlertTitle>System generated KRA account</AlertTitle>
 				<AlertDescription>
@@ -389,36 +391,36 @@
 			{#if !isKra}
 				<Tabs.Content value="settings" class="flex flex-col gap-4">
 					<form>
-					<Card.Root>
-						<Card.Header>
-							<Card.Title>Update business</Card.Title>
-						</Card.Header>
-						<Card.Content>
-							<div class="grid gap-2">
-								<Label for="name">Business Name</Label>
-								<Input id="name" type="text" bind:value={business.name} />
-							</div>
-							<div class="mt-2 grid gap-2">
-								<Label for="shortCode">Short Code</Label>
-								<Input id="shortCode" type="text" bind:value={business.short_code} />
-							</div>
-						</Card.Content>
-						<Card.Footer>
-							<Button
-								onclick={handleUpdateBusiness}
-								disabled={updatingBusiness || business.name == '' || business.short_code == ''}
-								class="mt-4"
-							>
-								{#if !updatingBusiness}
-									<Save />
-								{:else}
-									<LoaderCircle class="animate-spin" />
-								{/if}
-								Update Business
-							</Button>
-						</Card.Footer>
-					</Card.Root>
-				</form>
+						<Card.Root>
+							<Card.Header>
+								<Card.Title>Update business</Card.Title>
+							</Card.Header>
+							<Card.Content>
+								<div class="grid gap-2">
+									<Label for="name">Business Name</Label>
+									<Input id="name" type="text" bind:value={business.name} />
+								</div>
+								<div class="mt-2 grid gap-2">
+									<Label for="shortCode">Short Code</Label>
+									<Input id="shortCode" type="text" bind:value={business.short_code} />
+								</div>
+							</Card.Content>
+							<Card.Footer>
+								<Button
+									onclick={handleUpdateBusiness}
+									disabled={updatingBusiness || business.name == '' || business.short_code == ''}
+									class="mt-4"
+								>
+									{#if !updatingBusiness}
+										<Save />
+									{:else}
+										<LoaderCircle class="animate-spin" />
+									{/if}
+									Update Business
+								</Button>
+							</Card.Footer>
+						</Card.Root>
+					</form>
 					<DangerAction
 						title="Delete Business"
 						description="This will delete this businesses, associated projects and transaction history. This action cannot be undone."

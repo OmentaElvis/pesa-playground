@@ -26,10 +26,8 @@ impl MigrationTrait for Migration {
             .await?;
         db.execute_unprepared("ALTER TABLE projects DROP COLUMN txn_delay")
             .await?;
-        db.execute_unprepared(
-            "ALTER TABLE projects RENAME COLUMN txn_delay_required TO txn_delay",
-        )
-        .await?;
+        db.execute_unprepared("ALTER TABLE projects RENAME COLUMN txn_delay_required TO txn_delay")
+            .await?;
         Ok(())
     }
 }

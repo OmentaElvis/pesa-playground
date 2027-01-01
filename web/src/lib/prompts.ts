@@ -23,13 +23,7 @@ export function defaultB2bExpressPromptSettings(): B2bExpressPromptSettings {
 	};
 }
 
-export type StkPromptMode =
-	| 'manual'
-	| 'accepted'
-	| 'cancelled'
-	| 'offline'
-	| 'timeout'
-	| 'failed';
+export type StkPromptMode = 'manual' | 'accepted' | 'cancelled' | 'offline' | 'timeout' | 'failed';
 
 export const stkPromptModes: Array<{ value: StkPromptMode; label: string }> = [
 	{ value: 'manual', label: 'Manual prompt' },

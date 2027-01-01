@@ -54,22 +54,34 @@
 			<Table.Root>
 				<Table.Header class="bg-muted/70">
 					<Table.Row class="border-b-2 border-border hover:bg-transparent">
-						<Table.Head class="h-11 px-4 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+						<Table.Head
+							class="h-11 px-4 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+						>
 							Name
 						</Table.Head>
-						<Table.Head class="h-11 px-4 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+						<Table.Head
+							class="h-11 px-4 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+						>
 							Short code
 						</Table.Head>
-						<Table.Head class="h-11 px-4 text-right text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+						<Table.Head
+							class="h-11 px-4 text-right text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+						>
 							Working account
 						</Table.Head>
-						<Table.Head class="h-11 px-4 text-right text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+						<Table.Head
+							class="h-11 px-4 text-right text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+						>
 							Utility account
 						</Table.Head>
-						<Table.Head class="h-11 px-4 text-right text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+						<Table.Head
+							class="h-11 px-4 text-right text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+						>
 							Charges
 						</Table.Head>
-						<Table.Head class="h-11 w-[100px] px-4 text-right text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+						<Table.Head
+							class="h-11 w-[100px] px-4 text-right text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+						>
 							Actions
 						</Table.Head>
 					</Table.Row>

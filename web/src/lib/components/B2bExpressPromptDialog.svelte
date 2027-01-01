@@ -124,7 +124,9 @@
 						<span class="text-md text-orange-500">{formatAmount(prompt?.amount ?? 0)}</span>
 					</div>
 					<div class="w-fit max-w-full rounded bg-muted px-2 py-1">
-						<code class="block break-all font-mono text-xs font-light">{prompt?.request_ref_id}</code>
+						<code class="block font-mono text-xs font-light break-all">
+							{prompt?.request_ref_id}
+						</code>
 					</div>
 				</div>
 			</DialogTitle>
@@ -144,9 +146,12 @@
 						</div>
 						<div class="min-w-0 space-y-1">
 							<Label class="text-sm font-medium text-muted-foreground">Vendor</Label>
-							<Badge variant="default" class="h-auto max-w-full break-words whitespace-normal capitalize"
-								>{prompt?.vendor_name}</Badge
+							<Badge
+								variant="default"
+								class="h-auto max-w-full break-words whitespace-normal capitalize"
 							>
+								{prompt?.vendor_name}
+							</Badge>
 							<p class="mt-1 text-sm text-muted-foreground">
 								Paybill {prompt?.vendor_paybill_number}
 							</p>
@@ -184,7 +189,7 @@
 											class="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground"
 										/>
 										<div class="min-w-0 flex-1">
-											<div class="font-medium leading-tight">{option.label}</div>
+											<div class="leading-tight font-medium">{option.label}</div>
 											<div class="mt-1 text-sm leading-snug text-muted-foreground">
 												{option.description}
 											</div>

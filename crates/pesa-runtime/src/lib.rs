@@ -33,9 +33,7 @@ pub use discovery::{
     remove_runtime_descriptor_if_matches, runtime_descriptor_path, write_runtime_descriptor,
 };
 pub use event_bus::{EventSubscription, RuntimeEvent, RuntimeEventBus};
-pub use prompts::{
-    RuntimeB2bExpressPromptBroker, RuntimeStkPromptBroker,
-};
+pub use prompts::{RuntimeB2bExpressPromptBroker, RuntimeStkPromptBroker};
 pub use snapshot::{RuntimeSnapshot, build_snapshot};
 
 #[derive(Debug, Clone)]
@@ -143,8 +141,7 @@ impl Runtime {
 
         let events = Arc::new(RuntimeEventBus::new(config.event_buffer_capacity));
         let prompts = Arc::new(RuntimeStkPromptBroker::new(events.clone()));
-        let b2b_express_prompts =
-            Arc::new(RuntimeB2bExpressPromptBroker::new(events.clone()));
+        let b2b_express_prompts = Arc::new(RuntimeB2bExpressPromptBroker::new(events.clone()));
 
         let app = PesaApp::new(
             db.conn.clone(),

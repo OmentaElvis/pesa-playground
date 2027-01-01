@@ -17,10 +17,7 @@
 	} from 'lucide-svelte';
 	import { cn, copyToClipboard } from '$lib/utils';
 	import { onMount } from 'svelte';
-	import {
-		type TestMode,
-		type TestStatus
-	} from '$lib/api';
+	import { type TestMode, type TestStatus } from '$lib/api';
 	import { selfTest, type SelfTestStep } from '$lib/stores/selfTest';
 	import * as Item from '$lib/components/ui/item/index.js';
 	import { urlStateManager } from '$lib/utils/urlState';
@@ -44,9 +41,7 @@
 	let tests: DisplayTestStep[] = $derived.by(() => {
 		const hasFailedStep = $selfTest.steps.some(
 			(step) =>
-				step.status === 'failed' ||
-				step.status === 'panicked' ||
-				step.status === 'timed_out'
+				step.status === 'failed' || step.status === 'panicked' || step.status === 'timed_out'
 		);
 		return $selfTest.steps.map((step) => ({
 			...step,

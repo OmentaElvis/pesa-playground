@@ -247,8 +247,7 @@
 									value={transaction.transaction_id}
 									label="Transaction code"
 									class="font-bold"
-								/>.
-								Transaction cost, {cost}
+								/>. Transaction cost, {cost}
 							{/if}
 						</p>
 						<div class="mt-1 text-right text-xs font-medium">

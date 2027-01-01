@@ -481,10 +481,7 @@ impl Project {
             .unwrap_or_else(|| settings.stk_prompt.clone())
     }
 
-    pub fn effective_b2b_express_prompt(
-        &self,
-        settings: &AppSettings,
-    ) -> B2bExpressPromptSettings {
+    pub fn effective_b2b_express_prompt(&self, settings: &AppSettings) -> B2bExpressPromptSettings {
         self.b2b_express_prompt
             .clone()
             .unwrap_or_else(|| settings.b2b_express_prompt.clone())

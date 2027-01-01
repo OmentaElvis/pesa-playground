@@ -31,9 +31,7 @@ fn stk_user_response(response: AutoStkResponse) -> UserResponse {
     }
 }
 
-fn b2b_express_prompt_response(
-    response: AutoB2bExpressResponse,
-) -> B2bExpressPromptResponse {
+fn b2b_express_prompt_response(response: AutoB2bExpressResponse) -> B2bExpressPromptResponse {
     match response {
         AutoB2bExpressResponse::Accepted { operator_id, pin } => {
             B2bExpressPromptResponse::Accepted { operator_id, pin }
@@ -191,10 +189,7 @@ impl B2bExpressPromptBroker for RuntimeB2bExpressPromptBroker {
                 ));
             }
             Entry::Vacant(slot) => {
-                slot.insert(PendingB2bExpressEntry {
-                    prompt,
-                    sender: tx,
-                });
+                slot.insert(PendingB2bExpressEntry { prompt, sender: tx });
             }
         }
 
@@ -205,10 +200,7 @@ impl B2bExpressPromptBroker for RuntimeB2bExpressPromptBroker {
                 if !delay.is_zero() {
                     tokio::time::sleep(delay).await;
                 }
-                let _ = broker.resolve(
-                    &request_ref_id,
-                    b2b_express_prompt_response(auto_response),
-                );
+                let _ = broker.resolve(&request_ref_id, b2b_express_prompt_response(auto_response));
             });
         }
 
