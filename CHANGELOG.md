@@ -1,3 +1,66 @@
+# [2.0.0](https://github.com/OmentaElvis/pesa-playground/compare/v1.4.1...v2.0.0) (2027-01-01)
+
+
+### Bug Fixes
+
+* **contract:** keep generated TypeScript fresh and ignore it in Prettier ([6a8097e](https://github.com/OmentaElvis/pesa-playground/commit/6a8097e48363ec33514e8fb212b1c3e7c19963d5))
+* **core:** make database reset atomic and remove DATABASE_URL pollution ([8bf3301](https://github.com/OmentaElvis/pesa-playground/commit/8bf3301ad261f311bc82d2e27fc17a25780779e4))
+* **core:** require explicit async API metadata ([582fa31](https://github.com/OmentaElvis/pesa-playground/commit/582fa31b35e316b82b1ce3ef4df56d0529a9e47f))
+* **release:** avoid unresolved npm optional dependencies in lockfile ([6239422](https://github.com/OmentaElvis/pesa-playground/commit/6239422e0206196a368d00b01440f1919a179376))
+* **runtime:** isolate memory-mode state and prevent host writes ([ad31dc5](https://github.com/OmentaElvis/pesa-playground/commit/ad31dc518d31992f33903d02cd56132f3b167207))
+* **tauri:** improve cross-platform system theme detection ([729c69b](https://github.com/OmentaElvis/pesa-playground/commit/729c69b750103f24d102493d6d8595267d7045f1))
+* **ui:** auto-scroll user transaction messages to latest entry ([df42ef2](https://github.com/OmentaElvis/pesa-playground/commit/df42ef29d35aa7357fbffb95380cf9940db1877f))
+* **ui:** increase docs code block font weight and contrast ([80e5025](https://github.com/OmentaElvis/pesa-playground/commit/80e502510a3a8148eb9af04f2558106715e852f0))
+* **ui:** keep right sidebar visible when switching user transactions to table ([b318b46](https://github.com/OmentaElvis/pesa-playground/commit/b318b46eb7cbebfe566001868e42f70c51e5c854))
+* **ui:** keep user transaction table controls visible while scrolling ([345d8b9](https://github.com/OmentaElvis/pesa-playground/commit/345d8b9d932c3fde07c90cb4e29ac84b2df494a8))
+* **ui:** match collapsed sidebar width to the 50px icon rail ([17bb7a5](https://github.com/OmentaElvis/pesa-playground/commit/17bb7a55215ab53d2609b6e7b0a9edd5f1327209))
+* **ui:** open transaction table view and reset STK menu from mini statement ([b00c256](https://github.com/OmentaElvis/pesa-playground/commit/b00c256f6152a49c01b57460293b8188b602a028))
+* **ui:** prevent sandbox status from getting stuck out of sync ([c221ff7](https://github.com/OmentaElvis/pesa-playground/commit/c221ff74b7b3ea7824c7876261c8dd5f02851636))
+* **web:** improve prompt dialog behavior and responsiveness ([1b8ffcc](https://github.com/OmentaElvis/pesa-playground/commit/1b8ffcce1f6d44933ecc7e6a95845b5367cd4fde))
+
+
+### Features
+
+* added transaction manager to allow artificial request delay ([c4eeba1](https://github.com/OmentaElvis/pesa-playground/commit/c4eeba1f976f51109a1a33312728bbcee8f93245))
+* **api:** implement Daraja Reversal API for C2B transactions ([4bd153c](https://github.com/OmentaElvis/pesa-playground/commit/4bd153c554e19baddcbef8ca9f14a92fa3edcd20))
+* **cli:** add headless control server and runtime-aware CLI ([76c057c](https://github.com/OmentaElvis/pesa-playground/commit/76c057cf93905c77f837fd4ec6cb39d5361385f8))
+* **client:** add B2C and C2B setup and accounting helpers ([b6b8691](https://github.com/OmentaElvis/pesa-playground/commit/b6b8691b583d0e30996244f559406bd32e432623))
+* **client:** add programmatic test library and dedicated runtime ([7f19a55](https://github.com/OmentaElvis/pesa-playground/commit/7f19a555ff0529cfba5b45a62d69a515dca18a34))
+* **client:** complete M5 test client with idle tracking and prompt controls ([a5d2c3c](https://github.com/OmentaElvis/pesa-playground/commit/a5d2c3cb9a2c2cfb74c5481af695204087adfcac))
+* **contract:** generate typed action/event contract and remove TUI/Lua adapters ([c57821f](https://github.com/OmentaElvis/pesa-playground/commit/c57821f4d9eb2faf2d829fb53292c7e647223577))
+* **core:** add B2B Express Checkout API and prompts ([1156683](https://github.com/OmentaElvis/pesa-playground/commit/1156683fca7668c904fd58697b2a12b497597738))
+* **core:** add B2B payment request API ([7a70ada](https://github.com/OmentaElvis/pesa-playground/commit/7a70adaba3273ef9822cad809d1975660a8d8e5f))
+* **core:** add C2B payment simulation API ([3cb4e99](https://github.com/OmentaElvis/pesa-playground/commit/3cb4e99d40427c001e2e99d1eeedbc3b8dfa5bb8))
+* **core:** add full API log request story timeline ([64353ba](https://github.com/OmentaElvis/pesa-playground/commit/64353ba2f40dad01772025ad68a0d9bbe2569ddc))
+* **core:** add global prompt and transaction delay settings ([00e07f6](https://github.com/OmentaElvis/pesa-playground/commit/00e07f69bc38fbef3dff0a221c286f6281919837))
+* **core:** add STK push status query API ([0c6be07](https://github.com/OmentaElvis/pesa-playground/commit/0c6be075313b204e4fc350b22afea23319dd2817))
+* **core:** add tax remittance API and generated KRA account ([2205f44](https://github.com/OmentaElvis/pesa-playground/commit/2205f44f2485b66cbc8992ed3dadf0f3519d14b3))
+* **dynamic-qr:** add /mpesa/qrcode/v1/generate endpoint ([455635d](https://github.com/OmentaElvis/pesa-playground/commit/455635d7db428a39280489ccdaa3fb20ffe60490))
+* implemented transaction status api ([2c104e6](https://github.com/OmentaElvis/pesa-playground/commit/2c104e68a8592f879a208bbad3288b3615c966cc))
+* **mcp:** add shared MCP server for desktop and CLI ([f3a5720](https://github.com/OmentaElvis/pesa-playground/commit/f3a57201d19501154fae7b62ee8d0d1aed74529c))
+* more tests to improve stability ([9ebcef7](https://github.com/OmentaElvis/pesa-playground/commit/9ebcef7c218f189e64793a462e7a60a756579252))
+* **release:** add trusted staged npm publishing for test packages ([a43b0f2](https://github.com/OmentaElvis/pesa-playground/commit/a43b0f239dc80841ea526dac1defbff639243c60))
+* **release:** expand desktop installers and cut CI usage ([dbeae24](https://github.com/OmentaElvis/pesa-playground/commit/dbeae24cb5367fbdc2eceaf896733e9f653d4ef1))
+* **runtime:** add shared startup bootstrap configuration ([9e3456a](https://github.com/OmentaElvis/pesa-playground/commit/9e3456a16830c7c4e15b6f112b27f775a08abaaa))
+* **runtime:** extract pesa-runtime with instance-scoped state ([c96bc55](https://github.com/OmentaElvis/pesa-playground/commit/c96bc55d31d0b5072b1e2c95751aa4012e2953c6))
+* **test:** add reset db tests ([64e7d25](https://github.com/OmentaElvis/pesa-playground/commit/64e7d2591a2ecc8e713b9a8ae7e948f7c793eef1))
+* **ui:** add detailed sandbox tooltips to the left sidebar ([a6a6a86](https://github.com/OmentaElvis/pesa-playground/commit/a6a6a86fb23c47cda457653fa6e11896febea5ba))
+* **ui:** add Done button to self diagnostic run view ([4ab5d37](https://github.com/OmentaElvis/pesa-playground/commit/4ab5d37843a0c2552459b85f78a0d54b3631edf9))
+* **ui:** add hover-to-copy for phone numbers and transaction details ([474d99f](https://github.com/OmentaElvis/pesa-playground/commit/474d99f0294639c8d657ebd9efdaa21b582a42f7))
+* **ui:** animate and auto-scroll new user transaction messages ([21a04b2](https://github.com/OmentaElvis/pesa-playground/commit/21a04b2cdece8e2510e15aa90b0e05d16c624a83))
+* **ui:** hydrate from runtime snapshot and resume events by cursor ([2bfcd96](https://github.com/OmentaElvis/pesa-playground/commit/2bfcd96b95391050c071363144c7057d885f6bb3))
+* **ui:** move self-test page onto typed runtime event store ([7b766dd](https://github.com/OmentaElvis/pesa-playground/commit/7b766ddd2d18beb0188c77b71dc7c8d1d4ad0313))
+* **ui:** render pending STK prompts from runtime state ([83eb497](https://github.com/OmentaElvis/pesa-playground/commit/83eb4971f8d5f254275c2c64a9e56b775c6b42c0))
+* **ui:** show MCP status in bottom status bar when enabled ([578e091](https://github.com/OmentaElvis/pesa-playground/commit/578e091677df97381f416a35567a42907adfabb6))
+* **web:** convert businesses list to details table ([1ac2b8f](https://github.com/OmentaElvis/pesa-playground/commit/1ac2b8f3d04e1df5da8c29a00a5a9ea58f5bf3b0))
+
+
+### BREAKING CHANGES
+
+* **runtime:** resolve_stk_prompt now returns bool, runtime event envelopes
+include seq and emitted_at, and core no longer exposes AppEventManager or
+STK_RESPONSE_REGISTRY.
+
 ## [1.4.1](https://github.com/OmentaElvis/pesa-playground/compare/v1.4.0...v1.4.1) (2026-01-01)
 
 
