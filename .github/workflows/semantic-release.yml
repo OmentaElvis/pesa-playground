@@ -4,6 +4,16 @@ on:
   push:
     branches:
       - master
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: Existing release tag to rebuild and publish
+        required: true
+        type: string
+      version:
+        description: Release version to publish
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -19,6 +29,7 @@ concurrency:
 jobs:
   release:
     name: Release
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     outputs:
       release_version: ${{ steps.set_outputs.outputs.version }}
@@ -64,38 +75,38 @@ jobs:
   call-tauri-linux-build:
     name: Build (Linux)
     needs: release
-    if: needs.release.outputs.release_tag
+    if: ${{ always() && (inputs.tag_name != '' || needs.release.outputs.release_tag != '') }}
     uses: ./.github/workflows/build-tauri-linux.yml
     with:
-      tag_name: ${{ needs.release.outputs.release_tag }}
+      tag_name: ${{ inputs.tag_name || needs.release.outputs.release_tag }}
     secrets: inherit
 
   call-tauri-windows-build:
     name: Build (Windows)
     needs: release
-    if: needs.release.outputs.release_tag
+    if: ${{ always() && (inputs.tag_name != '' || needs.release.outputs.release_tag != '') }}
     uses: ./.github/workflows/build-tauri-windows.yml
     with:
-      tag_name: ${{ needs.release.outputs.release_tag }}
+      tag_name: ${{ inputs.tag_name || needs.release.outputs.release_tag }}
     secrets: inherit
 
   call-tauri-macos-build:
     name: Build (macOS)
     needs: release
-    if: needs.release.outputs.release_tag
+    if: ${{ always() && (inputs.tag_name != '' || needs.release.outputs.release_tag != '') }}
     uses: ./.github/workflows/build-tauri-macos.yml
     with:
-      tag_name: ${{ needs.release.outputs.release_tag }}
-      version: ${{ needs.release.outputs.release_version }}
+      tag_name: ${{ inputs.tag_name || needs.release.outputs.release_tag }}
+      version: ${{ inputs.version || needs.release.outputs.release_version }}
     secrets: inherit
 
   call-docker-build:
     name: Build (Docker)
     needs: release
-    if: needs.release.outputs.release_tag
+    if: ${{ always() && (inputs.tag_name != '' || needs.release.outputs.release_tag != '') }}
     uses: ./.github/workflows/build-docker.yml
     with:
-      tag_name: ${{ needs.release.outputs.release_tag }}
+      tag_name: ${{ inputs.tag_name || needs.release.outputs.release_tag }}
     secrets: inherit
 
   call-stage-npm-packages:
@@ -103,11 +114,11 @@ jobs:
     needs:
       - release
       - call-tauri-macos-build
-    if: needs.release.outputs.release_tag
+    if: ${{ always() && (inputs.tag_name != '' || needs.release.outputs.release_tag != '') }}
     permissions:
       contents: read
       id-token: write
     uses: ./.github/workflows/publish-npm.yml
     with:
-      tag_name: ${{ needs.release.outputs.release_tag }}
-      version: ${{ needs.release.outputs.release_version }}
+      tag_name: ${{ inputs.tag_name || needs.release.outputs.release_tag }}
+      version: ${{ inputs.version || needs.release.outputs.release_version }}
